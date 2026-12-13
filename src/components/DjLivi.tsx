@@ -19,6 +19,9 @@ import {
   X,
 } from "lucide-react";
 import { isDjMixEnabled, readMixConfig, setDjMixEnabled, subscribeMixConfig } from "@/lib/transitions";
+import { cleanDjTracks, dominantArtist, DJ_REFINEMENTS, readRecentDjSongs, refineDjPrompt, rememberDjSongs, type DjRefinementId } from "@/lib/dj-session";
+import { readListeningControls } from "@/lib/listening-controls";
+import { getYouTubeMode } from "@/lib/youtube-mode";
 import { useEffect, useRef, useState } from "react";
 import { usePlayer } from "@/hooks/player";
 import { useLikes } from "@/hooks/useLikes";
@@ -141,6 +144,15 @@ function restoreDjQueue(
   }, 700);
 }
 
+/** Selección limpia: respeta el modo YouTube, ocultas/explícitas y no repite las últimas sesiones. */
+function cleanDjSelection(tracks: readonly Track[], keepRecent = false): Track[] {
+  return cleanDjTracks(tracks, {
+    youtubeMode: getYouTubeMode(),
+    controls: readListeningControls(),
+    recent: keepRecent ? [] : readRecentDjSongs(),
+  });
+}
+
 export function DjSelectionPreview({
   selection,
   busy = false,
@@ -151,6 +163,7 @@ export function DjSelectionPreview({
   onRegenerate,
   onDiscard,
   onUndo,
+  onRefine,
 }: {
   selection: DjPreviewSelection;
   busy?: boolean;
@@ -161,7 +174,10 @@ export function DjSelectionPreview({
   onRegenerate: () => void;
   onDiscard: () => void;
   onUndo: () => void;
+  /** Ajustar la selección («más tranquilo», «más de X»…) sin reescribir la petición. */
+  onRefine?: (refinement: DjRefinementId, artist?: string) => void;
 }) {
+  const topArtist = dominantArtist(selection.tracks);
   return (
     <section className="mt-4 rounded-2xl border border-cyan-300/25 bg-cyan-400/[0.06] p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -221,6 +237,32 @@ export function DjSelectionPreview({
           )}
         </div>
       </div>
+      {onRefine && (
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Ajustar la selección">
+          <span className="shrink-0 self-center pr-1 text-[10px] font-bold uppercase tracking-wider text-cyan-200/80">Ajustar</span>
+          {DJ_REFINEMENTS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={busy}
+              onClick={() => onRefine(item.id)}
+              className="shrink-0 rounded-full border border-cyan-300/20 bg-black/20 px-3 py-1.5 text-[11px] font-bold text-cyan-50 hover:bg-cyan-400/15 disabled:opacity-50"
+            >
+              {item.label}
+            </button>
+          ))}
+          {topArtist && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onRefine("artist", topArtist)}
+              className="shrink-0 rounded-full border border-cyan-300/20 bg-black/20 px-3 py-1.5 text-[11px] font-bold text-cyan-50 hover:bg-cyan-400/15 disabled:opacity-50"
+            >
+              Más de {topArtist}
+            </button>
+          )}
+        </div>
+      )}
       {selection.tracks.length === 0 ? (
         <p className="mt-3 rounded-xl bg-black/15 px-3 py-4 text-center text-xs text-sub">
           Quitaste todas las canciones. Puedes regenerar la selección o descartarla.
@@ -852,9 +894,10 @@ export function DjLiviHomeSection({
       if (data.reply) setLastCommentary(data.reply.replace(/\*\*/g, ""));
       if (data.speech) void speakLiviSpanish(data.speech, true);
 
-      if (data.tracks && data.tracks.length > 0) {
+      const greetingTracks = data.tracks ? cleanDjSelection(data.tracks) : [];
+      if (greetingTracks.length > 0) {
         setPendingSelection({
-          tracks: data.tracks,
+          tracks: greetingTracks,
           title: data.sessionTitle ?? "Sesión sugerida por DJ Livi",
           contextId: "djlivi:greeting",
           themeId: "greeting",
@@ -893,15 +936,16 @@ export function DjLiviHomeSection({
       if (data.reply) setLastCommentary(data.reply.replace(/\*\*/g, ""));
       if (data.speech) void speakLiviSpanish(data.speech, true);
 
-      if (data.tracks && data.tracks.length > 0) {
+      const themeTracks = data.tracks ? cleanDjSelection(data.tracks) : [];
+      if (themeTracks.length > 0) {
         setPendingSelection({
-          tracks: data.tracks,
+          tracks: themeTracks,
           title: data.sessionTitle ?? `Selección ${themeId} de DJ Livi`,
           contextId: `djlivi:${themeId}`,
           prompt,
           themeId,
         });
-        player.flash(`🎧 DJ Livi preparó ${data.tracks.length} canciones para previsualizar.`);
+        player.flash(`🎧 DJ Livi preparó ${themeTracks.length} canciones para previsualizar.`);
       }
     } catch {
       player.flash("DJ Livi tuvo un hipo de red. Inténtalo de nuevo.");
@@ -920,6 +964,7 @@ export function DjLiviHomeSection({
 
   const applyHomePreview = (replaceQueue: boolean) => {
     if (!pendingSelection || pendingSelection.tracks.length === 0) return;
+    rememberDjSongs(pendingSelection.tracks);
     setUndoQueue(captureDjQueue(player));
     if (replaceQueue || !player.current) {
       player.play(pendingSelection.tracks, 0, pendingSelection.contextId);
@@ -1032,6 +1077,9 @@ export function DjLiviHomeSection({
           onRegenerate={regenerateHomePreview}
           onDiscard={() => setPendingSelection(null)}
           onUndo={undoHomeQueueChange}
+          onRefine={pendingSelection.prompt && pendingSelection.themeId
+            ? (refinement, artist) => void launchDjTheme(refineDjPrompt(pendingSelection.prompt!, refinement, artist), pendingSelection.themeId!)
+            : undefined}
         />
       )}
       {undoQueue && !pendingSelection && (
@@ -1367,6 +1415,7 @@ export default function DjLiviView({
 
   const applyPreview = (replaceQueue: boolean) => {
     if (!pendingSelection || pendingSelection.tracks.length === 0) return;
+    rememberDjSongs(pendingSelection.tracks);
     setUndoQueue(captureDjQueue(player));
     setSessionTitle(pendingSelection.title);
     setSessionTracks(pendingSelection.tracks);
@@ -1497,6 +1546,11 @@ export default function DjLiviView({
         pushLivi(data.error || "Tuvimos un hipo de red preparando tu sesión. ¡Vuelve a intentarlo!");
         return;
       }
+      if (data.tracks?.length) {
+        // Tu top personal se guarda tal cual; el resto no repite lo de las últimas sesiones.
+        const personalTop = data.playlistSource === "top_tracks" || playlistCreateIntent?.source === "top_tracks";
+        data.tracks = cleanDjSelection(data.tracks, personalTop);
+      }
 
       // Eco de intención local desde el servidor: ejecutar aquí con contexto real.
       if (data.localIntent) {
@@ -1620,6 +1674,7 @@ export default function DjLiviView({
         // Cambio de vibra: entra directo a la cola, como el DJ de Spotify.
         autoPlayNext.current = false;
         setUndoQueue(captureDjQueue(player));
+        rememberDjSongs(tracks);
         player.play(tracks, 0, "djlivi:session");
         setSessionArtists(data.sessionArtists ?? []);
         setLastPrompt(clean);
@@ -2018,6 +2073,9 @@ export default function DjLiviView({
             onRegenerate={regeneratePreview}
             onDiscard={discardPreview}
             onUndo={undoQueueChange}
+            onRefine={pendingSelection.prompt
+              ? (refinement, artist) => void sendRequest(refineDjPrompt(pendingSelection.prompt!, refinement, artist))
+              : undefined}
           />
         ) : activeQueue.length === 0 ? (
           <div className="my-8 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 p-10 text-center">

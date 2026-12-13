@@ -10,7 +10,7 @@ const sheet = readFileSync("src/components/PlaylistSheet.tsx", "utf8");
 
 describe("vista de playlist estilo Spotify", () => {
   it("cabecera: portada centrada, búsqueda y «⋮» arriba, play a la derecha", () => {
-    expect(view).toContain('placeholder="Buscar en la playlist"');
+    expect(view).toContain('placeholder="Buscar en esta playlist"');
     expect(view).toContain('aria-label="Opciones de la playlist"');
     expect(view).toContain("setSheetOpen(true)");
     expect(view).toContain('className="mx-auto mt-6 h-44 w-44');

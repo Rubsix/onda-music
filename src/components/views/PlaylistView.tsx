@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
+import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { enhanceCount, enhanceInterleave, setEnhanced, useEnhanced } from "@/lib/playlist-enhance";
 import { fetchPlaylistRecommendations } from "@/lib/playlist-recommendations";
 import PlaylistMixPanel, { usePlaylistMixEnabled } from "@/components/PlaylistMixPanel";
@@ -701,48 +701,60 @@ export default function PlaylistView({
           className="px-4 pb-1 pt-4 md:px-6 md:pt-8"
           style={{ background: `linear-gradient(180deg, ${color ?? "#535353"} 0%, rgba(18,18,18,0) 140%)` }}
         >
-          {/* Fila superior: búsqueda en la playlist + orden + menú «⋮» */}
+          {/* Fila superior: búsqueda en la playlist (ancha y legible) + menú «⋮» */}
           <div className="flex items-center gap-2">
             {tracks.length > 0 && (
-              <>
-                <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-white/15 px-3.5 sm:max-w-md">
-                  <Search className="h-4 w-4 shrink-0 text-white/80" />
-                  <input
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                    placeholder="Buscar en la playlist"
-                    aria-label="Buscar en esta playlist"
-                    className="w-full bg-transparent text-[15px] text-white placeholder:text-white/70 focus:outline-none"
-                  />
-                  {filter && (
-                    <button
-                      type="button"
-                      onClick={() => setFilter("")}
-                      aria-label="Limpiar búsqueda"
-                      className="shrink-0 text-white/70 hover:text-white"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-                <SortSelect
-                  value={sortBy}
-                  onChange={(v) => setSortBy(v as TrackSortBy)}
-                  options={sortOptions}
-                  ariaLabel="Ordenar playlist por"
+              <label
+                className="group flex h-12 min-w-0 flex-1 cursor-text items-center gap-3 rounded-xl border border-white/20 bg-black/45 px-4 shadow-[0_6px_20px_rgba(0,0,0,0.25)] backdrop-blur-md transition-colors focus-within:border-white/70 focus-within:bg-black/60 md:max-w-xl"
+              >
+                <Search className="h-5 w-5 shrink-0 text-white/75 group-focus-within:text-white" aria-hidden />
+                <input
+                  type="search"
+                  enterKeyHint="search"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Escape" && filter) { e.preventDefault(); setFilter(""); } }}
+                  placeholder="Buscar en esta playlist"
+                  aria-label="Buscar en esta playlist"
+                  className="h-full w-full min-w-0 bg-transparent text-base font-medium text-white caret-green placeholder:font-normal placeholder:text-white/60 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
-              </>
+                {filter && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter("")}
+                    aria-label="Limpiar búsqueda"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </label>
             )}
             <button
               type="button"
               aria-label="Opciones de la playlist"
               title="Opciones de la playlist"
               onClick={() => setSheetOpen(true)}
-              className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/10"
+              className="ml-auto grid h-12 w-12 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/10"
             >
               <MoreVertical className="h-6 w-6" />
             </button>
           </div>
+          {tracks.length > 0 && (
+            <div className="mt-2.5 flex items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-xs font-medium text-white/75" aria-live="polite">
+                {filter || sourceFilter !== "all"
+                  ? `${displayedTracks.length} de ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`
+                  : ""}
+              </p>
+              <SortSelect
+                value={sortBy}
+                onChange={(v) => setSortBy(v as TrackSortBy)}
+                options={sortOptions}
+                ariaLabel="Ordenar playlist por"
+              />
+            </div>
+          )}
 
           {/* Portada centrada, como en Spotify */}
           <Cover
