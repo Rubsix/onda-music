@@ -14,9 +14,12 @@ import { toTrack, type SpTrack, type Track } from "@/lib/types";
 import { apiFetch } from "@/lib/backend";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 import { stripPlaybackTags } from "@/lib/liked-tracks";
+import { announceMusicDataChanged } from "@/lib/music-data-events";
+import type { MusicSyncLocalPlaylists, MusicSyncPlaylist } from "@/lib/music-sync-contract";
 
 const STORAGE_KEY = "onda.custom_playlists_v1";
 const TRASH_KEY = "onda.playlist_trash_v1";
+const DELETED_KEY = "onda.custom_playlists_deleted_v1";
 const TRASH_TTL_MS = 30 * 24 * 3600 * 1000;
 const TRASH_CAP = 30;
 const TRASH_TRACK_CAP = 300;
@@ -45,6 +48,8 @@ export interface CustomPlaylist {
   image: string | null;
   tracks: Track[];
   createdAt: string;
+  /** Último cambio de contenido (nombre, portada, canciones): decide en la sincronización. */
+  updatedAt?: number;
 }
 
 let playlistsMap = new Map<string, CustomPlaylist>();
@@ -62,9 +67,42 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+/* ---------------------- sincronización en la nube ---------------------- */
+
+/** Forma sincronizable de cada playlist; si cambia, la playlist se marca con fecha nueva. */
+const syncSnapshot = new Map<string, string>();
+let deletedPlaylists: { id: string; at: number }[] = [];
+
+function syncable(pl: CustomPlaylist): boolean {
+  // Las selecciones diarias se generan en cada dispositivo.
+  return !pl.managed;
+}
+
+function syncShape(pl: CustomPlaylist): string {
+  return JSON.stringify([pl.name, pl.description, pl.image, pl.tracks.map((t) => t.key), pl.spotifyId ?? null, pl.collaborative ?? false]);
+}
+
+function persistDeleted() {
+  try { localStorage.setItem(DELETED_KEY, JSON.stringify(deletedPlaylists.slice(-1_000))); } catch { /* almacenamiento lleno */ }
+}
+
 function hydrate() {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
+  try {
+    const raw = JSON.parse(localStorage.getItem(DELETED_KEY) ?? "[]") as unknown;
+    if (Array.isArray(raw)) deletedPlaylists = raw.filter((d) => d && typeof d.id === "string" && typeof d.at === "number");
+  } catch { /* sin tombstones */ }
+  hydratePlaylists();
+  for (const pl of playlistsMap.values()) {
+    if (!syncable(pl)) continue;
+    // Playlists anteriores a la sincronización: su fecha es la de creación.
+    if (typeof pl.updatedAt !== "number") pl.updatedAt = Date.parse(pl.createdAt) || 1;
+    syncSnapshot.set(pl.id, syncShape(pl));
+  }
+}
+
+function hydratePlaylists() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
@@ -86,12 +124,96 @@ function hydrate() {
 
 function persist() {
   if (typeof window === "undefined") return;
+  // Fecha nueva para lo que cambió y tombstone para lo que se borró.
+  const now = Date.now();
+  let changed = false;
+  for (const pl of playlistsMap.values()) {
+    if (!syncable(pl)) continue;
+    const shape = syncShape(pl);
+    if (syncSnapshot.get(pl.id) === shape) continue;
+    pl.updatedAt = now;
+    syncSnapshot.set(pl.id, shape);
+    changed = true;
+  }
+  for (const id of Array.from(syncSnapshot.keys())) {
+    if (playlistsMap.has(id)) continue;
+    syncSnapshot.delete(id);
+    deletedPlaylists = [...deletedPlaylists.filter((d) => d.id !== id), { id, at: now }];
+    persistDeleted();
+    changed = true;
+  }
+  writePlaylists();
+  if (changed) announceMusicDataChanged();
+}
+
+function writePlaylists() {
+  if (typeof window === "undefined") return;
   try {
     const list = Array.from(playlistsMap.values());
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {
     /* ignore */
   }
+}
+
+/** Lo que este dispositivo aporta a la sincronización en la nube. */
+export function getLocalPlaylistsSync(): MusicSyncLocalPlaylists {
+  hydrate();
+  const playlists: MusicSyncPlaylist[] = Array.from(playlistsMap.values()).filter(syncable).map((pl) => ({
+    id: pl.id,
+    name: pl.name,
+    description: pl.description ?? "",
+    image: pl.image ?? null,
+    tracks: pl.tracks.map(stripPlaybackTags),
+    createdAt: pl.createdAt,
+    updatedAt: pl.updatedAt ?? 1,
+    ...(pl.spotifyId ? { spotifyId: pl.spotifyId } : {}),
+    ...(typeof pl.collaborative === "boolean" ? { collaborative: pl.collaborative } : {}),
+  }));
+  return { playlists, deleted: deletedPlaylists };
+}
+
+/** Aplica la copia de la nube: gana la versión más reciente de cada playlist. */
+export function applySyncedLocalPlaylists(remote: MusicSyncLocalPlaylists): boolean {
+  if (typeof window === "undefined") return false;
+  hydrate();
+  let changed = false;
+  for (const d of remote.deleted) {
+    const local = playlistsMap.get(d.id);
+    if (local && syncable(local) && (local.updatedAt ?? 0) < d.at) {
+      playlistsMap.delete(d.id);
+      syncSnapshot.delete(d.id);
+      changed = true;
+    }
+    if (!deletedPlaylists.some((x) => x.id === d.id && x.at >= d.at)) {
+      deletedPlaylists = [...deletedPlaylists.filter((x) => x.id !== d.id), d];
+    }
+  }
+  for (const incoming of remote.playlists) {
+    const local = playlistsMap.get(incoming.id);
+    if (local && (!syncable(local) || (local.updatedAt ?? 0) >= incoming.updatedAt)) continue;
+    const next: CustomPlaylist = {
+      // Lo que no se sincroniza (estado con Spotify, dueño) se conserva del local.
+      ...(local ?? {}),
+      id: incoming.id,
+      name: incoming.name,
+      description: incoming.description,
+      image: incoming.image,
+      tracks: incoming.tracks.map(stripPlaybackTags),
+      createdAt: incoming.createdAt,
+      updatedAt: incoming.updatedAt,
+      spotifyId: incoming.spotifyId ?? local?.spotifyId,
+      collaborative: incoming.collaborative ?? local?.collaborative,
+    };
+    playlistsMap.set(next.id, next);
+    syncSnapshot.set(next.id, syncShape(next));
+    changed = true;
+  }
+  persistDeleted();
+  if (!changed) return false;
+  writePlaylists();
+  emit();
+  return true;
 }
 
 export function getLocalPlaylists(): CustomPlaylist[] {

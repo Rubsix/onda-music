@@ -13,7 +13,7 @@ import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline } from "@/lib/offline";
 import { buildSmartContinuation as buildSmartContinuationTracks } from "@/lib/smart-continuation";
 import { toTrack, type ShuffleMode, type SpTrack, type Track } from "@/lib/types";
-import { mergeRadioSources } from "@/lib/radio-sources";
+import { fallbackSeeds, mergeRadioSources } from "@/lib/radio-sources";
 import { getYouTubeMode, useYouTubeMode } from "@/lib/youtube-mode";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 import { buildSmartShuffleQueue, fetchFullRandomTracks, fetchSmartRecommendations, organizeByThemes, stripTransientTrackFlags, trueShuffle, type ThematicSectionSummary } from "@/lib/shuffle-modes";
@@ -162,14 +162,23 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
 
   const fetchRadio = useCallback(async (seed: Track): Promise<Track[]> => {
     const youtubeMode = getYouTubeMode();
-    const spotify = async (): Promise<Track[]> => {
-      if (!seed.spotifyId) return [];
+    const radioFor = async (spotifyId: string): Promise<Track[]> => {
       try {
-        const response = await sp<{ tracks?: SpTrack[] }>(`track-radio/${encodeURIComponent(seed.spotifyId)}`);
+        const response = await sp<{ tracks?: SpTrack[] }>(`track-radio/${encodeURIComponent(spotifyId)}`);
         return response?.tracks?.filter((track) => track?.id).map((track) => toTrack(track)) ?? [];
       } catch {
         return [];
       }
+    };
+    const spotify = async (): Promise<Track[]> => {
+      const first = seed.spotifyId ? await radioFor(seed.spotifyId) : [];
+      if (first.length) return first;
+      // Sin radio para esta canción: probar con las anteriores de la cola.
+      for (const fallback of fallbackSeeds(stateRef.current.queue, seed)) {
+        const tracks = await radioFor(fallback.spotifyId!);
+        if (tracks.length) return tracks;
+      }
+      return [];
     };
     // YouTube solo con el Modo YouTube encendido: con él apagado todo lo
     // recomendado es de Spotify y se puede guardar en la biblioteca.

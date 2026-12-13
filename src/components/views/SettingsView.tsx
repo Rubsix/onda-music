@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Music2, Sparkles, X } from "lucide-react";
-import { unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
+import { setAnimatedBackdrop, useAnimatedBackdrop } from "@/lib/np-backdrop";
+import { allowsExplicit, setAllowExplicit, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
 import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
 import { isAndroid } from "@/lib/native";
 import { setMotionPreference, useMotionPreference, type MotionPreference } from "@/lib/motion-preference";
@@ -19,6 +20,7 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
   const motionPreference = useMotionPreference();
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
   const controls = useListeningControls();
+  const animatedBackdrop = useAnimatedBackdrop();
   const [now] = useState(() => Date.now());
   const snoozed = Object.entries(controls.snoozed).filter(([, entry]) => entry.until > now).sort((a, b) => a[1].until - b[1].until);
 
@@ -132,6 +134,57 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
           </button>
         </section>
       )}
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="backdrop-heading">
+        <h2 id="backdrop-heading" className="text-lg font-bold">Fondo animado</h2>
+        <p className="mt-1 text-sm leading-6 text-sub">La portada se mueve despacio detrás del reproductor. Se detiene al pausar y si tu sistema pide reducir el movimiento.</p>
+        <button
+          type="button"
+          aria-pressed={animatedBackdrop}
+          onClick={() => setAnimatedBackdrop(!animatedBackdrop)}
+          className={`mt-4 flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors ${
+            animatedBackdrop ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          }`}
+        >
+          <span className="font-bold">Mostrar fondo animado</span>
+          <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${animatedBackdrop ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+            {animatedBackdrop ? "Activado" : "Desactivado"}
+          </span>
+        </button>
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="explicit-heading">
+        <div className="mb-5 flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10 text-sm font-black text-white" aria-hidden="true">E</span>
+          <div className="min-w-0 flex-1">
+            <h2 id="explicit-heading" className="text-lg font-bold">Contenido explícito</h2>
+            <p className="mt-1 text-sm leading-6 text-sub">
+              Con el filtro activo, las canciones marcadas con «E» se ven atenuadas y se saltan al reproducir (también en segundo plano).
+            </p>
+          </div>
+        </div>
+        {(() => {
+          const allowed = allowsExplicit(controls);
+          return (
+            <button
+              type="button"
+              aria-pressed={allowed}
+              onClick={() => setAllowExplicit(!allowed)}
+              className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+                allowed ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+              }`}
+            >
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${allowed ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+                {allowed ? <Check className="h-4 w-4" strokeWidth={3} /> : <X className="h-4 w-4" />}
+              </span>
+              <span className="font-bold">Permitir contenido explícito</span>
+              <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${allowed ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+                {allowed ? "Permitido" : "Filtrado"}
+              </span>
+            </button>
+          );
+        })()}
+      </section>
 
       <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="snoozed-heading">
         <div className="mb-3 flex items-start gap-4">

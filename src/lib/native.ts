@@ -113,6 +113,8 @@ export interface OndaPlugin {
   setEqualizer(options: NativeEqualizer): Promise<{ supported: boolean }>;
   /** Comparte texto/URL con el menú nativo de Android. */
   share(options: { title?: string; text: string; url?: string }): Promise<void>;
+  /** Comparte una imagen PNG (base64 sin prefijo data:) con el selector de Android. */
+  shareImage(options: { base64: string; text?: string; title?: string }): Promise<void>;
   setPlaybackParameters(options: { speed: number; pitchSemitones: number }): Promise<void>;
   /** Gain temporal del reproductor, no persistido como volumen del usuario. */
   setTransientGain(options: { gain: number }): Promise<void>;

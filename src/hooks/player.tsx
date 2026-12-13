@@ -48,7 +48,7 @@ import { isAndroid } from "@/lib/native";
 import { crossfadeGains } from "@/lib/crossfade";
 import { NativePlayerProvider } from "@/hooks/native-player";
 import { artistLine, toTrack, type SearchResults, type ShuffleMode, type SpTrack, type Track } from "@/lib/types";
-import { mergeRadioSources } from "@/lib/radio-sources";
+import { fallbackSeeds, mergeRadioSources } from "@/lib/radio-sources";
 import { getYouTubeMode } from "@/lib/youtube-mode";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 
@@ -1493,16 +1493,25 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
   const fetchRadio = useCallback(async (seed: Track): Promise<Track[]> => {
     const youtubeMode = getYouTubeMode();
     // 1. Radio real de Spotify (spclient inspiredby-mix / internalLinkRecommenderTrack, como en Spotui)
-    const spotify = async (): Promise<Track[]> => {
-      if (!seed.spotifyId) return [];
+    const radioFor = async (spotifyId: string): Promise<Track[]> => {
       try {
-        const spRes = await apiFetch(`/api/spotify/track-radio/${encodeURIComponent(seed.spotifyId)}`);
+        const spRes = await apiFetch(`/api/spotify/track-radio/${encodeURIComponent(spotifyId)}`);
         if (!spRes.ok) return [];
         const spData = (await spRes.json()) as { tracks?: SpTrack[] };
         return (spData.tracks ?? []).filter((t) => t?.id).map((t) => toTrack(t));
       } catch {
         return [];
       }
+    };
+    const spotify = async (): Promise<Track[]> => {
+      const first = seed.spotifyId ? await radioFor(seed.spotifyId) : [];
+      if (first.length) return first;
+      // Sin radio para esta canción: probar con las anteriores de la cola.
+      for (const fallback of fallbackSeeds(S.current.queue, seed)) {
+        const tracks = await radioFor(fallback.spotifyId!);
+        if (tracks.length) return tracks;
+      }
+      return [];
     };
     // 2. YouTube Music Radio: SOLO con el Modo YouTube encendido (o si la semilla
     //    es un resultado de YouTube que el usuario eligió en ese modo).

@@ -1,6 +1,6 @@
 "use client";
 
-import { isHiddenIn, isSnoozed, useListeningControls } from "@/lib/listening-controls";
+import { isBlocked, useListeningControls } from "@/lib/listening-controls";
 import {
   ArrowUpDown,
   Check,
@@ -26,6 +26,7 @@ import {
   Shuffle,
   Sparkles,
   Trash2,
+  CirclePlus,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -1047,9 +1048,11 @@ function TrackTableRow({
   onToggleSelect,
   onLongPress,
   muted = false,
+  onAddRecommended,
 }: {
   /** Oculta en esta playlist o pospuesta: se ve atenuada y se salta al reproducir. */
   muted?: boolean;
+  onAddRecommended?: (track: Track) => void;
   t: Track;
   index: number;
   cols: string;
@@ -1255,6 +1258,10 @@ function TrackTableRow({
                 transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
                 transition: swipeTracking ? "none" : "transform 180ms ease-out",
                 touchAction: "pan-y",
+                // Playlists de miles de canciones: el navegador omite el diseño y el
+                // pintado de las filas fuera de pantalla (no al reordenar: framer
+                // necesita medirlas).
+                ...(drag ? null : { contentVisibility: "auto" as const, containIntrinsicSize: "auto 56px" }),
               }}
             >
               {drag && (
@@ -1371,7 +1378,20 @@ function TrackTableRow({
             )}
 
             <span className="flex items-center justify-end gap-2 sm:gap-3.5">
-              {!selectMode && <AddToPlaylistBtn track={t} />}
+              {!selectMode && t.isRecommended && onAddRecommended ? (
+                <button
+                  type="button"
+                  aria-label={`Añadir ${t.title} a esta playlist`}
+                  title="Añadir a esta playlist"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddRecommended(t);
+                  }}
+                  className="rounded-full text-emerald-300 transition-transform hover:scale-110 hover:text-emerald-200"
+                >
+                  <CirclePlus className="h-5 w-5" />
+                </button>
+              ) : !selectMode && <AddToPlaylistBtn track={t} />}
               {!selectMode && onRemoveTrack && (
                 <button
                   type="button"
@@ -1499,9 +1519,12 @@ export function TrackTable({
   onToggleSelect,
   onLongPress,
   playlistId,
+  onAddRecommended,
 }: {
   /** Playlist mostrada: activa «Ocultar» y atenúa las canciones ocultas o pospuestas. */
   playlistId?: string | null;
+  /** «Mejorar»: botón «+» en las sugeridas para añadirlas de verdad a la playlist. */
+  onAddRecommended?: (track: Track) => void;
   tracks: Track[];
   addedAts?: (string | null | undefined)[];
   showAlbum?: boolean;
@@ -1612,9 +1635,10 @@ export function TrackTable({
         });
       }}
       onSheet={(track) => setSheet({ track, index: i })}
-      muted={isHiddenIn(listeningControls, playlistId, t.key) || isSnoozed(listeningControls, t.key)}
+      muted={isBlocked(listeningControls, playlistId, t)}
       likes={likes}
       drag={reorderOn ? { onEnd: () => onReorderEnd?.() } : null}
+      onAddRecommended={onAddRecommended}
     />
   ));
   const sentinelRef = useRef<HTMLDivElement | null>(null);

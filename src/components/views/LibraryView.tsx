@@ -1,6 +1,7 @@
 "use client";
 
-import { AudioWaveform, ChevronDown, ChevronRight, Folder, FolderPlus, Heart, Link2, MoreVertical, Pin, Plus, Search, Trash2 } from "lucide-react";
+import { AudioWaveform, ChevronDown, ChevronRight, Folder, FolderPlus, Heart, Link2, MoreVertical, Pin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import AiPlaylistSheet from "@/components/AiPlaylistSheet";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import {
   MAX_PINS,
@@ -95,6 +96,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
   const [folderMenu, setFolderMenu] = useState<LibraryFolder | null>(null);
   const noResults = q.length > 0 && filteredLocalPlaylists.length === 0 && filteredSpotifyPlaylists.length === 0 && filteredAlbums.length === 0;
 
+  const [aiOpen, setAiOpen] = useState(false);
   const handleCreate = async () => {
     const num = (localPlaylists.length || 0) + (playlists?.length || 0) + 1;
     const id = await createPlaylist(`Mi Playlist n.º ${num}`);
@@ -138,6 +140,16 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
       </button>
       <div className="mb-4 flex items-center justify-between px-3">
         <h1 className="text-2xl font-extrabold">Tu biblioteca</h1>
+        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          aria-label="Playlist con IA"
+          className="flex items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-400/20"
+        >
+          <Sparkles className="h-4 w-4" />
+          Con IA
+        </button>
         <button
           type="button"
           onClick={() => void handleCreate()}
@@ -147,7 +159,9 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
           <Plus className="h-4 w-4" />
           Nueva
         </button>
+        </div>
       </div>
+      {aiOpen && <AiPlaylistSheet onClose={() => setAiOpen(false)} onCreated={(id) => navigate({ type: "playlist", id })} />}
       {cs?.mode === "profile" && (
         <p role="note" className="mx-3 mb-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100/80">
           Estás conectado solo al perfil público. Para ver playlists privadas, cambia a la conexión completa de Spotify.

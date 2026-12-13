@@ -1,6 +1,7 @@
 "use client";
 
 import { AudioWaveform, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Folder, FolderInput, Heart, History, Home, Library, Pencil, Pin, PinOff, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
+import AiPlaylistSheet from "@/components/AiPlaylistSheet";
 import { arrangeLibrary, createFolder, deleteFolder, folderOf, moveToFolder, renameFolder, togglePin, useLibraryOrganization, type LibraryFolder } from "@/lib/library-organization";
 import { useOfflineIndex } from "@/lib/offline";
 import { useEffect, useState } from "react";
@@ -177,6 +178,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const localPlaylists = allLocalPlaylists.filter(
     (playlist) => playlist.managed !== "daily-discoveries" || playlist.ownerUserId === accountScope,
   );
+  const [aiOpen, setAiOpen] = useState(false);
   const [plMenu, setPlMenu] = useState<{ x: number; y: number; pl?: CustomPlaylist; title: string; libId?: string; folderId?: string } | null>(null);
   const organization = useLibraryOrganization();
   const [openFolders, setOpenFolders] = useState<Set<string>>(() => new Set());
@@ -498,6 +500,17 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
             <Library className="h-6 w-6 shrink-0" />
             {!collapsed && <span className="text-[15px] font-bold">Tu biblioteca</span>}
           </div>
+          {!collapsed && (
+            <button
+              type="button"
+              title="Playlist con IA"
+              aria-label="Crear playlist con IA"
+              onClick={() => setAiOpen(true)}
+              className="ml-auto mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-emerald-300 transition-colors hover:bg-white/10 hover:text-emerald-200"
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             title={creating ? "Creando en Spotify…" : "Crear nueva playlist en Spotify"}
@@ -701,6 +714,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
         </div>
       </div>
 
+      {aiOpen && <AiPlaylistSheet onClose={() => setAiOpen(false)} onCreated={(id) => onNavigate({ type: "playlist", id })} />}
       {plMenu && <LocalPlaylistMenu pl={plMenu.pl} title={plMenu.title} libId={plMenu.libId} folderId={plMenu.folderId} x={plMenu.x} y={plMenu.y} onClose={() => setPlMenu(null)} />}
     </aside>
     {createOpen && createPortal(

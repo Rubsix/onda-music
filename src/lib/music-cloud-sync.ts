@@ -21,6 +21,7 @@ import { apiFetch } from "@/lib/backend";
 import { applySyncedListeningControls, getListeningControlsSync } from "@/lib/listening-controls";
 import { applySyncedLibraryOrganization, getLibraryOrganizationSync } from "@/lib/library-organization";
 import { applySyncedMixConfig, getMixConfigSync } from "@/lib/transitions";
+import { applySyncedLocalPlaylists, getLocalPlaylistsSync } from "@/hooks/useLocalPlaylists";
 
 const ENABLED_PREFIX = "onda.music_cloud_sync.v1:";
 const IDLE_STATUS: MusicCloudSyncStatus = { state: "idle", message: "", lastSyncedAt: null };
@@ -129,6 +130,19 @@ export async function checkMusicCloudSyncAvailability(): Promise<MusicCloudSyncA
   return { available: data.available === true, authenticated: data.authenticated === true };
 }
 
+/** El servidor acepta hasta 5 MB: si las playlists no caben, van las más recientes (el resto sigue aquí). */
+const PLAYLISTS_BUDGET_CHARS = 3_500_000;
+function fitPlaylistsInBudget(value: MusicSyncState["localPlaylists"]): MusicSyncState["localPlaylists"] {
+  let used = 0;
+  const playlists = [...value.playlists].sort((a, b) => b.updatedAt - a.updatedAt).filter((playlist) => {
+    const size = JSON.stringify(playlist).length;
+    if (used + size > PLAYLISTS_BUDGET_CHARS) return false;
+    used += size;
+    return true;
+  });
+  return { playlists, deleted: value.deleted };
+}
+
 function buildLocalState(): MusicSyncState {
   return {
     ...EMPTY_MUSIC_SYNC_STATE,
@@ -142,6 +156,7 @@ function buildLocalState(): MusicSyncState {
     listeningControls: getListeningControlsSync(),
     libraryOrganization: getLibraryOrganizationSync(),
     mixConfig: getMixConfigSync(),
+    localPlaylists: fitPlaylistsInBudget(getLocalPlaylistsSync()),
   };
 }
 
@@ -161,6 +176,7 @@ function applyRemoteState(remote: MusicSyncState): void {
     applySyncedListeningControls(remote.listeningControls);
     applySyncedLibraryOrganization(remote.libraryOrganization);
     applySyncedMixConfig(remote.mixConfig);
+    applySyncedLocalPlaylists(remote.localPlaylists);
   } finally {
     applyingRemoteState = false;
   }

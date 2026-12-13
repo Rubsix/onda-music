@@ -433,7 +433,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 playbackError = null;
                 // Al avanzar solo (o desde la notificación) se saltan ocultas y pospuestas.
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-                        && shouldSkipTrack(listeningControls, contextId, itemKey, System.currentTimeMillis())
+                        && shouldSkipTrack(listeningControls, contextId, itemKey, isExplicitInQueue(itemKey), System.currentTimeMillis())
                         && player.hasNextMediaItem()) {
                     handler.post(() -> { if (player != null && itemKey.equals(currentTrackKey()) && player.hasNextMediaItem()) player.seekToNextMediaItem(); });
                 }
@@ -1460,8 +1460,15 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     /** ¿Hay que saltar esta canción? Oculta en la playlist que suena, o pospuesta. */
-    static boolean shouldSkipTrack(JSONObject controls, String contextId, String key, long nowMs) {
+    private boolean isExplicitInQueue(String key) {
+        for (JSONObject track : queue) if (key.equals(track.optString("key"))) return track.optBoolean("explicit", false);
+        return false;
+    }
+
+    /** ¿Hay que saltar esta canción? Explícita con el filtro activo, oculta en la playlist que suena, o pospuesta. */
+    static boolean shouldSkipTrack(JSONObject controls, String contextId, String key, boolean explicit, long nowMs) {
         if (controls == null || key == null || key.isEmpty()) return false;
+        if (explicit && controls.has("allowExplicit") && !controls.optBoolean("allowExplicit", true)) return true;
         JSONObject snoozed = controls.optJSONObject("snoozed");
         JSONObject entry = snoozed == null ? null : snoozed.optJSONObject(key);
         if (entry != null && entry.optLong("until", 0) > nowMs) return true;
@@ -2082,6 +2089,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // El Wrapped tiene una cola cerrada (por ejemplo, su TOP 30): no debe
         // añadir recomendaciones al final aunque Autoplay esté activado.
         if (context.startsWith("wrapped:")) return;
+        // Vistas previas de Explorar: cada deslizamiento cambia la cola; no pedir radio.
+        if (context.equals("explore")) return;
         if (!autoplay || repeatMode != 0 || radioPending || queue.isEmpty() || resolver.backend.isEmpty() || player.getCurrentMediaItemIndex() < queue.size() - 3) return;
         JSONObject seed = queue.get(queue.size() - 1);
         String key = seed.optString("key");
@@ -2093,12 +2102,13 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // propio video), nunca con la radio musical de YouTube Music.
         boolean videoRadio = (context.startsWith("videoradio:") || context.endsWith(":videos")) && seed.optString("videoId").matches("[A-Za-z0-9_-]{11}");
         boolean youtubeMode = youtubeRadio;
-        // Semilla de Spotify: la última canción de la cola que tenga id de Spotify.
-        JSONObject spotifySeed = null;
-        for (int i = queue.size() - 1; i >= 0 && spotifySeed == null; i--) {
-            if (!queue.get(i).optString("spotifyId").isEmpty() && !RadioSources.isYouTubeOnly(queue.get(i))) spotifySeed = queue.get(i);
+        // Semillas de Spotify: las últimas 3 canciones de la cola con id de Spotify
+        // (si la primera no tiene radio, se prueba la siguiente y el autoplay no se corta).
+        List<String> spotifySeeds = new ArrayList<>();
+        for (int i = queue.size() - 1; i >= 0 && spotifySeeds.size() < 3; i--) {
+            String id = queue.get(i).optString("spotifyId");
+            if (!id.isEmpty() && !RadioSources.isYouTubeOnly(queue.get(i)) && !spotifySeeds.contains(id)) spotifySeeds.add(id);
         }
-        JSONObject finalSpotifySeed = spotifySeed;
         List<JSONObject> queueSnapshot = new ArrayList<>(queue);
         radioExecutor.execute(() -> {
             JSONArray recommendations = new JSONArray();
@@ -2108,9 +2118,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 // Spotify primero (se puede guardar en la biblioteca). YouTube solo con
                 // el Modo YouTube encendido, intercalado y sin repetir canciones.
                 JSONArray spotify = new JSONArray();
-                if (finalSpotifySeed != null) {
-                    try { spotify = RadioSources.spotifyRadio(backend, finalSpotifySeed.optString("spotifyId"), new SecureSessionStore(this).get(backend)); }
-                    catch (Exception ignored) { /* sin radio de Spotify ahora */ }
+                String session = spotifySeeds.isEmpty() ? null : new SecureSessionStore(this).get(backend);
+                for (String spotifyId : spotifySeeds) {
+                    try { spotify = RadioSources.spotifyRadio(backend, spotifyId, session); }
+                    catch (Exception ignored) { /* sin radio para esta semilla */ }
+                    if (spotify.length() > 0) break;
                 }
                 JSONArray youtube = new JSONArray();
                 if (youtubeMode) {

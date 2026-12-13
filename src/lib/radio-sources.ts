@@ -42,3 +42,24 @@ export function mergeRadioSources(spotify: readonly Track[], youtube: readonly T
   }
   return out;
 }
+
+/**
+ * Semillas de reserva para la radio de Spotify: si la canción actual no tiene
+ * radio (o no es de Spotify), se prueba con las anteriores de la cola, de la
+ * más reciente a la más antigua, para que el autoplay no se detenga.
+ */
+export function fallbackSeeds(queue: readonly Track[], seed: Pick<Track, "key">, max = 3): Track[] {
+  const at = queue.findIndex((track) => track.key === seed.key);
+  const start = at >= 0 ? at - 1 : queue.length - 1;
+  const out: Track[] = [];
+  const songs = new Set<string>();
+  for (let i = start; i >= 0 && out.length < max; i--) {
+    const track = queue[i];
+    if (!track.spotifyId || isYouTubeOnlyTrack(track) || track.key === seed.key) continue;
+    const song = songIdentity(track);
+    if (songs.has(song)) continue;
+    songs.add(song);
+    out.push(track);
+  }
+  return out;
+}

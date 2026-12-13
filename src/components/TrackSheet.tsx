@@ -26,6 +26,7 @@ import {
   MicVocal,
   Radio,
   Share2,
+  Image as ImageIcon,
   Timer,
   Trash2,
   Users,
@@ -39,6 +40,7 @@ import { openDedicate } from "@/components/DedicateModal";
 import { isAndroid, Onda } from "@/lib/native";
 import { trackShareLink } from "@/lib/public-web";
 import { toast } from "@/lib/toast";
+import { shareTrackCard } from "@/lib/share-card";
 import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline, useOfflineIndex, useOnline } from "@/lib/offline";
 import { SNOOZE_DAYS, isHiddenIn, isSnoozed, setHiddenIn, snoozeTrack, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
@@ -169,6 +171,9 @@ export default function TrackSheet({
         <div className="overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),1rem)] pt-1.5">
           <button type="button" className={row} onClick={() => close(() => shareTrack(track))}>
             <Share2 className={icon} /> Compartir
+          </button>
+          <button type="button" className={row} onClick={() => close(() => void shareTrackCard(track))}>
+            <ImageIcon className={icon} /> Compartir tarjeta
           </button>
 
           <button

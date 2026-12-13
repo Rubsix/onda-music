@@ -188,6 +188,34 @@ public final class OndaPlugin extends Plugin {
         getContext().startActivity(chooser);
         call.resolve();
     }
+    /** Comparte una imagen PNG (tarjetas de canción o de letra) con el selector del sistema. */
+    @PluginMethod public void shareImage(PluginCall call) {
+        String base64 = call.getString("base64", "");
+        String text = call.getString("text", "");
+        String title = call.getString("title", "ONDA");
+        if (base64 == null || base64.isEmpty() || base64.length() > 12_000_000) { call.reject("Imagen inválida."); return; }
+        io.execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "share");
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Sin carpeta temporal");
+                java.io.File[] old = dir.listFiles();
+                if (old != null) for (java.io.File f : old) if (System.currentTimeMillis() - f.lastModified() > 3_600_000L) f.delete();
+                java.io.File file = new java.io.File(dir, "onda-" + System.currentTimeMillis() + ".png");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) { out.write(bytes); }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                Intent send = new Intent(Intent.ACTION_SEND)
+                        .setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_TEXT, text == null ? "" : text)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, title);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getContext().startActivity(chooser);
+                call.resolve();
+            } catch (Exception error) { call.reject("No se pudo compartir la imagen."); }
+        });
+    }
     @PluginMethod public void setQueue(PluginCall call) {
         service(call, current -> {
             current.setQueue(call.getArray("tracks", new JSArray()), call.getInt("index", 0), call.getLong("positionMs", 0L), call.getBoolean("play", true), call.getString("backend", ""), call.getString("contextId"));

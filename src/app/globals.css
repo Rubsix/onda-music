@@ -662,3 +662,17 @@ body::before {
 .live-cover-status {
   animation: live-cover-spectrum-idle 1.6s ease-in-out infinite;
 }
+
+/* Fondo animado de «Sonando»: la portada desenfocada se mueve despacio. */
+@keyframes np-drift {
+  0% { transform: scale(1.6) translate(0, 0) rotate(0deg); }
+  33% { transform: scale(1.75) translate(-6%, 4%) rotate(8deg); }
+  66% { transform: scale(1.65) translate(5%, -3%) rotate(-6deg); }
+  100% { transform: scale(1.6) translate(0, 0) rotate(0deg); }
+}
+.np-backdrop-layer {
+  animation: np-drift 28s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-backdrop-layer { animation: none; }
+}

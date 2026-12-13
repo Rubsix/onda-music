@@ -187,6 +187,7 @@ export type View =
   | { type: "mix"; title: string; artists: string[]; image: string | null }
   | { type: "offline" }
   | { type: "djmix" }
+  | { type: "explore" }
   | { type: "trash" }
   | { type: "buzon" };
 

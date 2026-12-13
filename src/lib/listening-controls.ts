@@ -28,6 +28,8 @@ export interface ListeningControls {
   snoozed: Record<string, SnoozedTrack>;
   /** Playlists cuya escucha no alimenta el perfil de gustos. */
   tasteExcluded: string[];
+  /** «Permitir contenido explícito» (como en Spotify). Sin definir = permitido. */
+  allowExplicit?: boolean;
 }
 
 const EMPTY: ListeningControls = { hidden: {}, snoozed: {}, tasteExcluded: [] };
@@ -46,6 +48,7 @@ export function readListeningControls(): ListeningControls {
       hidden: parsed.hidden && typeof parsed.hidden === "object" ? parsed.hidden : {},
       snoozed: parsed.snoozed && typeof parsed.snoozed === "object" ? parsed.snoozed : {},
       tasteExcluded: Array.isArray(parsed.tasteExcluded) ? parsed.tasteExcluded.filter((id) => typeof id === "string") : [],
+      ...(parsed.allowExplicit === false ? { allowExplicit: false } : {}),
     };
   } catch { /* datos corruptos: empezar de cero */ }
   cache = { raw, value };
@@ -68,7 +71,12 @@ export function subscribeListeningControls(listener: Listener): () => void {
 }
 
 function write(next: ListeningControls, updatedAt = Date.now()): void {
-  const value: ListeningControls = { hidden: next.hidden, snoozed: next.snoozed, tasteExcluded: next.tasteExcluded };
+  const value: ListeningControls = {
+    hidden: next.hidden,
+    snoozed: next.snoozed,
+    tasteExcluded: next.tasteExcluded,
+    ...(next.allowExplicit === false ? { allowExplicit: false } : {}),
+  };
   const raw = JSON.stringify({ ...value, updatedAt });
   try { localStorage.setItem(LS_KEY, raw); } catch { /* almacenamiento lleno */ }
   cache = { raw, value };
@@ -165,6 +173,21 @@ export function setTasteExcluded(playlistId: string, excluded: boolean): void {
   write({ ...controls, tasteExcluded: [...set] });
 }
 
+/* -------------------------- Contenido explícito -------------------------- */
+
+export function allowsExplicit(controls: ListeningControls = readListeningControls()): boolean {
+  return controls.allowExplicit !== false;
+}
+
+export function setAllowExplicit(allow: boolean): void {
+  write({ ...readListeningControls(), allowExplicit: allow });
+}
+
+/** ¿Se salta al reproducir? Explícita (si no se permite), oculta aquí o pospuesta. */
+export function isBlocked(controls: ListeningControls, playlistId: string | null | undefined, track: Pick<Track, "key" | "explicit">, now = Date.now()): boolean {
+  return (!allowsExplicit(controls) && track.explicit) || isHiddenIn(controls, playlistId, track.key) || isSnoozed(controls, track.key, now);
+}
+
 /* ------------------------------ Reproducción ------------------------------ */
 
 /**
@@ -183,7 +206,7 @@ export function playableQueue(
   let nextIndex = 0;
   tracks.forEach((track, i) => {
     if (i === index) { nextIndex = out.length; out.push(track); return; }
-    if (isHiddenIn(controls, playlistId, track.key) || isSnoozed(controls, track.key, now)) return;
+    if (isBlocked(controls, playlistId, track, now)) return;
     out.push(track);
   });
   return chosen ? { tracks: out, index: nextIndex } : { tracks, index };

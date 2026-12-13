@@ -65,7 +65,7 @@ describe("Ocultar, posponer y excluir del perfil de gustos", () => {
   it("el servicio nativo salta lo oculto también en segundo plano", () => {
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
     expect(service).toContain("static boolean shouldSkipTrack(");
-    expect(service).toContain("shouldSkipTrack(listeningControls, contextId, itemKey, System.currentTimeMillis())");
+    expect(service).toContain("shouldSkipTrack(listeningControls, contextId, itemKey, isExplicitInQueue(itemKey), System.currentTimeMillis())");
   });
 });
 

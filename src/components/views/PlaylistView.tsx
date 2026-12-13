@@ -1,10 +1,12 @@
 "use client";
 
-import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
+import { enhanceCount, enhanceInterleave, setEnhanced, useEnhanced } from "@/lib/playlist-enhance";
+import { fetchPlaylistRecommendations } from "@/lib/playlist-recommendations";
 import PlaylistMixPanel, { usePlaylistMixEnabled } from "@/components/PlaylistMixPanel";
 import PlaylistRecommendations from "@/components/PlaylistRecommendations";
 import { isTasteExcluded, playableQueue, setTasteExcluded, useListeningControls } from "@/lib/listening-controls";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { usePlayer } from "@/hooks/player";
 import { useDominantColor } from "@/hooks/useDominantColor";
@@ -538,6 +540,55 @@ export default function PlaylistView({
     await sp(`playlists/${id}/items`, { method: "POST", body: JSON.stringify({ uris: [t.uri] }) });
     refreshSpFast(itemsKey);
   };
+  /* ----------------------------- «Mejorar» ----------------------------- */
+  const enhanced = useEnhanced(id);
+  const [enhanceTracks, setEnhanceTracks] = useState<Track[]>([]);
+  const [enhanceLoading, setEnhanceLoading] = useState(false);
+  const enhanceDismissed = useRef(new Set<string>());
+  const canEnhance = !isManagedDaily && (isLocal || Boolean(meta)) && tracks.length > 0 && (isLocal || itemsDone);
+  const enhanceActive = enhanced && canEnhance && !mixView && !filter && sourceFilter === "all" && !showingQueue && sortBy === "original";
+  useEffect(() => {
+    if (!enhanced || !canEnhance) { setEnhanceTracks([]); return; }
+    let cancelled = false;
+    const want = enhanceCount(tracks.length);
+    setEnhanceLoading(true);
+    void (async () => {
+      const found: Track[] = [];
+      const seen = new Set<string>(enhanceDismissed.current);
+      for (let round = 0; round < 3 && found.length < want; round++) {
+        const batch = await fetchPlaylistRecommendations(addSeeds, round, seen, want - found.length).catch(() => []);
+        for (const reco of batch) {
+          if (seen.has(reco.track.key)) continue;
+          seen.add(reco.track.key);
+          found.push(reco.track);
+        }
+        if (batch.length === 0) break;
+      }
+      if (!cancelled) { setEnhanceTracks(found.slice(0, want)); setEnhanceLoading(false); }
+    })();
+    return () => { cancelled = true; };
+    // Solo al encender o cuando cambia la playlist (no en cada render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enhanced, canEnhance, id, tracks.length]);
+  const toggleEnhance = () => {
+    setEnhanced(id, !enhanced);
+    toast(enhanced ? "Playlist sin mejorar: vuelven a sonar solo tus canciones." : "Mejorando: añadimos sugerencias entre tus canciones. Toca + para quedarte con las que te gusten.");
+  };
+  const addEnhanced = async (t: Track) => {
+    try {
+      await addTrackHere({ ...t, isRecommended: undefined, recommendBadge: undefined, recommendationReason: undefined });
+      setEnhanceTracks((list) => list.filter((x) => x.key !== t.key));
+      toast(`«${t.title}» añadida a la playlist`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "No se pudo añadir la canción.");
+    }
+  };
+  const enhancedTable = useMemo(() => enhanceInterleave(tableTracks, enhanceTracks), [tableTracks, enhanceTracks]);
+  const dismissEnhanced = (t: Track) => {
+    enhanceDismissed.current.add(t.key);
+    setEnhanceTracks((list) => list.filter((x) => x.key !== t.key));
+  };
+
   const removeTrackHere = async (t: Track) => {
     if (isLocal) {
       await removeTrackFromPlaylist(id, t.key);
@@ -819,6 +870,20 @@ export default function PlaylistView({
                   {(isLocal || meta) && (
                     <DownloadButton tracks={tracks} playlist={{ id, name: playlistTitle, image }} compact />
                   )}
+                  {canEnhance && (
+                    <button
+                      type="button"
+                      onClick={toggleEnhance}
+                      aria-pressed={enhanced}
+                      title={enhanced ? "Quitar las sugerencias" : "Intercalar canciones sugeridas"}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors ${
+                        enhanced ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-200" : "border-white/25 text-white/80 hover:border-white hover:text-white"
+                      }`}
+                    >
+                      {enhanced && enhanceLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      {enhanced ? "Mejorada" : "Mejorar"}
+                    </button>
+                  )}
                   {!isLocal && (
                     <button
                       type="button"
@@ -1020,21 +1085,25 @@ export default function PlaylistView({
           ) : (
           <TrackTable
             playlistId={id}
-            tracks={tableTracks}
-          addedAts={visibleAddedAts}
+            tracks={enhanceActive ? enhancedTable : tableTracks}
+            onAddRecommended={enhanceActive ? (t) => void addEnhanced(t) : undefined}
+          addedAts={enhanceActive ? undefined : visibleAddedAts}
           showDate={!isLocal && !(isCtx && player.shuffleMode !== "off")}
           onPlayRow={(i) => {
             if (!filter && sourceFilter === "all" && isCtx && player.shuffleMode !== "off" && player.queue.length > 0) {
               player.playAt(i);
             } else {
-              playFrom(tableTracks, i);
+              playFrom(enhanceActive ? enhancedTable : tableTracks, i);
             }
           }}
           onOpenAlbum={(a) => navigate({ type: "album", id: a })}
           onOpenArtist={(a) => navigate({ type: "artist", id: a })}
-          onRemoveTrack={isManagedDaily ? undefined : (t) => void (isLocal ? handleRemoveTrack(t) : handleRemoveSpotify(t))}
-          onReorder={canReorder ? setManualOrder : undefined}
-          onReorderEnd={canReorder ? () => void commitReorder() : undefined}
+          onRemoveTrack={isManagedDaily ? undefined : (t) => {
+            if (enhanceActive && t.isRecommended) { dismissEnhanced(t); return; }
+            void (isLocal ? handleRemoveTrack(t) : handleRemoveSpotify(t));
+          }}
+          onReorder={canReorder && !enhanceActive ? setManualOrder : undefined}
+          onReorderEnd={canReorder && !enhanceActive ? () => void commitReorder() : undefined}
           />
           )}
           {!mixView && !filter && sourceFilter === "all" && !isManagedDaily && canEditPlaylist && tracks.length > 0 && (

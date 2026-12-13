@@ -25,6 +25,8 @@ import { msToTime } from "@/lib/format";
 import { useOfflineIndex } from "@/lib/offline";
 import { toast } from "@/lib/toast";
 import { translateLyricsLines } from "@/lib/lyrics-translate";
+import { lyricExcerpt, shareTrackCard } from "@/lib/share-card";
+import { useAnimatedBackdrop } from "@/lib/np-backdrop";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { saveMoment } from "@/lib/saved-moments";
 import { useOnline } from "@/lib/connectivity";
@@ -73,7 +75,10 @@ function LyricsBox({
   lang,
   onToggleLang,
   transProgress,
+  onShare,
 }: {
+  /** Comparte un fragmento de la letra como tarjeta (desde la línea activa). */
+  onShare?: (fromIdx: number) => void;
   lines: { startMs: number; words: string }[];
   activeLineIdx: number;
   synced: boolean;
@@ -136,6 +141,17 @@ function LyricsBox({
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             <LyricsLangToggle lang={lang} onToggleLang={onToggleLang} transProgress={transProgress} />
+            {onShare && (
+              <button
+                type="button"
+                onClick={() => onShare(Math.max(0, activeLineIdx))}
+                aria-label="Compartir este fragmento de la letra"
+                title="Compartir letra"
+                className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onExpand}
@@ -193,6 +209,7 @@ export default function NowPlayingPanel({
 }) {
   useAndroidBack(true, () => { onClose(); return true; }, 60);
   const p = usePlayer();
+  const animatedBackdrop = useAnimatedBackdrop();
   useTasteProfile(); // Las reacciones locales refrescan aquí y ajustan futuras recomendaciones.
   const eq = useEqualizer();
   const reverb = useReverb();
@@ -463,7 +480,20 @@ export default function NowPlayingPanel({
         onClick={onClose}
         className="fixed inset-0 z-[50] cursor-default bg-black/60 xl:hidden"
       />
-      <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] flex flex-col rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:static xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
+      <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
+      {animatedBackdrop && current?.image && (
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={current.image!}
+            src={current.image!}
+            alt=""
+            className="np-backdrop-layer absolute inset-0 h-full w-full object-cover opacity-35 blur-3xl"
+            style={{ animationPlayState: p.paused ? "paused" : "running" }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-panel/30 via-panel/60 to-panel" />
+        </div>
+      )}
       <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20 xl:hidden" />
       {/* Cabecera estilo Spotify: bajar · fuente de reproducción · menú ⋮ */}
       <div className="flex items-center gap-1 px-2.5 pb-1 pt-3">
@@ -955,6 +985,7 @@ export default function NowPlayingPanel({
               lang={lyricsLang}
               onToggleLang={() => void toggleLyricsLang()}
               transProgress={transProgress}
+              onShare={(from) => void shareTrackCard(current, lyricExcerpt(displayLines, from))}
             />
           )}
           {showKaraoke && lines.length > 0 && (

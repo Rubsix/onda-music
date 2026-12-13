@@ -1,6 +1,7 @@
 "use client";
 
 import DaylistCard from "@/components/DaylistCard";
+import HomeMixes from "@/components/HomeMixes";
 import { BarChart3, Link2, ListMusic, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
@@ -494,6 +495,21 @@ export default function HomeView({
       )}
 
       <DaylistCard />
+
+      <button
+        type="button"
+        onClick={() => navigate({ type: "explore" })}
+        className="mb-6 flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-gradient-to-r from-fuchsia-500/20 via-violet-500/15 to-cyan-500/15 px-4 py-3.5 text-left active:scale-[0.99]"
+      >
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-xl" aria-hidden>✦</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-extrabold">Explorar</span>
+          <span className="block text-xs text-sub">Desliza y escucha el gancho de canciones nuevas para ti</span>
+        </span>
+        <span className="text-[10px] font-black uppercase tracking-wider text-fuchsia-200">Abrir</span>
+      </button>
+
+      <HomeMixes />
 
       <HomeExperiences
         seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}

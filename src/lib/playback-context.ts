@@ -22,6 +22,8 @@ export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
  *  reproducción NO debe registrarse en historial ni perfil de gustos. */
 export function isUntrackedPlaybackContext(contextId: string | null | undefined): boolean {
   return Boolean(contextId && (contextId.startsWith("home-blind-duel:") || contextId.startsWith("wrapped:") || contextId === "mix-preview"
+    // Vistas previas de Explorar (deslizar no es escuchar; «Escuchar completa» sí cuenta).
+    || contextId === "explore"
     // Playlists excluidas del perfil de gustos (como en Spotify): no cuentan para nada.
     || isTasteExcluded(contextId)));
 }

@@ -51,6 +51,7 @@ const HomeView = dynamic(() => import("@/components/views/HomeView"), {
   loading: () => <CardsSkeleton />,
 });
 const MixerView = dynamic(() => import("@/components/views/MixerView"));
+const ExploreView = dynamic(() => import("@/components/views/ExploreView"));
 const BuzonPlayer = dynamic(() => import("@/components/BuzonPlayer"), {
   loading: () => <TableSkeleton />,
 });
@@ -324,7 +325,7 @@ function OfflineShell({ count, onExit }: { count: number; onExit: () => void }) 
 }
 
 /* ------------------------- Deep links (?p=?a=?ar=?liked=1) ------------------------- */
-const VIEW_TYPES = new Set(["home", "search", "history", "notifications", "liked", "dj", "djmix", "buzon", "playlist", "album", "artist", "mix", "offline", "queue", "taste", "trash", "settings"]);
+const VIEW_TYPES = new Set(["home", "search", "history", "notifications", "liked", "dj", "djmix", "explore", "buzon", "playlist", "album", "artist", "mix", "offline", "queue", "taste", "trash", "settings"]);
 
 function isView(v: unknown): v is View {
   if (!v || typeof v !== "object") return false;
@@ -885,6 +886,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                   {view.type === "liked" && <LikedView me={me} navigate={navigate} />}
                   {view.type === "mix" && <MixView view={view} navigate={navigate} />}
                   {view.type === "djmix" && <MixerView navigate={navigate} />}
+                  {view.type === "explore" && <ExploreView navigate={navigate} />}
                   {view.type === "offline" && <OfflineView />}
                   {view.type === "buzon" && <BuzonView />}
                   {view.type === "queue" && <QueueView />}

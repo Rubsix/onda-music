@@ -32,6 +32,25 @@ export interface MusicSyncSetting<T> {
   value: T;
 }
 
+/** Playlist creada en ONDA, con su portada personalizada. */
+export interface MusicSyncPlaylist {
+  id: string;
+  name: string;
+  description: string;
+  image: string | null;
+  tracks: Track[];
+  createdAt: string;
+  updatedAt: number;
+  spotifyId?: string;
+  collaborative?: boolean;
+}
+
+export interface MusicSyncLocalPlaylists {
+  playlists: MusicSyncPlaylist[];
+  /** Tombstones: una playlist borrada después de su último cambio no revive. */
+  deleted: { id: string; at: number }[];
+}
+
 export interface MusicSyncState {
   version: 1;
   history: ListeningEntry[];
@@ -47,6 +66,8 @@ export interface MusicSyncState {
   libraryOrganization: MusicSyncSetting<LibraryOrganization>;
   /** Modo mezcla por playlist, transiciones editadas y Mezcla DJ. */
   mixConfig: MusicSyncSetting<MixConfig>;
+  /** Playlists propias de ONDA (no las de Spotify, que ya viven en tu cuenta). */
+  localPlaylists: MusicSyncLocalPlaylists;
 }
 
 export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
@@ -61,7 +82,14 @@ export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
   listeningControls: { updatedAt: 0, value: { hidden: {}, snoozed: {}, tasteExcluded: [] } },
   libraryOrganization: { updatedAt: 0, value: { pins: [], folders: [] } },
   mixConfig: { updatedAt: 0, value: { playlists: {}, dj: { enabled: true } } },
+  localPlaylists: { playlists: [], deleted: [] },
 };
+
+export const MAX_SYNCED_PLAYLISTS = 300;
+export const MAX_TRACKS_PER_SYNCED_PLAYLIST = 5_000;
+/** Portadas personalizadas: JPEG de 320 px (unas decenas de KB). */
+export const MAX_SYNCED_COVER_CHARS = 400_000;
+const MAX_PLAYLIST_TOMBSTONES = 1_000;
 
 const MAX_HISTORY = LISTENING_HISTORY_LIMIT;
 const MAX_SAVED_QUEUES = 12;
@@ -156,7 +184,8 @@ function validListeningControls(value: unknown): value is ListeningControls {
     snoozed.every(([key, entry]) => shortString(key) && isRecord(entry) && finiteNumber(entry.until) &&
       typeof entry.title === "string" && entry.title.length <= 500 && typeof entry.artist === "string" && entry.artist.length <= 500 &&
       (entry.image === null || (typeof entry.image === "string" && entry.image.length <= 2_048))) &&
-    value.tasteExcluded.length <= MAX_SETTING_ENTRIES && value.tasteExcluded.every((id) => shortString(id));
+    value.tasteExcluded.length <= MAX_SETTING_ENTRIES && value.tasteExcluded.every((id) => shortString(id)) &&
+    (value.allowExplicit === undefined || typeof value.allowExplicit === "boolean");
 }
 
 function validLibraryOrganization(value: unknown): value is LibraryOrganization {
@@ -207,6 +236,60 @@ export function pickNewerSetting<T>(first: MusicSyncSetting<T>, second: MusicSyn
   return isEmptySetting(second.value) && !isEmptySetting(first.value) ? first : second;
 }
 
+function parseSyncedPlaylist(value: unknown): MusicSyncPlaylist | null {
+  if (!isRecord(value) || !shortString(value.id) || typeof value.name !== "string" || value.name.length === 0 || value.name.length > 300) return null;
+  if (!finiteNumber(value.updatedAt) || !Array.isArray(value.tracks) || value.tracks.length > MAX_TRACKS_PER_SYNCED_PLAYLIST) return null;
+  const image = typeof value.image === "string" && value.image.length <= MAX_SYNCED_COVER_CHARS &&
+    (value.image.startsWith("https://") || value.image.startsWith("data:image/")) ? value.image : null;
+  return {
+    id: value.id,
+    name: value.name,
+    description: typeof value.description === "string" ? value.description.slice(0, 1_000) : "",
+    image,
+    // Una canción con formato raro no tumba toda la sincronización: se omite.
+    tracks: value.tracks.filter(isMusicSyncTrack),
+    createdAt: typeof value.createdAt === "string" ? value.createdAt.slice(0, 40) : new Date(0).toISOString(),
+    updatedAt: value.updatedAt,
+    ...(typeof value.spotifyId === "string" && value.spotifyId.length <= 64 ? { spotifyId: value.spotifyId } : {}),
+    ...(typeof value.collaborative === "boolean" ? { collaborative: value.collaborative } : {}),
+  };
+}
+
+/** Tolerante: lo que no tenga formato válido se ignora en vez de rechazar el estado entero. */
+function parseLocalPlaylists(value: unknown): MusicSyncLocalPlaylists {
+  if (!isRecord(value)) return { playlists: [], deleted: [] };
+  const playlists = Array.isArray(value.playlists)
+    ? value.playlists.slice(0, MAX_SYNCED_PLAYLISTS).map(parseSyncedPlaylist).filter((p): p is MusicSyncPlaylist => p !== null)
+    : [];
+  const deleted = Array.isArray(value.deleted)
+    ? value.deleted
+      .filter((d): d is { id: string; at: number } => isRecord(d) && shortString(d.id) && finiteNumber(d.at))
+      .map((d) => ({ id: d.id, at: d.at }))
+      .slice(-MAX_PLAYLIST_TOMBSTONES)
+    : [];
+  return { playlists, deleted };
+}
+
+export function mergeLocalPlaylists(first: MusicSyncLocalPlaylists, second: MusicSyncLocalPlaylists): MusicSyncLocalPlaylists {
+  const deletedAt = new Map<string, number>();
+  for (const d of [...first.deleted, ...second.deleted]) deletedAt.set(d.id, Math.max(deletedAt.get(d.id) ?? 0, d.at));
+  const byId = new Map<string, MusicSyncPlaylist>();
+  for (const playlist of [...first.playlists, ...second.playlists]) {
+    const existing = byId.get(playlist.id);
+    if (!existing || playlist.updatedAt >= existing.updatedAt) byId.set(playlist.id, playlist);
+  }
+  const playlists = Array.from(byId.values())
+    .filter((playlist) => playlist.updatedAt > (deletedAt.get(playlist.id) ?? -1))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_SYNCED_PLAYLISTS);
+  const alive = new Set(playlists.map((p) => p.id));
+  const deleted = Array.from(deletedAt, ([id, at]) => ({ id, at }))
+    .filter((d) => !alive.has(d.id))
+    .sort((a, b) => a.at - b.at)
+    .slice(-MAX_PLAYLIST_TOMBSTONES);
+  return { playlists, deleted };
+}
+
 export function parseMusicSyncState(value: unknown): MusicSyncState | null {
   if (!value || typeof value !== "object") return null;
   const state = value as Partial<MusicSyncState>;
@@ -229,6 +312,7 @@ export function parseMusicSyncState(value: unknown): MusicSyncState | null {
     listeningControls,
     libraryOrganization,
     mixConfig,
+    localPlaylists: parseLocalPlaylists(state.localPlaylists),
   };
 }
 
@@ -285,5 +369,6 @@ export function mergeMusicSyncStates(first: MusicSyncState, second: MusicSyncSta
     listeningControls: pickNewerSetting(first.listeningControls, second.listeningControls),
     libraryOrganization: pickNewerSetting(first.libraryOrganization, second.libraryOrganization),
     mixConfig: pickNewerSetting(first.mixConfig, second.mixConfig),
+    localPlaylists: mergeLocalPlaylists(first.localPlaylists, second.localPlaylists),
   };
 }
