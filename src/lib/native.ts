@@ -1,0 +1,172 @@
+"use client";
+
+import type { MixConfig, TrackAnalysis, TransitionProgram } from "@/lib/transitions";
+import type { ListeningControls } from "@/lib/listening-controls";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import type { DownloadPlaylistRef } from "@/lib/download-collections";
+import type { Track } from "@/lib/types";
+import type { DownloadQuality } from "@/lib/download-quality";
+
+export const isAndroid = () => Capacitor.getPlatform() === "android";
+
+export type DownloadStatus = "queued" | "resolving" | "downloading" | "completed" | "failed" | "cancelled";
+export interface NativeDownload {
+  key: string;
+  track: Track;
+  status: DownloadStatus;
+  progress: number;
+  bytes: number;
+  totalBytes: number;
+  at: number;
+  videoId?: string;
+  url?: string;
+  mime?: string;
+  quality?: DownloadQuality;
+  /** Los archivos sin marca (antes de este campo) se consideran manuales. */
+  origin?: "manual" | "automatic";
+  /** Las descargas de álbumes/playlists se encolan antes que las pistas sueltas. */
+  priority?: "normal" | "collection" | "automatic";
+  error?: string;
+  errorCode?: string;
+  errorStage?: string;
+  playlists?: DownloadPlaylistRef[];
+}
+export interface NativeNotificationAction {
+  id: number;
+  action: "like";
+  track: Track;
+  liked: boolean;
+}
+export interface NativePlayerState {
+  queue: Track[];
+  queueIndex: number;
+  paused: boolean;
+  /** Actual Media3 output; optional for older installed APKs. */
+  playing?: boolean;
+  buffering: boolean;
+  positionMs: number;
+  durationMs: number;
+  volume: number;
+  repeatMode: number;
+  shuffleEnabled: boolean;
+  /** Secuencia que solo avanza cuando el aleatorio se alterna desde la notificación; no en cada snapshot. */
+  shuffleSeq?: number;
+  liked: boolean;
+  sleepAt: number | null;
+  crossfadeSec: number;
+  crossfading: boolean;
+  playbackSpeed: number;
+  pitchSemitones: number;
+  /** Efecto 8D (audio envolvente): ajustes aplicados al procesador nativo. */
+  spatial8dEnabled?: boolean;
+  spatial8dDepth?: number;
+  spatial8dCycle?: number;
+  spatial8dRoom?: number;
+  /** Sesión del Mezclador DJ en curso (A fundiendo hacia B). */
+  mixing?: boolean;
+  error: string | null;
+  contextId: string | null;
+}
+export interface NativeEqualizer {
+  gains: number[];
+  preamp: number;
+  enabled: boolean;
+  /** Normalización de volumen: refuerzo fijo (+3 dB) para canciones bajas. */
+  normalize?: boolean;
+}
+export interface AudioDiagnostic {
+  ok: boolean; cacheHit?: boolean; warmupJoin?: boolean; stage: string; code?: string; httpStatus?: number;
+  provider?: string; mime?: string; videoId?: string;
+  resolutionPath?: string; searchPath?: string; timing?: Record<string, number>;
+  lastPlayback?: {
+    hasTrack?: boolean; startupTrackKey?: string | null; currentTrackKey?: string | null; lastPlaybackMatchesCurrent?: boolean;
+    startupMs?: number | null; startupCallbackMs?: number | null; resolutionMs?: number | null;
+    resolutionPath?: string | null; searchPath?: string | null; resolution?: Record<string, number>; cacheHit?: boolean; warmupJoin?: boolean;
+    preloadedBeforePlayback?: boolean; preloadLeadMs?: number | null;
+    bufferingMs?: number | null; bufferingToReadyMs?: number | null; rebufferingMs?: number | null; rebufferToReadyMs?: number | null;
+    httpOpenStartedMs?: number | null; mediaOpenMs?: number | null; httpOpenLatencyMs?: number | null;
+    firstByteMs?: number | null; firstByteAfterOpenMs?: number | null; readyMs?: number | null; readyToPlayingMs?: number | null;
+    playingMs?: number | null; sourceRetries?: number; failedOpenMs?: number | null;
+    failedResolutionMs?: number | null; failedResolutionPath?: string | null; failedResolution?: Record<string, number>;
+    failedErrorCode?: string | null;
+    networkTransfers?: number; bytesReceived?: number; sinceLastDataMs?: number;
+  };
+  message: string; elapsedMs: number; androidSdk: number; device: string; appVersion: string; test: string;
+}
+export interface OndaPlugin {
+  checkAudio(options: { backend: string }): Promise<AudioDiagnostic>;
+  /** matchOnly: solo busca la coincidencia en YouTube (sin extraer audio), hasta 5 pistas. */
+  prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean }): Promise<void>;
+  getState(): Promise<NativePlayerState>;
+  getPendingNotificationActions(): Promise<{ actions: NativeNotificationAction[] }>;
+  ackNotificationAction(options: { id: number }): Promise<void>;
+  setQueue(options: { tracks: Track[]; index: number; positionMs?: number; play: boolean; backend: string; contextId: string | null }): Promise<void>;
+  updateQueue(options: { tracks: Track[]; index: number; contextId: string | null }): Promise<void>;
+  startJamHost(options: { code: string; hostToken: string; backend: string }): Promise<void>;
+  stopJamHost(options: { code: string; hostToken: string }): Promise<void>;
+  startJamGuest(options: { code: string; guestToken: string; backend: string; name: string }): Promise<void>;
+  stopJamGuest(options: { code: string; guestToken: string }): Promise<void>;
+  control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve"; value?: number; key?: string }): Promise<void>;
+  getRadio(options: { track: Track; backend: string }): Promise<{ tracks: Track[] }>;
+  /** Videos similares al video dado (mix RD de YouTube, cliente WEB), para la sección Videos. */
+  getVideoRadio(options: { videoId: string }): Promise<{ tracks: Track[] }>;
+  setEqualizer(options: NativeEqualizer): Promise<{ supported: boolean }>;
+  /** Comparte texto/URL con el menú nativo de Android. */
+  share(options: { title?: string; text: string; url?: string }): Promise<void>;
+  setPlaybackParameters(options: { speed: number; pitchSemitones: number }): Promise<void>;
+  /** Gain temporal del reproductor, no persistido como volumen del usuario. */
+  setTransientGain(options: { gain: number }): Promise<void>;
+  /** Efecto 8D: paneo circular estéreo nativo (no HRTF). depth 0..1, cycleSeconds 6..30. */
+  setSpatial8D(options: { enabled: boolean; depth: number; cycleSeconds: number; roominess?: number; realism?: boolean }): Promise<void>;
+  /** Reverb estéreo: 0 apagado; 1 sala, 2 hall, 3 plate, 4 iglesia, 5 estudio. */
+  setReverb(options: { type: number; amount: number; decay: number; preDelayMs: number; brightness: number }): Promise<void>;
+  /** Efectos creativos estéreo PCM: 0 apagado, 1 Submarine, 2 Radio, 3 Vinilo. */
+  setCreativeFx(options: { type: number; amount: number }): Promise<void>;
+  /** Mezclador DJ: transición en vivo A→B (la app suena la mezcla; no genera archivo). */
+  /** Vista previa de una transición de Mix: A suena desde poco antes del punto de salida. */
+  startMix(options: {
+    a: Track;
+    b: Track;
+    outPointMs: number;
+    inPointMsB: number;
+    durationMs?: number;
+    speedB: number;
+    bpmA?: number;
+    preRollMs?: number;
+    preview?: boolean;
+    program?: TransitionProgram;
+    backend: string;
+  }): Promise<void>;
+  stopMixPreview(): Promise<void>;
+  setListeningControls(options: { controls: ListeningControls }): Promise<void>;
+  setMixConfig(options: { config: MixConfig }): Promise<void>;
+  analyzeTrack(options: { track: Track; region: "start" | "end"; backend: string }): Promise<TrackAnalysis>;
+  enqueueDownload(options: { track: Track; backend: string; wifiOnly: boolean; quality: DownloadQuality; origin?: "manual" | "automatic"; priority?: "normal" | "collection" | "automatic"; playlist?: DownloadPlaylistRef }): Promise<void>;
+  listDownloads(): Promise<{ downloads: NativeDownload[] }>;
+  getDownloadStorage(): Promise<{ availableBytes: number; totalBytes: number; low: boolean }>;
+  cancelDownload(options: { key: string }): Promise<void>;
+  removeDownload(options: { key: string }): Promise<void>;
+  removeDownloadFromPlaylist(options: { key: string; playlistId: string }): Promise<void>;
+  exportDownload(options: { key: string }): Promise<{ cancelled: boolean }>;
+  beginSpotifyLogin(): Promise<{ cancelled: boolean; spDc?: string }>;
+  getSession(options: { backend: string }): Promise<{ value: string | null }>;
+  getBatteryOptimizationIgnored(): Promise<{ ignored: boolean }>;
+  speakLivi(options: { text: string; voice?: string }): Promise<void>;
+  /** Reproduce MP3 neural de Livi mezclado con la música nativa, sin ceder el audio focus. */
+  playLiviNeuralAudio(options: { base64: string }): Promise<void>;
+  stopLiviSpeech(): Promise<void>;
+  /** Reconocimiento nativo de una petición hablada, sin grabar una canción para identificarla. */
+  recognizeSpeech(options: { language?: string }): Promise<{ transcript: string; cancelled: boolean }>;
+  requestIgnoreBatteryOptimizations(): Promise<{ ignored: boolean }>;
+  setSession(options: { value: string | null; backend: string }): Promise<void>;
+  downloadUpdate(options: { url: string; versionCode: number; versionName: string; sha256: string }): Promise<{ alreadyDownloaded: boolean }>;
+  installUpdate(options: { versionCode: number; versionName: string; sha256: string }): Promise<{ permissionRequired: boolean }>;
+  updateCapabilities(): Promise<{ silent: boolean }>;
+  addListener(event: "updateDownloadProgress", listener: (progress: { downloadedBytes: number; totalBytes: number; progress: number }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "playerState", listener: (state: Partial<NativePlayerState>) => void): Promise<PluginListenerHandle>;
+  addListener(event: "downloadsChanged", listener: (data: { downloads: NativeDownload[] }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "notificationActionsChanged", listener: (data: { actions: NativeNotificationAction[] }) => void): Promise<PluginListenerHandle>;
+}
+
+// Implementación Android propia: Media3, WorkManager y Android Keystore.
+export const Onda = registerPlugin<OndaPlugin>("Onda");

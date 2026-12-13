@@ -1,0 +1,617 @@
+"use client";
+
+import { AudioWaveform, Bell, Check, ChevronLeft, ChevronRight, Download, Heart, History, Home, Library, Pencil, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
+import { useOfflineIndex } from "@/lib/offline";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import useSWR from "swr";
+import { sp, spAllFast } from "@/lib/api";
+import { useClientSession } from "@/lib/session-client";
+import { useUnreadArtistNotificationCount } from "@/lib/artist-notification-state";
+import { getTasteScopeId } from "@/lib/taste-profile";
+import { getLocalPlaylistById, restorePlaylist, useLocalPlaylists, useTrash, type CustomPlaylist } from "@/hooks/useLocalPlaylists";
+import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
+import { toast } from "@/lib/toast";
+import {
+  pickImage,
+  type Paging,
+  type SpAlbumLite,
+  type SpArtist,
+  type SpPlaylist,
+  type Track,
+  type View,
+} from "@/lib/types";
+import { Chip, Cover } from "@/components/ui";
+import { SpotifyLogo } from "@/components/Login";
+
+export const myPlaylistsFetcher = () => spAllFast<SpPlaylist>("me/playlists?limit=100", 500);
+
+type Filter = "playlists" | "albums" | "artists";
+
+/** Menu contextual de playlists LOCALES del sidebar (renombrar / eliminar).
+    Portaleado a body, mismo patron que TrackMenu (inmune a transforms). */
+function LocalPlaylistMenu({ pl, x, y, onClose }: { pl: CustomPlaylist; x: number; y: number; onClose: () => void }) {
+  const { updatePlaylist, deletePlaylist } = useLocalPlaylists();
+  const [mode, setMode] = useState<"items" | "rename">("items");
+  const [name, setName] = useState(pl.name);
+  const [armDelete, setArmDelete] = useState(false);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white hover:bg-white/10";
+
+  const doDelete = async () => {
+    const snapshot = getLocalPlaylistById(pl.id);
+    await deletePlaylist(pl.id);
+    onClose();
+    if (snapshot) {
+      toast(`Playlist «${snapshot.name}» eliminada`, {
+        action: { label: "Deshacer", fn: () => restorePlaylist(snapshot) },
+      });
+    }
+  };
+
+  return createPortal(
+    <div
+      className="fixed z-[100] w-60 rounded-xl border border-white/10 bg-[#282828] p-1.5 text-left shadow-[0_18px_50px_rgba(0,0,0,0.65)]"
+      style={{ left: x, top: y }}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <p className="truncate px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-green">{pl.name}</p>
+      {mode === "items" ? (
+        <>
+          <button type="button" onClick={() => setMode("rename")} className={item}>
+            <Pencil className="h-4 w-4" /> Renombrar
+          </button>
+          <button
+            type="button"
+            onClick={() => (armDelete ? void doDelete() : setArmDelete(true))}
+            className={`${item} text-red-400 hover:text-red-300`}
+          >
+            <Trash2 className="h-4 w-4" /> {armDelete ? "¿Seguro? Toca de nuevo" : "Eliminar"}
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            void updatePlaylist(pl.id, { name: name.trim() });
+            toast(`Renombrada a «${name.trim()}»`);
+            onClose();
+          }}
+          className="space-y-1.5 p-1.5"
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-8 w-full rounded-md border border-white/20 bg-black/60 px-2 text-xs text-white outline-none focus:border-green"
+          />
+          <div className="flex gap-1.5">
+            <button type="submit" className="flex-1 rounded-md bg-green py-1.5 text-xs font-bold text-black hover:bg-green-hi">
+              Guardar
+            </button>
+            <button type="button" onClick={onClose} className="rounded-md border border-white/20 px-2 py-1.5 text-xs text-sub hover:text-white">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
+  const offlineCount = useOfflineIndex().length;
+  const unreadNotifications = useUnreadArtistNotificationCount();
+  const { trash } = useTrash();
+  const [filter, setFilter] = useState<Filter>("playlists");
+  const [collapsed, setCollapsed] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [createCollaborative, setCreateCollaborative] = useState(false);
+  const cs = useClientSession();
+  const uk = cs?.userId ?? cs?.mode ?? "srv";
+  const { playlists: allLocalPlaylists, createPlaylist, addTrackToPlaylist } = useLocalPlaylists();
+  const accountScope = getTasteScopeId();
+  const localPlaylists = allLocalPlaylists.filter(
+    (playlist) => playlist.managed !== "daily-discoveries" || playlist.ownerUserId === accountScope,
+  );
+  const [plMenu, setPlMenu] = useState<{ x: number; y: number; pl: CustomPlaylist } | null>(null);
+  /** Item del sidebar sobre el que hay una cancion arrastrada (feedback visual). */
+  const [dropKey, setDropKey] = useState<string | null>(null);
+
+  /* Soltar una cancion arrastrada desde una tabla. */
+  const handleDropTrack = async (it: SidebarItem, track: Track) => {
+    if (it.local?.managed === "daily-discoveries") return;
+    if (it.local) {
+      if ((it.local.spotifyId || it.local.id.startsWith("spotify:playlist:")) && isYouTubeOnlyTrack(track)) {
+        toast("Las canciones de YouTube solo se pueden añadir a playlists locales de ONDA.");
+        return;
+      }
+      try {
+        await addTrackToPlaylist(it.local.id, track);
+        toast(`Añadida a «${it.local.name}»`);
+      } catch (e) {
+        toast(`No se pudo añadir: ${(e as Error).message || "inténtalo de nuevo."}`);
+      }
+      return;
+    }
+    if (!track.uri) {
+      toast(
+        isYouTubeOnlyTrack(track)
+          ? "Las canciones de YouTube solo se pueden añadir a playlists de ONDA."
+          : "Esta canción no tiene URI de Spotify; solo se puede añadir a playlists de ONDA.",
+      );
+      return;
+    }
+    if (it.view.type !== "playlist") return;
+    try {
+      await sp(`playlists/${it.view.id}/items`, {
+        method: "POST",
+        body: JSON.stringify({ uris: [track.uri] }),
+      });
+      toast(`Añadida a «${it.title}» en Spotify`);
+    } catch (e) {
+      toast(`Spotify rechazó el cambio: ${(e as Error).message}`);
+    }
+  };
+
+  useEffect(() => {
+    if (!plMenu) return;
+    const close = () => setPlMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPlMenu(null);
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [plMenu]);
+
+  const { data: playlists, error: plError } = useSWR(`my-playlists:${uk}`, myPlaylistsFetcher);
+  const { data: albums } = useSWR(filter === "albums" ? `my-albums:${uk}` : null, () =>
+    spAllFast<{ album: SpAlbumLite }>("me/albums?limit=100", 500),
+  );
+  const { data: artists } = useSWR(filter === "artists" ? `my-artists:${uk}` : null, () =>
+    sp<{ artists: Paging<SpArtist> }>("me/following?type=artist&limit=50").then((d) => d.artists.items),
+  );
+
+  const handleCreateNew = async () => {
+    setCreateError(null);
+    setCreating(true);
+    const num = localPlaylists.length + (playlists?.length || 0) + 1;
+    const title = newPlaylistName.trim() || `Mi Playlist n.º ${num}`;
+    try {
+      const id = await createPlaylist(
+        title,
+        createCollaborative ? "Playlist colaborativa · una canción por turno." : "",
+        null,
+        { collaborative: createCollaborative },
+      );
+      setCreateOpen(false);
+      setNewPlaylistName("");
+      onNavigate({ type: "playlist", id });
+    } catch (e) {
+      setCreateError((e as Error).message || "No se pudo crear la playlist en Spotify.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const linkedIds = new Set(localPlaylists.map((p) => p.spotifyId).filter(Boolean));
+  const spotifyPlaylistsItems = (playlists ?? []).filter((p) => !linkedIds.has(p.id)).map((p) => ({
+    key: p.id,
+    view: { type: "playlist", id: p.id } as View,
+    title: p.name,
+    sub: `Playlist · ${p.owner?.display_name ?? "Spotify"}`,
+    image: pickImage(p.images, "sm"),
+    round: false,
+  }));
+
+  type SidebarItem = {
+    key: string;
+    view: View;
+    title: string;
+    sub: string;
+    image: string | null;
+    round: boolean;
+    /** Playlist local (permite el menu contextual y el drop de canciones). */
+    local?: CustomPlaylist;
+  };
+
+  const localPlaylistsItems: SidebarItem[] = localPlaylists.map((p) => ({
+    key: p.id,
+    view: { type: "playlist", id: p.id } as View,
+    title: p.name,
+    sub: `${p.spotifyId ? "Spotify" : "Solo ONDA"} · ${p.tracks.length} ${p.tracks.length === 1 ? "canción" : "canciones"}`,
+    image: p.image,
+    round: false,
+    local: p,
+  }));
+
+  const items: SidebarItem[] =
+    filter === "playlists"
+      ? [...localPlaylistsItems, ...spotifyPlaylistsItems]
+      : filter === "albums"
+        ? (albums ?? []).map(({ album }) => ({
+            key: album.id ?? album.name,
+            view: { type: "album", id: album.id ?? "" } as View,
+            title: album.name,
+            sub: `Álbum · ${(album.artists ?? []).map((a) => a.name).join(", ")}`,
+            image: pickImage(album.images, "sm"),
+            round: false,
+          }))
+        : (artists ?? []).map((a) => ({
+            key: a.id,
+            view: { type: "artist", id: a.id } as View,
+            title: a.name,
+            sub: "Artista",
+            image: pickImage(a.images, "sm"),
+            round: true,
+          }));
+
+  const loading =
+    (filter === "playlists" && !playlists && !plError && localPlaylists.length === 0) ||
+    (filter === "albums" && !albums) ||
+    (filter === "artists" && !artists);
+
+  return (
+    <>
+    <aside
+      aria-label="Navegación principal"
+      className={`hidden min-h-0 shrink-0 flex-col gap-2 transition-[width] duration-200 lg:flex ${
+        collapsed ? "w-[80px]" : "w-[300px] xl:w-[340px]"
+      }`}
+    >
+      <div data-tour="navigation" className={`rounded-lg bg-panel py-3 ${collapsed ? "px-2" : "px-3"}`}>
+        <div className={`mb-1 flex items-center py-2 ${collapsed ? "justify-center gap-1" : "justify-between px-3"}`}>
+          <div className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}>
+            <SpotifyLogo className={`${collapsed ? "h-6 w-6" : "h-7 w-7"} shrink-0 text-green`} />
+            {!collapsed && <span className="text-lg font-extrabold tracking-tight">ONDA</span>}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCollapsed((value) => !value);
+              if (!collapsed) setFilter("playlists");
+            }}
+            title={collapsed ? "Expandir menú" : "Contraer menú"}
+            aria-label={collapsed ? "Expandir menú lateral" : "Contraer menú lateral"}
+            aria-expanded={!collapsed}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-sub transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        </div>
+        {(
+          [
+            { type: "home", label: "Inicio", Icon: Home },
+            { type: "search", label: "Buscar", Icon: Search },
+            { type: "notifications", label: "Notificaciones", Icon: Bell },
+          ] as const
+        ).map(({ type, label, Icon }) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => onNavigate({ type })}
+            title={collapsed ? label : undefined}
+            aria-label={type === "notifications" && unreadNotifications > 0 ? `${label}: ${unreadNotifications} sin leer` : label}
+            className={`flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
+              collapsed ? "justify-center px-0" : "gap-4 px-3"
+            } ${view.type === type ? "text-white" : "text-sub hover:text-white"}`}
+          >
+            <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+              <Icon className="h-6 w-6" strokeWidth={view.type === type ? 2.6 : 2} />
+              {type === "notifications" && collapsed && unreadNotifications > 0 && (
+                <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+                  {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                </span>
+              )}
+            </span>
+            {!collapsed && <span>{label}</span>}
+            {type === "notifications" && !collapsed && unreadNotifications > 0 && (
+              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[10px] font-extrabold text-black">
+                {unreadNotifications > 99 ? "99+" : unreadNotifications}
+              </span>
+            )}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: "dj" })}
+          title={collapsed ? "DJ Livi · IA" : undefined}
+          aria-label="DJ Livi · IA"
+          className={`mt-1 flex w-full items-center rounded-xl py-2.5 text-[15px] font-extrabold transition-all ${
+            collapsed ? "justify-center px-0" : "gap-4 px-3"
+          } ${
+            view.type === "dj"
+              ? "bg-gradient-to-r from-emerald-500/20 via-cyan-500/20 to-indigo-500/20 text-cyan-200 ring-1 ring-cyan-400/40"
+              : "text-cyan-300/90 hover:bg-white/[0.06] hover:text-white"
+          }`}
+        >
+          <span className="livi-orb grid h-6 w-6 shrink-0 place-items-center rounded-full">
+            <Sparkles className="h-3.5 w-3.5 text-black" />
+          </span>
+          {!collapsed && (
+            <>
+              <span>DJ Livi · IA</span>
+              <span className="ml-auto rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                Chat
+              </span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: "history" })}
+          title={collapsed ? "Historial de canciones" : undefined}
+          aria-label="Historial de canciones"
+          className={`mt-1 flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-4 px-3"
+          } ${view.type === "history" ? "text-white" : "text-sub hover:text-white"}`}
+        >
+          <History className="h-6 w-6 shrink-0" strokeWidth={view.type === "history" ? 2.6 : 2} />
+          {!collapsed && <span>Historial</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: "offline" })}
+          title={collapsed ? "Sin conexión" : undefined}
+          aria-label="Sin conexión"
+          className={`mt-1 flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-4 px-3"
+          } ${view.type === "offline" ? "text-white" : "text-sub hover:text-white"}`}
+        >
+          <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+            <Download className="h-6 w-6" strokeWidth={view.type === "offline" ? 2.6 : 2} />
+            {collapsed && offlineCount > 0 && (
+              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+                {offlineCount > 99 ? "99+" : offlineCount}
+              </span>
+            )}
+          </span>
+          {!collapsed && <span>Sin conexión</span>}
+          {!collapsed && offlineCount > 0 && (
+            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[10px] font-extrabold text-black">
+              {offlineCount > 99 ? "99+" : offlineCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: "djmix" })}
+          title={collapsed ? "Mezclador DJ" : undefined}
+          aria-label="Mezclador DJ"
+          className={`mt-1 flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-4 px-3"
+          } ${view.type === "djmix" ? "text-white" : "text-sub hover:text-white"}`}
+        >
+          <span className="grid h-6 w-6 shrink-0 place-items-center">
+            <AudioWaveform className="h-6 w-6" strokeWidth={view.type === "djmix" ? 2.6 : 2} />
+          </span>
+          {!collapsed && <span>Mezclador</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ type: "trash" })}
+          title={collapsed ? "Papelera" : undefined}
+          aria-label="Papelera"
+          className={`mt-1 flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-4 px-3"
+          } ${view.type === "trash" ? "text-white" : "text-sub hover:text-white"}`}
+        >
+          <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+            <Trash2 className="h-6 w-6" strokeWidth={view.type === "trash" ? 2.6 : 2} />
+            {collapsed && trash.length > 0 && (
+              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-black">
+                {trash.length > 99 ? "99+" : trash.length}
+              </span>
+            )}
+          </span>
+          {!collapsed && <span>Papelera</span>}
+          {!collapsed && trash.length > 0 && (
+            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-black">
+              {trash.length > 99 ? "99+" : trash.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className={`flex min-h-0 flex-1 flex-col rounded-lg bg-panel pt-4 ${collapsed ? "px-1" : ""}`}>
+        <div className={`mb-3 flex items-center text-sub ${collapsed ? "justify-center gap-1 px-1" : "justify-between px-5"}`}>
+          <div className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5"}`} title={collapsed ? "Tu biblioteca" : undefined}>
+            <Library className="h-6 w-6 shrink-0" />
+            {!collapsed && <span className="text-[15px] font-bold">Tu biblioteca</span>}
+          </div>
+          <button
+            type="button"
+            title={creating ? "Creando en Spotify…" : "Crear nueva playlist en Spotify"}
+            aria-label="Crear nueva playlist"
+            disabled={creating}
+            onClick={() => {
+              setNewPlaylistName("");
+              setCreateCollaborative(false);
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub transition-colors hover:bg-white/10 hover:text-white disabled:animate-pulse"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
+        {!collapsed && createError && (
+          <p className="mx-4 mb-2 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-[11px] leading-relaxed text-red-200">
+            {createError}
+          </p>
+        )}
+
+        {!collapsed && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
+            <Chip active={filter === "playlists"} onClick={() => setFilter("playlists")}>Playlists</Chip>
+            <Chip active={filter === "albums"} onClick={() => setFilter("albums")}>Álbumes</Chip>
+            <Chip active={filter === "artists"} onClick={() => setFilter("artists")}>Artistas</Chip>
+          </div>
+        )}
+
+        <div className={`min-h-0 flex-1 overflow-y-auto pb-3 ${collapsed ? "px-1" : "px-2"}`}>
+          {filter === "playlists" && (
+            <button
+              type="button"
+              onClick={() => onNavigate({ type: "liked" })}
+              title={collapsed ? "Tus me gusta" : undefined}
+              aria-label="Tus me gusta"
+              className={`flex w-full items-center rounded-md p-2 text-left transition-colors hover:bg-hover ${
+                collapsed ? "justify-center" : "gap-3"
+              } ${view.type === "liked" ? "bg-hover" : ""}`}
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[4px] bg-gradient-to-br from-liked-1 to-liked-2">
+                <Heart className="h-5 w-5 fill-white text-white" />
+              </span>
+              {!collapsed && (
+                <span className="min-w-0">
+                  <span className={`block truncate text-[15px] font-medium ${view.type === "liked" ? "text-green" : ""}`}>
+                    Tus me gusta
+                  </span>
+                  <span className="block truncate text-sm text-sub">Playlist · Spotify</span>
+                </span>
+              )}
+            </button>
+          )}
+
+          {!collapsed && filter === "playlists" && cs?.mode === "profile" && (
+            <p role="note" className="mx-2 mb-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-[10px] leading-relaxed text-amber-100/80">
+              Estás conectado solo al perfil público. Para ver playlists privadas, cambia a la conexión completa de Spotify.
+            </p>
+          )}
+
+          {loading &&
+            Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className={`flex items-center p-2 ${collapsed ? "justify-center" : "gap-3"}`}>
+                <div className="skeleton h-12 w-12 rounded-[4px]" />
+                {!collapsed && (
+                  <div className="flex-1 space-y-2">
+                    <div className="skeleton h-3.5 w-2/3 rounded" />
+                    <div className="skeleton h-3 w-1/3 rounded" />
+                  </div>
+                )}
+              </div>
+            ))}
+
+          {items.map((it) => {
+            const active =
+              view.type === it.view.type && "id" in view && "id" in it.view && view.id === it.view.id;
+            return (
+              <button
+                key={it.key}
+                type="button"
+                title={collapsed ? `${it.title}${it.sub ? ` · ${it.sub}` : ""}` : undefined}
+                aria-label={it.title}
+                onClick={() => onNavigate(it.view)}
+                onContextMenu={(e) => {
+                  if (!it.local || it.local.managed === "daily-discoveries") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setPlMenu({
+                    x: Math.min(e.clientX, window.innerWidth - 260),
+                    y: Math.min(e.clientY, window.innerHeight - 150),
+                    pl: it.local,
+                  });
+                }}
+                onDragOver={(e) => {
+                  if (filter !== "playlists" || it.local?.managed === "daily-discoveries" || !e.dataTransfer.types.includes("application/x-onda-track")) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "copy";
+                  setDropKey(it.key);
+                }}
+                onDragLeave={() => setDropKey((k) => (k === it.key ? null : k))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropKey(null);
+                  if (filter !== "playlists" || it.local?.managed === "daily-discoveries") return;
+                  const raw = e.dataTransfer.getData("application/x-onda-track");
+                  if (!raw) return;
+                  try {
+                    void handleDropTrack(it, JSON.parse(raw) as Track);
+                  } catch {
+                    /* no era una cancion */
+                  }
+                }}
+                className={`flex w-full items-center rounded-md p-2 text-left transition-colors hover:bg-hover ${
+                  collapsed ? "justify-center" : "gap-3"
+                } ${active ? "bg-hover" : ""} ${dropKey === it.key ? "bg-green/10 ring-2 ring-green/70" : ""}`}
+              >
+                <Cover
+                  src={it.image}
+                  alt={it.title}
+                  className="h-12 w-12 shrink-0"
+                  rounded={it.round ? "rounded-full" : "rounded-[4px]"}
+                />
+                {!collapsed && (
+                  <span className="min-w-0">
+                    <span className={`block truncate text-[15px] font-medium ${active ? "text-green" : ""}`}>
+                      {it.title}
+                    </span>
+                    <span className="block truncate text-sm text-sub">{it.sub}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {!collapsed && !loading && items.length === 0 && (
+            <p className="px-3 py-4 text-xs leading-relaxed text-dim">
+              {filter === "playlists" && plError
+                ? "No pudimos leer tus playlists de Spotify."
+                : "Aquí no hay nada todavía."}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {plMenu && <LocalPlaylistMenu pl={plMenu.pl} x={plMenu.x} y={plMenu.y} onClose={() => setPlMenu(null)} />}
+    </aside>
+    {createOpen && createPortal(
+      <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="presentation">
+        <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute inset-0 cursor-default" />
+        <section role="dialog" aria-modal="true" aria-labelledby="create-playlist-title" className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#171a18] p-5 shadow-2xl sm:p-6">
+          <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-green-hi">Nueva colección</p>
+          <h2 id="create-playlist-title" className="mt-1 text-2xl font-black">Crear playlist</h2>
+          <label className="mt-5 block text-xs font-bold text-white/75" htmlFor="new-playlist-name">Nombre</label>
+          <input id="new-playlist-name" autoFocus value={newPlaylistName} onChange={(event) => setNewPlaylistName(event.target.value)} maxLength={100} placeholder="Mi Playlist" onKeyDown={(event) => { if (event.key === "Enter" && !creating) void handleCreateNew(); }} className="mt-2 h-11 w-full rounded-xl border border-white/15 bg-black/35 px-3 text-sm outline-none transition-colors placeholder:text-white/30 focus:border-green/60" />
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" aria-pressed={!createCollaborative} onClick={() => setCreateCollaborative(false)} className={`rounded-2xl border p-3 text-left transition-colors ${!createCollaborative ? "border-green/50 bg-green/10" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.06]"}`}>
+              <span className="flex items-center gap-2 text-sm font-extrabold">{!createCollaborative && <Check className="h-4 w-4 text-green-hi" />}Personal</span>
+              <span className="mt-1 block text-[10px] leading-relaxed text-sub">Solo tú puedes añadir o editar canciones.</span>
+            </button>
+            <button type="button" aria-pressed={createCollaborative} onClick={() => setCreateCollaborative(true)} className={`rounded-2xl border p-3 text-left transition-colors ${createCollaborative ? "border-amber-200/50 bg-amber-200/10" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.06]"}`}>
+              <span className="flex items-center gap-2 text-sm font-extrabold">{createCollaborative && <Check className="h-4 w-4 text-amber-100" />}<Users className="h-4 w-4" /> Colaborativa</span>
+              <span className="mt-1 block text-[10px] leading-relaxed text-sub">Crea en Spotify y comparte el enlace para que otros aporten.</span>
+            </button>
+          </div>
+          {createError && <p role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200">{createError}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setCreateOpen(false)} disabled={creating} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-sub hover:text-white disabled:opacity-50">Cancelar</button>
+            <button type="button" onClick={() => void handleCreateNew()} disabled={creating} className="inline-flex items-center gap-2 rounded-full bg-green px-5 py-2 text-xs font-extrabold text-black hover:bg-green-hi disabled:opacity-60">{creating ? "Creando…" : createCollaborative ? <><Users className="h-3.5 w-3.5" /> Crear colaborativa</> : "Crear playlist"}</button>
+          </div>
+          {createCollaborative && <p className="mt-3 text-[10px] leading-relaxed text-white/40">Se creará en Spotify y podrás generar un enlace de invitación para que otras personas añadan canciones. Cada invitación vence en 7 días y requiere una sesión con permisos de escritura.</p>}
+        </section>
+      </div>,
+      document.body,
+    )}
+    </>
+  );
+}

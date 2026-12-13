@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ONDA</string>
+    <string name="title_activity_main">ONDA</string>
+    <string name="package_name">app.onda.music</string>
+    <string name="custom_url_scheme">app.onda.music</string>
+    <string name="notification_shuffle_on">Activar aleatorio</string>
+    <string name="notification_shuffle_off">Desactivar aleatorio</string>
+    <string name="notification_repeat_all">Repetir playlist</string>
+    <string name="notification_repeat_one">Repetir canción</string>
+    <string name="notification_repeat_off">Desactivar repetición</string>
+    <string name="notification_like">Añadir a Me gusta</string>
+    <string name="notification_unlike">Quitar de Me gusta</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_dj">DJ Livi</string>
+    <string name="shortcut_offline">Descargas</string>
+    <string name="widget_desc">Reproductor de ONDA: controla tu música desde la pantalla de inicio</string>
+    <string name="widget_idle">Toca para escuchar tu música</string>
+    <string name="widget_prev">Anterior</string>
+    <string name="widget_toggle">Reproducir o pausar</string>
+    <string name="widget_next">Siguiente</string>
+    <string name="widget_like">Marcar como Me gusta</string>
+</resources>

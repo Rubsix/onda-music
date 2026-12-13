@@ -1,0 +1,62 @@
+package app.onda.music;
+
+import org.junit.Test;
+import org.schabi.newpipe.extractor.downloader.Request;
+import org.schabi.newpipe.extractor.downloader.Response;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPOutputStream;
+import static org.junit.Assert.*;
+
+public class ExtractorDownloaderTest {
+    private static class Connection extends HttpURLConnection {
+        final byte[] bytes; final Map<String,List<String>> headers = new HashMap<>(); final ByteArrayOutputStream posted = new ByteArrayOutputStream();
+        String encoding, redirect; int status = 200; boolean closed;
+        Connection(String url, byte[] bytes) throws Exception { super(new URL(url)); this.bytes = bytes; }
+        @Override public void disconnect() { closed = true; }
+        @Override public boolean usingProxy() { return false; }
+        @Override public void connect() {}
+        @Override public int getResponseCode() { return status; }
+        @Override public String getResponseMessage() { return "Test"; }
+        @Override public Map<String,List<String>> getHeaderFields() { return headers; }
+        @Override public String getContentEncoding() { return encoding; }
+        @Override public String getHeaderField(String name) { return name.equals("Location") ? redirect : null; }
+        @Override public InputStream getInputStream() { return new ByteArrayInputStream(bytes); }
+        @Override public InputStream getErrorStream() { return new ByteArrayInputStream(bytes); }
+        @Override public OutputStream getOutputStream() { return posted; }
+    }
+    @Test public void extractorHeadersOverrideDefaultsAndPostBodyIsPreserved() throws Exception {
+        Connection connection = new Connection("https://www.youtube.com/youtubei/player", "{}".getBytes(StandardCharsets.UTF_8));
+        ExtractorDownloader downloader = new ExtractorDownloader(url -> connection);
+        byte[] post = "{\"videoId\":\"jNQXAC9IVRw\"}".getBytes(StandardCharsets.UTF_8);
+        Response result = downloader.execute(Request.newBuilder().post(connection.getURL().toString(), post).setHeader("User-Agent", "extractor-client").setHeader("Content-Type", "application/json").build());
+        assertEquals("extractor-client", connection.getRequestProperty("User-Agent"));
+        assertArrayEquals(post, connection.posted.toByteArray()); assertEquals(200, result.responseCode()); assertTrue(connection.closed);
+    }
+    @Test public void gzipMetadataIsDecodedEvenWhenServerIgnoresIdentity() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(bytes)) { zip.write("{\"ok\":true}".getBytes(StandardCharsets.UTF_8)); }
+        Connection connection = new Connection("https://www.youtube.com/player", bytes.toByteArray()); connection.encoding = "gzip";
+        Response response = new ExtractorDownloader(url -> connection).execute(Request.newBuilder().get(connection.getURL().toString()).build());
+        assertEquals("{\"ok\":true}", response.responseBody());
+    }
+    @Test public void httpsRedirectsAreFollowedButCleartextRedirectsAreRejected() throws Exception {
+        Connection connection = new Connection("https://www.youtube.com/player", new byte[0]); connection.status = 302; connection.redirect = "http://untrusted.example/player";
+        try { new ExtractorDownloader(url -> connection).execute(Request.newBuilder().get(connection.getURL().toString()).build()); fail(); }
+        catch (AudioFailure expected) { assertEquals("AUDIO_INVALID_URL", expected.code); }
+        assertTrue(connection.closed);
+    }
+    @Test public void aRateLimitIsActionableAndNoSecretUrlIsReported() throws Exception {
+        Connection connection = new Connection("https://www.youtube.com/player?secret=never-copy", new byte[0]); connection.status = 429;
+        try { new ExtractorDownloader(url -> connection).execute(Request.newBuilder().get(connection.getURL().toString()).build()); fail(); }
+        catch (AudioFailure expected) { assertEquals("AUDIO_RATE_LIMIT", expected.code); assertFalse(expected.getMessage().contains("never-copy")); }
+    }
+}

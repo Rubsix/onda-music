@@ -1,0 +1,2 @@
+# Conservar los wrappers de Windows con CRLF al hacer checkout.
+*.bat text eol=crlf

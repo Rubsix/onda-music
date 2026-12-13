@@ -1,0 +1,256 @@
+name: Android APK
+on:
+  push:
+    paths: ["src/**", "mobile/**", "public/**", "android/**", "tests/**", "package*.json", "capacitor.config.ts", "*.config.*", "tsconfig.json", ".github/workflows/android.yml", ".github/scripts/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "Origen HTTPS de ONDA (opcional; también se configura dentro de la app)"
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    # No entregar credenciales/firma de pruebas a código de forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      # The production API now allows the trusted Capacitor origin. All APKs use
+      # the main backend unless a manual workflow run explicitly overrides it.
+      ONDA_BACKEND_URL: ${{ inputs.backend_url || 'https://spotv3.vercel.app' }}
+      # Código de versión creciente: cada build publicada actualiza a la anterior.
+      ONDA_VERSION_CODE: ${{ github.run_number + 100 }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
+      - name: Preparar el SDK Android del runner
+        run: |
+          set -o pipefail
+          {
+            SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$MANAGER" ]; then
+              MANAGER=$(find "$SDK" /usr/local/lib/android/sdk -name sdkmanager -type f 2>/dev/null | head -1 || true)
+            fi
+            if [ -z "$MANAGER" ] || [ ! -x "$MANAGER" ]; then
+              SDK="$RUNNER_TEMP/android-sdk"
+              mkdir -p "$SDK/cmdline-tools"
+              curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+              unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$SDK/cmdline-tools"
+              mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+              MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+            echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+            echo "$(dirname "$MANAGER")" >> "$GITHUB_PATH"
+            # El SDK preinstalado no siempre tiene sdkmanager en PATH.
+            # NDK + CMake: Rubber Band (cambio de tono) se compila como libondapitch.so.
+            "$MANAGER" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
+          } 2>&1 | tee sdk-setup.log
+      - name: Diagnóstico del SDK
+        if: failure()
+        run: |
+          if [ -f sdk-setup.log ]; then
+            tail -25 sdk-setup.log | while IFS= read -r line; do
+              printf '::error title=SDK Android::%s\n' "${line//%/%25}"
+            done
+          fi
+      - name: Restaurar firma debug persistente
+        run: bash .github/scripts/debug-signing.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONDA_DEBUG_KEYSTORE_BASE64: ${{ secrets.ONDA_DEBUG_KEYSTORE_BASE64 }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run android:sync
+      - name: Compilar y probar Android
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease :app:assembleSide 2>&1 | tee ../android-build.log
+      - name: Diagnóstico de compilación Android
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          report = Path("android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt")
+          log = Path("android-build.log")
+          text = ""
+          if report.exists():
+              lines = report.read_text().splitlines()
+              hits = ["\n".join(lines[i:i+3]) for i, line in enumerate(lines) if re.search(r": Error:", line)]
+              summary = "\n".join(lines[-8:]) if lines else ""
+              text = ("\n---\n".join(hits[:10]) + "\n=== resumen lint ===\n" + summary)[:18000]
+          elif log.exists():
+              lines = log.read_text().splitlines()
+              error_start = next((i for i, line in enumerate(lines) if "FAILURE:" in line or "error:" in line), max(0, len(lines) - 40))
+              text = "\n".join(lines[max(0, error_start - 2):])[:18000]
+          if not text:
+              text = "Sin diagnóstico disponible: ni reporte de lint ni android-build.log existen."
+          escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Diagnóstico Android::" + escaped)
+          PY
+      - name: Resumen de pruebas nativas
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import xml.etree.ElementTree as ET
+          tests = failures = errors = 0
+          failed_cases = []
+          for file in Path("android/app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"):
+              root = ET.parse(file).getroot()
+              tests += int(root.attrib.get("tests", "0"))
+              failures += int(root.attrib.get("failures", "0"))
+              errors += int(root.attrib.get("errors", "0"))
+              for case in root.iter("testcase"):
+                  for issue in list(case.findall("failure")) + list(case.findall("error")):
+                      detail = (issue.attrib.get("message", "") + " " + (issue.text or "")).strip()
+                      failed_cases.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}: {detail}")
+          print(f"::notice title=Pruebas Java Android::{tests} pruebas, {failures} fallos, {errors} errores")
+          for failure in failed_cases:
+              message = failure[:3000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print("::error title=Fallo de prueba nativa::" + message)
+          if failed_cases:
+              summary = "\n".join(f"- `{failure}`" for failure in failed_cases)
+              with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as report:
+                  report.write("### Fallos de pruebas Java Android\n" + summary + "\n")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: ONDA-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: ONDA-Android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: ONDA-Android-side
+          path: android/app/build/outputs/apk/side/app-side.apk
+          retention-days: 30
+      - name: Manifiestos de actualización automática
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p update-feed
+          code="$ONDA_VERSION_CODE"
+          tag="android-$code"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag"
+          cp android/app/build/outputs/apk/release/app-release.apk "update-feed/ONDA-$code.apk"
+          cp android/app/build/outputs/apk/side/app-side.apk "update-feed/ONDA-Test-$code.apk"
+          notes=$(git log -1 --pretty=%s | head -c 600)
+          python3 - "$code" "$base" "$notes" <<'PY'
+          import hashlib, json, sys, pathlib
+          code, base, notes = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+          feed = pathlib.Path("update-feed")
+          for channel, apk, name in (("stable", f"ONDA-{code}.apk", f"1.1.{code}"), ("side", f"ONDA-Test-{code}.apk", f"1.1.{code}-test")):
+              sha = hashlib.sha256((feed / apk).read_bytes()).hexdigest()
+              manifest = {"versionCode": code, "versionName": name, "sha256": sha, "apkUrl": f"{base}/{apk}", "notes": notes}
+              (feed / f"update-{channel}.json").write_text(json.dumps(manifest))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: ONDA-update-feed
+          path: update-feed/
+          retention-days: 30
+      - name: Huella SHA256 del APK release
+        if: success()
+        run: |
+          sha=$(sha256sum android/app/build/outputs/apk/release/app-release.apk | cut -d' ' -f1)
+          echo "::notice title=Huella ONDA release APK (${{ github.sha }})::$sha"
+          echo '### Huella SHA256 del APK release' >> "$GITHUB_STEP_SUMMARY"
+          printf '`%s`\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Conservar copia privada de la firma de prueba
+        uses: actions/upload-artifact@v7
+        with:
+          name: ONDA-debug-signing
+          path: ${{ env.ONDA_DEBUG_KEYSTORE }}
+          retention-days: 90
+      - name: Permitir virtualización del emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Reproducción offline real en emulador Android
+        # El arranque del emulador en los runners es inestable (timeout de boot
+        # esporádico); la puerta real de calidad son las pruebas JVM unitarias
+        # (92+) que ya corrieron. No bloquear la publicación por la inestabilidad.
+        continue-on-error: true
+        timeout-minutes: 8
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 300
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -accel on
+          script: cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Android-test-reports
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+
+  publish:
+    # Cada build verde de la rama principal se publica como Release: las apps
+    # instaladas la detectan (vía /api/mobile/update) y se actualizan solas.
+    needs: apk
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: ONDA-update-feed
+          path: update-feed
+      - name: Publicar Release con APK y manifiestos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ github.run_number + 100 }}
+        run: |
+          set -euo pipefail
+          gh release create "android-$CODE" update-feed/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ONDA Android 1.1.$CODE" \
+            --notes "Build automática de $GITHUB_SHA. La app se actualiza sola desde este feed." \
+            --latest

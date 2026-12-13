@@ -1,0 +1,2201 @@
+package app.onda.music;
+
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.audiofx.AudioEffect;
+import android.media.audiofx.Equalizer;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.RenderersFactory;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.session.CommandButton;
+import androidx.media3.session.LibraryResult;
+import androidx.media3.session.MediaLibraryService;
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession;
+import androidx.media3.session.MediaSession;
+import androidx.media3.session.SessionCommand;
+import androidx.media3.session.SessionCommands;
+import androidx.media3.session.SessionError;
+import androidx.media3.session.SessionResult;
+import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.getcapacitor.JSObject;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+/** Motor real fuera del WebView: foco de audio, Bluetooth, notificación y cola autónoma. */
+@UnstableApi
+public final class OndaPlaybackService extends MediaLibraryService {
+    private static final String ACTION_NOTIFICATION_SHUFFLE = "app.onda.music.NOTIFICATION_SHUFFLE";
+    private static final String ACTION_NOTIFICATION_REPEAT = "app.onda.music.NOTIFICATION_REPEAT";
+    private static final String ACTION_NOTIFICATION_NEXT = "app.onda.music.NOTIFICATION_NEXT";
+    private static final String ACTION_NOTIFICATION_LIKE = "app.onda.music.NOTIFICATION_LIKE";
+    private static final SessionCommand COMMAND_NOTIFICATION_SHUFFLE = new SessionCommand(ACTION_NOTIFICATION_SHUFFLE, android.os.Bundle.EMPTY);
+    private static final SessionCommand COMMAND_NOTIFICATION_REPEAT = new SessionCommand(ACTION_NOTIFICATION_REPEAT, android.os.Bundle.EMPTY);
+    private static final SessionCommand COMMAND_NOTIFICATION_NEXT = new SessionCommand(ACTION_NOTIFICATION_NEXT, android.os.Bundle.EMPTY);
+    private static final SessionCommand COMMAND_NOTIFICATION_LIKE = new SessionCommand(ACTION_NOTIFICATION_LIKE, android.os.Bundle.EMPTY);
+    private static final long JAM_HEARTBEAT_INTERVAL_MS = 1_500L;
+    // Match Jam's six-hour server lifetime; MediaSessionService defaults to only 10 minutes after pause.
+    private static final long JAM_FOREGROUND_TIMEOUT_MS = 6L * 60L * 60L * 1_000L;
+    private static final long DEFAULT_FOREGROUND_TIMEOUT_MS = 10L * 60L * 1_000L;
+    private static final long SILENT_READY_RECOVERY_DELAY_MS = 1_800L;
+    private static final long SILENT_READY_RESTART_PAUSE_MS = 120L;
+    private static final int MAX_SILENT_READY_RECOVERIES_PER_TRACK = 2;
+    static OndaPlaybackService instance;
+    private MediaLibrarySession session;
+    private ExoPlayer player;
+    private ExoPlayer secondary;
+    private PlayerContext playerContext, secondaryContext;
+    private SongResolver resolver;
+    private SharedPreferences prefs, queuePrefs;
+    private int lastSavedIndex = -1;
+    private long lastSavedPositionMs = -1;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService radioExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService persistExecutor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "onda-queue-persist");
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    });
+    private final ExecutorService jamExecutor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "onda-jam-heartbeat");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final List<JSONObject> queue = new ArrayList<>();
+    private final java.util.Set<String> bypassOfflineKeys = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+    private final Map<ExoPlayer, Effects> effects = new IdentityHashMap<>();
+    private long queueRevision, lastSave, sleepAt;
+    private long startupAt, startupMs = -1;
+    private long silentReadySinceMs;
+    private String silentReadyTrackKey;
+    private String liviSpeechResumeTrackKey;
+    private int silentReadyRecoveries, silentRecoveryToken, liviSpeechActiveCount, liviSpeechResumeToken;
+    private boolean recoveringSilentPlayback, resumeAfterLiviSpeech, liviAudioFocusHandlingDisabled;
+    private String contextId, playbackError, lastRadioSeed;
+    private String retriedKey, blockedFadeKey, secondaryRetriedKey;
+    private float userVolume = 0.8f;
+    private float transientGain = 1.0f;
+    private float playbackSpeed = 1.0f, pitchSemitones;
+    private float tuningTransitionGain = 1.0f;
+    private int tuningTransitionToken;
+    private int repeatMode;
+    private boolean shuffleEnabled, autoplay = true, radioPending, crossfading;
+    private float crossfadeSec;
+    private int crossfadeCurve = 3; // 3 = potencia constante (sin "hueco" de volumen)
+    private int preloadIndex = -1, fadeFrom = -1;
+    private long fadeFromPositionMs, fadeDurationMs;
+    private boolean crossfadePausedForStall;
+    /** Efecto 8D: un procesador por baraja; los dos suenan con el mismo ajuste. */
+    private final Spatial8dAudioProcessor spatialDeckA = new Spatial8dAudioProcessor();
+    private final Spatial8dAudioProcessor spatialDeckB = new Spatial8dAudioProcessor();
+    private final ReverbAudioProcessor reverbDeckA = new ReverbAudioProcessor();
+    private final ReverbAudioProcessor reverbDeckB = new ReverbAudioProcessor();
+    private int reverbType = ReverbAudioProcessor.OFF;
+    private float reverbAmount = 0.45f;
+    private float reverbDecay = 0.5f, reverbPreDelayMs, reverbBrightness = 0.5f;
+    private final CreativeFxAudioProcessor creativeFxDeckA = new CreativeFxAudioProcessor();
+    private final CreativeFxAudioProcessor creativeFxDeckB = new CreativeFxAudioProcessor();
+    private int creativeFxType = CreativeFxAudioProcessor.OFF;
+    private float creativeFxAmount = 0.75f;
+    private boolean spatial8dEnabled;
+    private float spatial8dDepth = 0.8f, spatial8dCycle = 8f, spatial8dRoom = 0.4f;
+    private boolean spatial8dRealism;
+    /** Filtro de agudos por baraja (0 = intacto): el mezclador los cruza durante la transición. */
+    /** Mezclador DJ: A sale con curva y B entra con curvas; todo se gobierna desde la vista Mezclador. */
+    private boolean mixArmed, mixing, mixPreloaded;
+    private long mixOutPointMs, mixDurationMs, mixInPointMsB, mixFadeStartPositionMs, mixFadeDurationMediaMs;
+    private double mixSpeedB = 1.0, mixBpmA = 120;
+    /** Transición en curso (Mix): de qué índice a cuál, con qué programa de capas. */
+    private int mixFrom = -1, mixTo = -1;
+    private TransitionProgram mixProgram = TransitionProgram.auto();
+    private final TransitionProgram.Lanes mixLanes = new TransitionProgram.Lanes();
+    private long mixStartedAtRealtime;
+    private boolean mixSynced;
+    /** Pista para la que ya se decidió (o descartó) la transición de playlist. */
+    private int mixCheckedIndex = -1;
+    private String mixCheckedKey = "";
+    /** Vista previa del editor: la cola del usuario se guarda y vuelve al terminar. */
+    private boolean mixPreview;
+    private JSONArray previewQueue;
+    private int previewIndex;
+    private long previewPositionMs;
+    private String previewContext, previewBackend;
+    private int previewRestoreToken;
+    /** Playlists con Mix activado y sus transiciones guardadas (JSON del editor). */
+    private JSONObject mixConfig = new JSONObject();
+    private final java.util.Set<String> analysisInFlight = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private final ExecutorService analysisExecutor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "onda-track-analysis");
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    });
+    /** B arranca un poco antes del punto: compensa lo que tarda en sonar tras play(). */
+    private static final long MIX_START_LEAD_MS = 60;
+    private JSONObject eq = new JSONObject();
+    private boolean eqSupported = true;
+    private String jamHostCode, jamHostToken, jamHostBackend;
+    private String jamGuestCode, jamGuestToken, jamGuestBackend, jamGuestName;
+    private boolean jamHostUiVisible = true, jamHeartbeatInFlight;
+    // Solo sube cuando la palanca de aleatorio llega del botón de la notificación; la interfaz
+    // lo usa para distinguir ese gesto de los snapshots periódicos y no forzar cambios de modo.
+    private int notificationShuffleSeq;
+    // Los Handler.postDelayed NO despiertan el teléfono: con la pantalla apagada y la música
+    // pausada el CPU duerme y los latidos Jam se detienen. Este wake lock los mantiene vivos.
+    private PowerManager.WakeLock jamWakeLock;
+    private android.net.wifi.WifiManager.WifiLock jamWifiLock;
+    private final Runnable jamHeartbeatTick = new Runnable() {
+        @Override public void run() {
+            if (jamHostUiVisible) return;
+            if (!jamHeartbeatInFlight) {
+                if (jamHostCode != null && jamHostToken != null && jamHostBackend != null) sendJamHeartbeat();
+                else if (jamGuestCode != null && jamGuestToken != null && jamGuestBackend != null) sendJamGuestTouch();
+            }
+            if (hasJamSession() && !jamHostUiVisible) {
+                updateJamWakeLock(true);
+                handler.postDelayed(this, JAM_HEARTBEAT_INTERVAL_MS);
+            }
+        }
+    };
+    private final AudioAttributes attributes = new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build();
+
+    @Override public void onCreate() {
+        super.onCreate();
+        instance = this;
+        prefs = getSharedPreferences("onda-player", MODE_PRIVATE);
+        // La cola (hasta 10.000 canciones en JSON) vive en su propio archivo: SharedPreferences
+        // reescribe el archivo completo en cada apply(), y el guardado de posición cada 5 s
+        // arrastraba la cola entera al disco.
+        queuePrefs = getSharedPreferences("onda-player-queue", MODE_PRIVATE);
+        resolver = new SongResolver(this);
+        resolver.backend = prefs.getString("backend", "");
+        userVolume = prefs.getFloat("volume", 0.8f);
+        playbackSpeed = Math.max(0.5f, Math.min(2.0f, prefs.getFloat("playbackSpeed", 1.0f)));
+        pitchSemitones = Math.max(-12.0f, Math.min(12.0f, prefs.getFloat("pitchSemitones", 0.0f)));
+        repeatMode = prefs.getInt("repeat", 0);
+        // El aleatorio nativo NO se restaura de preferencias: la cola persistida ya conserva
+        // el orden barajado que eligió la interfaz. Restaurarlo re-barajaba colas en silencio
+        // y el snapshot inicial forzaba el modo Aleatorio aunque el usuario no lo hubiera pedido.
+        shuffleEnabled = false;
+        autoplay = prefs.getBoolean("autoplay", true);
+        crossfadeSec = prefs.getFloat("crossfade", 0);
+        crossfadeCurve = MixCurves.kind(prefs.getInt("crossfadeCurve", 3), 3);
+        setSpatial8D(prefs.getBoolean("spatial8d", false), prefs.getFloat("spatial8dDepth", 0.8f), prefs.getFloat("spatial8dCycle", 8f), prefs.getFloat("spatial8dRoom", 0.4f),
+                prefs.getBoolean("spatial8dRealism", false));
+        setReverb(prefs.getInt("reverbType", ReverbAudioProcessor.OFF), prefs.getFloat("reverbAmount", 0.45f),
+                prefs.getFloat("reverbDecay", 0.5f), prefs.getFloat("reverbPreDelayMs", 0f),
+                prefs.getFloat("reverbBrightness", 0.5f));
+        setCreativeFx(prefs.getInt("creativeFxType", CreativeFxAudioProcessor.OFF), prefs.getFloat("creativeFxAmount", 0.75f));
+        sleepAt = prefs.getLong("sleepAt", 0);
+        if (sleepAt > 0 && sleepAt <= System.currentTimeMillis()) sleepAt = 0;
+        applySleepPauseAtEnd();
+        contextId = prefs.getString("context", null);
+        try { mixConfig = new JSONObject(prefs.getString("mixConfig", "{}")); } catch (Exception ignored) { mixConfig = new JSONObject(); }
+        try { listeningControls = new JSONObject(prefs.getString("listeningControls", "{}")); } catch (Exception ignored) { listeningControls = new JSONObject(); }
+        try { eq = new JSONObject(prefs.getString("eq", "{}")); } catch (Exception ignored) { /* plano */ }
+        try {
+            AudioEffect.Descriptor[] available = AudioEffect.queryEffects();
+            eqSupported = false;
+            if (available != null) for (AudioEffect.Descriptor descriptor : available) if (AudioEffect.EFFECT_TYPE_EQUALIZER.equals(descriptor.type)) eqSupported = true;
+        } catch (Exception ignored) { eqSupported = false; }
+        playerContext = new PlayerContext();
+        secondaryContext = new PlayerContext();
+        player = buildPlayer(playerContext, true);
+        secondary = buildPlayer(secondaryContext, false);
+        PendingIntent activity = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        MediaLibrarySession.Callback callback = new MediaLibrarySession.Callback() {
+                    @NonNull @Override public MediaSession.ConnectionResult onConnect(@NonNull MediaSession mediaSession, @NonNull MediaSession.ControllerInfo controller) {
+                        if (!getPackageName().equals(controller.getPackageName()) && !controller.isTrusted()) return MediaSession.ConnectionResult.reject();
+                        SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                                .add(COMMAND_NOTIFICATION_SHUFFLE).add(COMMAND_NOTIFICATION_REPEAT)
+                                .add(COMMAND_NOTIFICATION_NEXT).add(COMMAND_NOTIFICATION_LIKE).build();
+                        return new MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession, controller)
+                                .setAvailableSessionCommands(commands)
+                                .setMediaButtonPreferences(notificationButtonPreferences())
+                                .build();
+                    }
+                    /* ---- Android Auto: arbol de navegacion ---- */
+                    @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @Nullable MediaLibraryService.LibraryParams params) {
+                        return Futures.immediateFuture(LibraryResult.ofItem(autoNode(AUTO_ROOT, "ONDA"), params));
+                    }
+                    @NonNull @Override public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @NonNull String parentId, int page, int pageSize, @Nullable MediaLibraryService.LibraryParams params) {
+                        return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(autoChildren(parentId)), params));
+                    }
+                    @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetItem(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @NonNull String mediaId) {
+                        MediaItem found = autoFindItem(mediaId);
+                        if (found == null) return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE));
+                        return Futures.immediateFuture(LibraryResult.ofItem(found, null));
+                    }
+                    @NonNull @Override public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession mediaSession, @NonNull MediaSession.ControllerInfo controller, @NonNull List<MediaItem> mediaItems) {
+                        List<MediaItem> resolved = new ArrayList<>();
+                        for (MediaItem requested : mediaItems) resolved.add(resolveAutoItem(requested));
+                        return Futures.immediateFuture(resolved);
+                    }
+                    @NonNull @Override public ListenableFuture<SessionResult> onCustomCommand(@NonNull MediaSession mediaSession,
+                            @NonNull MediaSession.ControllerInfo controller, @NonNull SessionCommand command, @NonNull android.os.Bundle args) {
+                        try {
+                            if (ACTION_NOTIFICATION_SHUFFLE.equals(command.customAction)) {
+                                notificationShuffleSeq++;
+                                control("shuffle", player.getShuffleModeEnabled() ? 0 : 1, "");
+                            } else if (ACTION_NOTIFICATION_REPEAT.equals(command.customAction)) {
+                                control("repeat", (repeatMode + 1) % 3, "");
+                            } else if (ACTION_NOTIFICATION_NEXT.equals(command.customAction)) {
+                                control("next", 0, "");
+                            } else if (ACTION_NOTIFICATION_LIKE.equals(command.customAction)) {
+                                toggleCurrentLikeFromNotification();
+                            } else {
+                                return MediaLibrarySession.Callback.super.onCustomCommand(mediaSession, controller, command, args);
+                            }
+                            return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+                        } catch (Exception error) {
+                            return Futures.immediateFuture(new SessionResult(SessionError.ERROR_UNKNOWN));
+                        }
+                    }
+                };
+        session = new MediaLibrarySession.Builder(this, player, callback).setSessionActivity(activity)
+                .setMediaButtonPreferences(notificationButtonPreferences()).build();
+        restoreQueue();
+        warmRestored();
+        handler.post(tick);
+    }
+    private ExoPlayer buildPlayer(PlayerContext context, boolean audioFocus) {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(AudioHttp.USER_AGENT)
+                .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false);
+        // Cada instancia lleva su propio contador; el reproductor entrante también necesita telemetría antes del crossfade.
+        http.setTransferListener(context.metrics);
+        ResolvingDataSource.Factory data = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(this, http), spec -> {
+            if (!"onda".equals(spec.uri.getScheme())) return spec;
+            String key = spec.uri.getLastPathSegment();
+            if (key == null) throw new java.io.IOException("Canción inválida.");
+            String requestKey = context.metrics.requestKey(key);
+            if (requestKey != null) context.metrics.buffering(key); // la resolución de la fuente también pertenece al BUFFERING inicial
+            long resolvingStarted = SystemClock.elapsedRealtime();
+            SongResolver.SourceResolution sourceResolution;
+            // Solo el reproductor audible y en el primer intento arranca sin probe previo; el deck de
+            // crossfade se prepara con margen y un reintento ya exige una fuente verificada.
+            boolean optimisticStart = context == playerContext && !crossfading && !key.equals(retriedKey);
+            try { sourceResolution = resolver.resolveSourceWithStatus(key, key.equals(retriedKey), bypassOfflineKeys.contains(key), optimisticStart); }
+            catch (java.io.IOException error) {
+                if (requestKey != null) context.metrics.resolutionFailed(key, requestKey, SystemClock.elapsedRealtime() - resolvingStarted);
+                throw error;
+            }
+            SongResolver.Source source = sourceResolution.source;
+            context.resolutionPaths.put(key, source.resolutionPath);
+            boolean cacheHit = sourceResolution.cacheHit, warmupJoin = sourceResolution.joinedFlight;
+            long resolutionCallMs = SystemClock.elapsedRealtime() - resolvingStarted;
+            if (SongResolver.probeSkippable(cacheHit || warmupJoin, "offline".equals(source.resolutionPath), source.verified, source.verifiedAtMs, System.currentTimeMillis())) {
+                // Verificada hace poco (típico de la precarga): el sonido empieza sin ese viaje extra.
+                java.util.Map<String, Long> timing = new java.util.LinkedHashMap<>(source.timing);
+                timing.put("playbackProbeSkippedMs", System.currentTimeMillis() - source.verifiedAtMs);
+                source = new SongResolver.Source(source, timing, source.resolutionPath);
+            } else if ((cacheHit || warmupJoin) && !"offline".equals(source.resolutionPath)) {
+                long probeStarted = SystemClock.elapsedRealtime();
+                try { source = withPlaybackProbe(AudioHttp.verify(source), probeStarted); }
+                catch (java.io.IOException staleCachedSource) {
+                    java.util.Map<String, Long> failedTiming = new java.util.LinkedHashMap<>(source.timing);
+                    failedTiming.put("playbackProbeMs", SystemClock.elapsedRealtime() - probeStarted);
+                    if (requestKey != null) {
+                        context.metrics.resolved(key, requestKey, resolutionCallMs, source.resolutionPath, source.searchPath, failedTiming, cacheHit, warmupJoin);
+                        context.metrics.retry(key, failureCode(staleCachedSource, "probe"));
+                        requestKey = context.metrics.requestKey(key);
+                    }
+                    resolver.forget(key);
+                    resolvingStarted = SystemClock.elapsedRealtime();
+                    try { sourceResolution = resolver.resolveSourceWithStatus(key, true, bypassOfflineKeys.contains(key)); }
+                    catch (java.io.IOException error) {
+                        if (requestKey != null) context.metrics.resolutionFailed(key, requestKey, SystemClock.elapsedRealtime() - resolvingStarted);
+                        throw error;
+                    }
+                    source = sourceResolution.source; cacheHit = sourceResolution.cacheHit; warmupJoin = sourceResolution.joinedFlight;
+                    context.resolutionPaths.put(key, source.resolutionPath);
+                }
+            }
+            if (requestKey != null) context.metrics.resolved(key, requestKey, SystemClock.elapsedRealtime() - resolvingStarted, source.resolutionPath, source.searchPath,
+                    source.timing, cacheHit, warmupJoin);
+            Map<String, String> headers = new java.util.LinkedHashMap<>(source.headers);
+            headers.putAll(spec.httpRequestHeaders);
+            DataSpec.Builder resolved = spec.withUri(Uri.parse(source.url)).buildUpon().setHttpRequestHeaders(headers);
+            if (requestKey != null) resolved.setKey(requestKey);
+            return resolved.build();
+        });
+        context.crossfadeGain.setPreampDb(preampTargetDb());
+        // Audio pesa poco (~1 MB por minuto): un colchón más largo aguanta túneles y cambios
+        // Wi-Fi↔datos sin cortes, y el back buffer hace instantáneo retroceder unos segundos
+        // sin volver a pedir bytes (y sin re-resolver una URL que quizá ya venció).
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMsForStreaming(30_000, 120_000, 500, 3000)
+                .setBackBuffer(30_000, true)
+                .setPrioritizeTimeOverSizeThresholdsForStreaming(true).build();
+        RenderersFactory renderers = new DefaultRenderersFactory(this) {
+            @Override protected AudioSink buildAudioSink(android.content.Context sinkContext, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
+                boolean primary = context == playerContext;
+                AudioProcessor[] chain = primary
+                        ? new AudioProcessor[]{ context.pitchShift, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }
+                        : new AudioProcessor[]{ context.pitchShift, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain };
+                return new DefaultAudioSink.Builder(sinkContext)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        // Sonic y Rubber Band reciben velocidad/tono en el mismo punto del audio.
+                        .setAudioProcessorChain(new TunedAudioProcessorChain(chain, context.pitchShift))
+                        .build();
+            }
+        };
+        ExoPlayer result = new ExoPlayer.Builder(this, renderers).setLoadControl(loadControl).setMediaSourceFactory(new DefaultMediaSourceFactory(data)).build();
+        result.setAudioAttributes(attributes, audioFocus);
+        result.setPlaybackParameters(tuningFor(context, playbackSpeed));
+        result.setHandleAudioBecomingNoisy(true);
+        result.setWakeMode(C.WAKE_MODE_NETWORK);
+        result.addListener(new Player.Listener() {
+            @Override public void onIsPlayingChanged(boolean playing) {
+                MediaItem active = result.getCurrentMediaItem();
+                if (playing && active != null) context.metrics.playing(active.mediaId);
+                boolean audiblePrimary = result == player || (crossfading && result == secondary);
+                if (audiblePrimary && playing && startupAt > 0 && startupMs < 0) startupMs = Math.max(0, SystemClock.elapsedRealtime() - startupAt);
+                // Si el deck principal se queda sin salida por foco de audio o rebuffer, pausa también el entrante.
+                if (result == player && (crossfading || mixing)) {
+                    if (playing) resumeCrossfadeAfterStall();
+                    else if (result.getPlayWhenReady()) pauseCrossfadeForStall();
+                }
+            }
+            @Override public void onAudioSessionIdChanged(int audioSessionId) { applyEqualizer(result); }
+            @Override public void onEvents(@NonNull Player source, @NonNull Player.Events events) {
+                if (result == player) OndaWidgetProvider.pushUpdate(OndaPlaybackService.this, player, isTrackLiked(currentTrackKey()));
+            }
+            @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
+                String itemKey = item == null ? "" : item.mediaId;
+                String previousKey = context.activeMediaId;
+                if (!previousKey.isEmpty() && !previousKey.equals(itemKey)) {
+                    bypassOfflineKeys.remove(previousKey);
+                    context.resolutionPaths.remove(previousKey);
+                }
+                context.activeMediaId = itemKey;
+                if (result != player) {
+                    // El MediaItem entrante se instrumenta al prepararlo; no debe resetearse al llegar el callback.
+                    if (itemKey.equals(context.preparedTransitionKey)) context.preparedTransitionKey = null;
+                    context.metrics.beginIfDifferent(itemKey);
+                    return;
+                }
+                invalidateSilentPlaybackRecovery();
+                if (resumeAfterLiviSpeech) {
+                    liviSpeechResumeTrackKey = itemKey;
+                }
+                boolean alreadyPrepared = itemKey.equals(context.preparedTransitionKey);
+                context.preparedTransitionKey = null;
+                startupAt = SystemClock.elapsedRealtime(); startupMs = -1; resolver.lastSource = null;
+                if (!alreadyPrepared) context.metrics.begin(itemKey);
+                cancelCrossfade();
+                if (sleepAt == SLEEP_END_OF_TRACK && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); sleepAt = 0; applySleepPauseAtEnd(); save(false); }
+                retriedKey = null; blockedFadeKey = null;
+                playbackError = null;
+                // Al avanzar solo (o desde la notificación) se saltan ocultas y pospuestas.
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
+                        && shouldSkipTrack(listeningControls, contextId, itemKey, System.currentTimeMillis())
+                        && player.hasNextMediaItem()) {
+                    handler.post(() -> { if (player != null && itemKey.equals(currentTrackKey()) && player.hasNextMediaItem()) player.seekToNextMediaItem(); });
+                }
+                updateMediaButtonPreferences();
+                save(false);
+            }
+            @Override public void onPlaybackStateChanged(int state) {
+                MediaItem active = result.getCurrentMediaItem();
+                if (active != null) {
+                    if (state == Player.STATE_BUFFERING) context.metrics.buffering(active.mediaId);
+                    if (state == Player.STATE_READY) context.metrics.ready(active.mediaId, result.isPlaying());
+                }
+                if (result != player) return;
+                if (state == Player.STATE_READY && player.getPlayWhenReady()) warmNext();
+            }
+            @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                if (result != player) return;
+                if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && resumeAfterLiviSpeech) {
+                    clearLiviSpeechResume();
+                }
+                if (!playWhenReady && !recoveringSilentPlayback) invalidateSilentPlaybackRecovery();
+                // Temporizador «fin de la canción»: Media3 pausó en el borde
+                // del item (END_OF_MEDIA_ITEM) → apagar el temporizador. Una
+                // pausa manual NO lo toca.
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepAt == SLEEP_END_OF_TRACK) {
+                    sleepAt = 0;
+                    applySleepPauseAtEnd();
+                    save(false);
+                }
+                if (playWhenReady) {
+                    // El pulso en pausa va a 1 Hz: al reanudar vuelve de inmediato al ritmo rápido.
+                    handler.removeCallbacks(tick);
+                    handler.post(tick);
+                    resumeCrossfadeAfterStall();
+                } else if ((crossfading || mixing) && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    // Una notificación/llamada puede robar foco de audio brevemente. Conserva el fade y su posición.
+                    pauseCrossfadeForStall();
+                } else {
+                    cancelCrossfade();
+                }
+            }
+            @Override public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+                if (result == player && reason == Player.DISCONTINUITY_REASON_SEEK) cancelCrossfade();
+            }
+            @Override public void onPlayerError(@NonNull PlaybackException error) {
+                if (result != player) {
+                    MediaItem failedItem = result.getCurrentMediaItem();
+                    if (failedItem != null && "offline".equals(context.resolutionPaths.get(failedItem.mediaId))
+                            && bypassOfflineKeys.add(failedItem.mediaId)) {
+                        // Si el archivo local está dañado o el decodificador lo rechaza, prueba el stream antes de cancelar el crossfade.
+                        secondaryRetriedKey = failedItem.mediaId;
+                        context.metrics.retry(failedItem.mediaId, "offline-file");
+                        result.prepare();
+                        return;
+                    }
+                    if (preloadIndex >= 0 && preloadIndex < queue.size()) {
+                        String failedKey = queue.get(preloadIndex).optString("key");
+                        if (!failedKey.isEmpty() && !failedKey.equals(secondaryRetriedKey)) {
+                            // La pista entrante no debe quedar bloqueada por el primer fallo transitorio de Media3.
+                            secondaryRetriedKey = failedKey;
+                            context.metrics.retry(failedKey, failureCode(error, "crossfade"));
+                            resolver.forget(failedKey);
+                            secondary.prepare();
+                            return;
+                        }
+                        if (!failedKey.isEmpty()) blockedFadeKey = failedKey;
+                    }
+                    cancelCrossfade(); return;
+                }
+                cancelCrossfade();
+                MediaItem item = player.getCurrentMediaItem();
+                Throwable cause = error;
+                boolean expired = false;
+                while (cause != null) {
+                    if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
+                        int status = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                        expired = expired || status == 403 || status == 410;
+                    }
+                    cause = cause.getCause();
+                }
+                if (item != null && "offline".equals(playerContext.resolutionPaths.get(item.mediaId))
+                        && bypassOfflineKeys.add(item.mediaId)) {
+                    // Una descarga que parece completa pero no se puede abrir no debe dejar la canción en silencio.
+                    retriedKey = item.mediaId;
+                    context.metrics.retry(item.mediaId, "offline-file");
+                    player.prepare();
+                    return;
+                }
+                PlaybackMetrics.Snapshot startupMetrics = item == null ? null : context.metrics.snapshotData(item.mediaId);
+                boolean startupPending = startupMetrics != null && startupMetrics.readyMs == null;
+                if ((expired || startupPending) && item != null && !item.mediaId.equals(retriedKey)) {
+                    // Cualquier fallo antes del primer audio recibe una re-resolución limpia; cubre URL vencida y cortes breves de red.
+                    retriedKey = item.mediaId;
+                    context.metrics.retry(item.mediaId, failureCode(error, "playback"));
+                    resolver.forget(item.mediaId);
+                    player.prepare();
+                    return;
+                }
+                AudioFailure failure = AudioFailure.from(error, "playback");
+                Throwable nested = error;
+                while (nested != null) {
+                    if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
+                    nested = nested.getCause();
+                }
+                playbackError = failure.getMessage();
+                player.pause();
+            }
+        });
+        result.setRepeatMode(toNativeRepeat(repeatMode));
+        result.setShuffleModeEnabled(shuffleEnabled);
+        result.setVolume(effectiveVolume());
+        return result;
+    }
+    private static SongResolver.Source withPlaybackProbe(SongResolver.Source source, long probeStarted) {
+        java.util.Map<String, Long> timing = new java.util.LinkedHashMap<>(source.timing);
+        timing.put("playbackProbeMs", SystemClock.elapsedRealtime() - probeStarted);
+        return new SongResolver.Source(source, timing, source.resolutionPath, source.searchPath);
+    }
+    private static String failureCode(Throwable error, String stage) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof HttpDataSource.InvalidResponseCodeException)
+                return "AUDIO_HTTP_" + ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+            if (cause instanceof AudioFailure) return ((AudioFailure) cause).code;
+            cause = cause.getCause();
+        }
+        return AudioFailure.from(error, stage).code;
+    }
+    private static int toNativeRepeat(int value) { return value == 1 ? Player.REPEAT_MODE_ALL : value == 2 ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF; }
+    private List<CommandButton> notificationButtonPreferences() {
+        int shuffleIcon = player != null && player.getShuffleModeEnabled() ? CommandButton.ICON_SHUFFLE_ON : CommandButton.ICON_SHUFFLE_OFF;
+        String shuffleLabel = player != null && player.getShuffleModeEnabled() ? getString(R.string.notification_shuffle_off) : getString(R.string.notification_shuffle_on);
+        CommandButton shuffle = new CommandButton.Builder(shuffleIcon).setDisplayName(shuffleLabel)
+                .setSessionCommand(COMMAND_NOTIFICATION_SHUFFLE)
+                // Android 13+ system controls ignore secondary slots; overflow fills slots 4/5.
+                .setSlots(new int[] { CommandButton.SLOT_OVERFLOW, CommandButton.SLOT_BACK_SECONDARY }).build();
+        int repeatIcon = repeatMode == 2 ? CommandButton.ICON_REPEAT_ONE : repeatMode == 1 ? CommandButton.ICON_REPEAT_ALL : CommandButton.ICON_REPEAT_OFF;
+        String repeatLabel = repeatMode == 2 ? getString(R.string.notification_repeat_off)
+                : repeatMode == 1 ? getString(R.string.notification_repeat_one) : getString(R.string.notification_repeat_all);
+        CommandButton repeat = new CommandButton.Builder(repeatIcon).setDisplayName(repeatLabel)
+                .setSessionCommand(COMMAND_NOTIFICATION_REPEAT)
+                .setSlots(new int[] { CommandButton.SLOT_OVERFLOW, CommandButton.SLOT_FORWARD_SECONDARY }).build();
+        // Keep a custom next action in the primary forward slot. Media3 may omit its
+        // native next command when the timeline reports no forward item, which makes
+        // Android System UI hide the control even though ONDA can handle "next" itself.
+        CommandButton next = new CommandButton.Builder(CommandButton.ICON_NEXT)
+                .setDisplayName(getString(R.string.widget_next))
+                .setSessionCommand(COMMAND_NOTIFICATION_NEXT)
+                .setSlots(new int[] { CommandButton.SLOT_FORWARD }).build();
+        boolean liked = isTrackLiked(currentTrackKey());
+        CommandButton like = new CommandButton.Builder(liked ? CommandButton.ICON_HEART_FILLED : CommandButton.ICON_HEART_UNFILLED)
+                .setDisplayName(getString(liked ? R.string.notification_unlike : R.string.notification_like))
+                .setSessionCommand(COMMAND_NOTIFICATION_LIKE).setSlots(new int[] { CommandButton.SLOT_OVERFLOW }).build();
+        // Android phone controls expose two overflow slots alongside previous/play/next.
+        // Keep shuffle/repeat in overflow; Like remains available as an extra action.
+        return java.util.Arrays.asList(shuffle, repeat, next, like);
+    }
+    private void updateMediaButtonPreferences() {
+        if (session != null) session.setMediaButtonPreferences(notificationButtonPreferences());
+    }
+    private String currentTrackKey() {
+        MediaItem item = player == null ? null : player.getCurrentMediaItem();
+        return item == null ? "" : item.mediaId;
+    }
+    private static String likedPreferenceKey(String trackKey) { return "liked." + DownloadStore.hash(trackKey); }
+    private boolean isTrackLiked(String trackKey) {
+        return trackKey != null && !trackKey.isEmpty() && prefs.getBoolean(likedPreferenceKey(trackKey), false);
+    }
+    private void setTrackLiked(String trackKey, boolean liked) {
+        if (trackKey == null || trackKey.isEmpty()) return;
+        prefs.edit().putBoolean(likedPreferenceKey(trackKey), liked).apply();
+        if (trackKey.equals(currentTrackKey())) updateMediaButtonPreferences();
+    }
+    private void toggleCurrentLikeFromNotification() throws Exception {
+        JSONObject track = currentTrackCopy();
+        if (track == null) throw new IllegalStateException("No hay canción activa.");
+        String trackKey = track.optString("key");
+        if (trackKey.isEmpty()) throw new IllegalStateException("Canción activa inválida.");
+        boolean liked = !isTrackLiked(trackKey);
+        // Guardar la intención antes del cambio visual para poder sincronizar Spotify/local likes al volver a ONDA.
+        NotificationActionStore.enqueueLike(this, track, liked);
+        setTrackLiked(trackKey, liked);
+    }
+    private MediaItem item(JSONObject track) {
+        String key = track.optString("key");
+        resolver.tracks.put(key, track);
+        Bundle extras = new Bundle(); extras.putString("track", track.toString());
+        String title = track.optString("title");
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder().setTitle(title).setDisplayTitle(title).setArtist(SongResolver.artist(track)).setExtras(extras);
+        JSONObject album = track.optJSONObject("album");
+        if (album != null && !album.optString("name").isEmpty()) metadata.setAlbumTitle(album.optString("name"));
+        String image = track.optString("image");
+        if (image.startsWith("https://")) metadata.setArtworkUri(Uri.parse(image));
+        return new MediaItem.Builder().setMediaId(key).setUri(new Uri.Builder().scheme("onda").authority("track").appendPath(key).build())
+                .setMediaMetadata(metadata.build()).build();
+    }
+    private List<MediaItem> items(List<JSONObject> tracks) {
+        List<MediaItem> result = new ArrayList<>();
+        for (JSONObject track : tracks) result.add(item(track));
+        return result;
+    }
+
+    /* ---------------- Android Auto: navegacion ---------------- */
+    private static final String AUTO_ROOT = "onda.root";
+    private static final String AUTO_QUEUE = "onda.queue";
+    private static final String AUTO_DOWNLOADS = "onda.downloads";
+    private static final String AUTO_TRACK_PREFIX = "onda.track.";
+
+    private MediaItem autoNode(String id, String title) {
+        return new MediaItem.Builder().setMediaId(id)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false)
+                        .setFolderType(MediaMetadata.FOLDER_TYPE_MIXED).build())
+                .build();
+    }
+    private MediaItem autoTrackItem(JSONObject track) {
+        String image = track.optString("image");
+        return new MediaItem.Builder().setMediaId(AUTO_TRACK_PREFIX + track.optString("key"))
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(track.optString("title"))
+                        .setArtist(SongResolver.artist(track))
+                        .setArtworkUri(image.startsWith("https://") ? Uri.parse(image) : null)
+                        .setIsBrowsable(false).setIsPlayable(true).build())
+                .build();
+    }
+    private List<MediaItem> autoChildren(String parentId) {
+        List<MediaItem> out = new ArrayList<>();
+        if (AUTO_ROOT.equals(parentId)) {
+            if (!queue.isEmpty()) out.add(autoNode(AUTO_QUEUE, "Cola actual"));
+            out.add(autoNode(AUTO_DOWNLOADS, "Descargas"));
+            return out;
+        }
+        if (AUTO_QUEUE.equals(parentId)) {
+            for (JSONObject track : queue) out.add(autoTrackItem(track));
+            return out;
+        }
+        if (AUTO_DOWNLOADS.equals(parentId)) {
+            JSONArray records = DownloadStore.list(this);
+            for (int i = 0; i < records.length(); i++) {
+                JSONObject record = records.optJSONObject(i);
+                if (record == null || !"completed".equals(record.optString("status"))) continue;
+                JSONObject track = record.optJSONObject("track");
+                if (track != null && !track.optString("key").isEmpty()) out.add(autoTrackItem(track));
+            }
+        }
+        return out;
+    }
+    @Nullable private JSONObject findTrackJson(String key) {
+        for (JSONObject track : queue) if (key.equals(track.optString("key"))) return track;
+        JSONArray records = DownloadStore.list(this);
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject record = records.optJSONObject(i);
+            if (record == null) continue;
+            JSONObject track = record.optJSONObject("track");
+            if (track != null && key.equals(track.optString("key"))) return track;
+        }
+        return null;
+    }
+    @Nullable private MediaItem autoFindItem(String mediaId) {
+        if (AUTO_ROOT.equals(mediaId)) return autoNode(AUTO_ROOT, "ONDA");
+        if (AUTO_QUEUE.equals(mediaId)) return autoNode(AUTO_QUEUE, "Cola actual");
+        if (AUTO_DOWNLOADS.equals(mediaId)) return autoNode(AUTO_DOWNLOADS, "Descargas");
+        if (mediaId.startsWith(AUTO_TRACK_PREFIX)) {
+            JSONObject track = findTrackJson(mediaId.substring(AUTO_TRACK_PREFIX.length()));
+            if (track != null) return autoTrackItem(track);
+        }
+        return null;
+    }
+    /** Android Auto elige por mediaId: se reconstruye el MediaItem reproducible como hace la app. */
+    private MediaItem resolveAutoItem(MediaItem requested) {
+        String mediaId = requested == null ? "" : requested.mediaId;
+        if (!mediaId.startsWith(AUTO_TRACK_PREFIX)) return requested;
+        JSONObject track = findTrackJson(mediaId.substring(AUTO_TRACK_PREFIX.length()));
+        return track == null ? requested : item(track);
+    }
+    private List<JSONObject> parseTracks(JSONArray tracks) throws Exception {
+        List<JSONObject> result = new ArrayList<>();
+        if (tracks.length() > 10_000) throw new IllegalArgumentException("La cola no puede superar 10.000 canciones.");
+        for (int i = 0; i < tracks.length(); i++) {
+            JSONObject track = tracks.getJSONObject(i);
+            if (track.optString("key").isEmpty() || track.optString("key").length() > 200 || track.optString("title").isEmpty()) throw new IllegalArgumentException("Canción inválida.");
+            result.add(new JSONObject(track.toString()));
+        }
+        return result;
+    }
+    void setQueue(JSONArray tracks, int index, long position, boolean play, String backend, String context) throws Exception {
+        List<JSONObject> next = parseTracks(tracks);
+        if (next.isEmpty()) throw new IllegalArgumentException("La cola está vacía.");
+        if (!play) clearLiviSpeechResume();
+        invalidateSilentPlaybackRecovery();
+        // Los archivos descargados no necesitan servidor ni conexión.
+        if (!backend.isEmpty()) resolver.backend = SongResolver.validateBackend(backend);
+        cancelCrossfade();
+        if (!"mix-preview".equals(context)) { mixPreview = false; previewQueue = null; cancelPreviewRestore(); }
+        mixCheckedIndex = -1;
+        int safeIndex = Math.max(0, Math.min(index, next.size() - 1));
+        SongResolver.prioritizePendingWarmup(next.get(safeIndex), resolver.backend);
+        queue.clear(); queue.addAll(next);
+        queueRevision++;
+        contextId = context; lastRadioSeed = null; playbackError = null; retriedKey = null;
+        String selectedKey = next.get(safeIndex).optString("key");
+        startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
+        playerContext.metrics.begin(selectedKey);
+        playerContext.preparedTransitionKey = selectedKey;
+        player.setMediaItems(items(queue), safeIndex, Math.max(0, position));
+        player.prepare();
+        player.setPlayWhenReady(play);
+        save(true);
+    }
+    void updateQueue(JSONArray tracks, int index, String context) throws Exception {
+        List<JSONObject> next = parseTracks(tracks);
+        if (next.isEmpty()) return;
+        invalidateSilentPlaybackRecovery();
+        cancelCrossfade();
+        index = Math.max(0, Math.min(index, next.size() - 1));
+        MediaItem current = player.getCurrentMediaItem();
+        boolean same = current != null && current.mediaId.equals(next.get(index).optString("key"));
+        boolean playing = player.getPlayWhenReady();
+        boolean ended = player.getPlaybackState() == Player.STATE_ENDED && playing;
+        long position = player.getCurrentPosition();
+        queue.clear(); queue.addAll(next); queueRevision++; contextId = context; lastRadioSeed = null;
+        List<MediaItem> desired = items(next);
+        if (same) {
+            // Mantener el elemento activo (y su buffer) al reordenar/insertar/quitar el resto.
+            int active = player.getCurrentMediaItemIndex();
+            if (active != 0) player.moveMediaItem(active, 0);
+            if (player.getMediaItemCount() > 1) player.removeMediaItems(1, player.getMediaItemCount());
+            if (index > 0) player.addMediaItems(0, desired.subList(0, index));
+            if (index + 1 < desired.size()) player.addMediaItems(desired.subList(index + 1, desired.size()));
+        } else {
+            player.setMediaItems(desired, index, position);
+            player.prepare(); player.setPlayWhenReady(playing);
+        }
+        if (same && ended && index + 1 < next.size()) {
+            player.seekToDefaultPosition(index + 1);
+            player.prepare();
+            player.play();
+        }
+        save(true);
+    }
+    void control(String action, double value) { control(action, value, ""); }
+    void control(String action, double value, String trackKey) {
+        boolean outputStalledOnPlay = action.equals("play") && player != null && player.getPlayWhenReady() &&
+                player.getPlaybackState() == Player.STATE_READY && !player.isPlaying() && liviSpeechActiveCount == 0 &&
+                !crossfading && !mixing;
+        String stalledTrackKey = outputStalledOnPlay ? currentTrackKey() : "";
+        invalidateSilentPlaybackRecovery();
+        if (action.equals("sleep") || action.equals("play") || action.equals("pause")) cancelSleepFade();
+        if (!action.equals("crossfade") && !action.equals("volume") && !action.equals("sleep") && !action.equals("autoplay")
+                && !action.equals("shuffle") && !action.equals("setLiked")) cancelCrossfade();
+        switch (action) {
+            case "play":
+                playbackError = null;
+                if (player.getPlaybackState() == Player.STATE_ENDED) player.seekToDefaultPosition(0);
+                if (player.getPlaybackState() == Player.STATE_IDLE && player.getCurrentMediaItem() != null) {
+                    // Reanudar un MediaItem ya preparado no vuelve a resolver ni abrir su fuente.
+                    String key = player.getCurrentMediaItem().mediaId;
+                    startupAt = SystemClock.elapsedRealtime(); startupMs = -1; playerContext.metrics.begin(key);
+                }
+                if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
+                if (outputStalledOnPlay && !stalledTrackKey.isEmpty()) restartSilentReadyPlayback(stalledTrackKey);
+                else player.play();
+                break;
+            case "pause": clearLiviSpeechResume(); player.pause(); break;
+            case "next": if (player.hasNextMediaItem()) player.seekToNextMediaItem(); else maybeRadio(); break;
+            case "previous":
+                if (player.getCurrentPosition() > 3000 || !player.hasPreviousMediaItem()) player.seekTo(0);
+                else player.seekToPreviousMediaItem();
+                break;
+            case "seek": player.seekTo(Math.max(0, (long) value)); break;
+            case "volume": userVolume = (float) Math.max(0, Math.min(1, value)); applyVolumes(); break;
+            case "shuffle": shuffleEnabled = value != 0; player.setShuffleModeEnabled(shuffleEnabled); updateMediaButtonPreferences(); break;
+            case "repeat": repeatMode = Math.max(0, Math.min(2, (int) value)); player.setRepeatMode(toNativeRepeat(repeatMode)); updateMediaButtonPreferences(); break;
+            case "setLiked": setTrackLiked(trackKey, value != 0); break;
+            case "sleep":
+                if (value == SLEEP_END_OF_TRACK) cancelCrossfade();
+                sleepAt = value == SLEEP_END_OF_TRACK ? SLEEP_END_OF_TRACK : (value > System.currentTimeMillis() ? (long) value : 0);
+                applySleepPauseAtEnd();
+                break;
+            case "crossfade": crossfadeSec = (float) Math.max(0, Math.min(12, value)); if (crossfadeSec == 0) cancelCrossfade(); break;
+            case "crossfadeCurve": crossfadeCurve = MixCurves.kind((int) value, 3); break;
+            case "autoplay": autoplay = value != 0; break;
+            case "retry":
+                MediaItem item = player.getCurrentMediaItem();
+                if (item != null) {
+                    resolver.forget(item.mediaId, true);
+                    startupAt = SystemClock.elapsedRealtime(); startupMs = -1; playerContext.metrics.begin(item.mediaId);
+                }
+                playbackError = null; retriedKey = null; player.prepare(); player.play(); break;
+            default: throw new IllegalArgumentException("Control no válido.");
+        }
+        save(false);
+    }
+    JSONObject currentTrackCopy() {
+        int index = player.getCurrentMediaItemIndex();
+        if (index < 0 || index >= queue.size()) return null;
+        try { return new JSONObject(queue.get(index).toString()); } catch (Exception ignored) { return null; }
+    }
+    void prefetch(JSONArray tracks, String backend) throws Exception {
+        if (tracks.length() > 3) throw new IllegalArgumentException("Demasiadas precargas.");
+        String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
+        for (int i = 0; i < tracks.length(); i++) {
+            JSONObject track = tracks.getJSONObject(i);
+            if (track.toString().length() > 8000 || track.optString("key").isEmpty() || track.optString("title").isEmpty()) continue;
+            if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
+            // Resolver la URL del lote visible (sin descargar bytes de audio); el TTL y WarmupQueue limitan trabajo y evitan barrer playlists.
+            SongResolver.prefetch(new JSONObject(track.toString()), origin);
+        }
+    }
+    /**
+     * Solo la búsqueda/coincidencia (sin extraer ni tocar audio) para resultados más abajo en
+     * la lista: es el paso lento y el que decide la canción correcta; queda guardado en
+     * VideoMatchStore, así que al tocarla solo falta extraer el stream.
+     */
+    void prefetchMatches(JSONArray tracks, String backend) throws Exception {
+        if (tracks.length() > 5) throw new IllegalArgumentException("Demasiadas precargas.");
+        String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
+        for (int i = 0; i < tracks.length(); i++) {
+            JSONObject track = tracks.getJSONObject(i);
+            if (track.toString().length() > 8000 || track.optString("key").isEmpty() || track.optString("title").isEmpty()) continue;
+            if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
+            SongResolver.prefetchMatch(new JSONObject(track.toString()), origin);
+        }
+    }
+    /** Tras restaurar la sesión, el primer play no puede esperar: resuelve la actual y las vecinas. */
+    private void warmRestored() {
+        int index = player.getCurrentMediaItemIndex();
+        if (index < 0 || index >= queue.size()) return;
+        JSONObject track = queue.get(index);
+        if (DownloadStore.completedFile(this, track.optString("key")) == null) SongResolver.prefetch(track, resolver.backend);
+        warmNext();
+    }
+    private void warmNext() {
+        int index = player.getCurrentMediaItemIndex();
+        if (index < 0) return;
+        // Retroceder tampoco debe esperar: precarga la pista anterior.
+        if (index > 0) {
+            JSONObject prev = queue.get(index - 1);
+            if (DownloadStore.completedFile(this, prev.optString("key")) == null) SongResolver.prefetch(prev, resolver.backend);
+        }
+        for (int i = index + 1; i < Math.min(queue.size(), index + 3); i++) {
+            JSONObject track = queue.get(i);
+            if (DownloadStore.completedFile(this, track.optString("key")) == null) {
+                if (i == index + 1) SongResolver.prefetch(track, resolver.backend); else SongResolver.prefetchMatch(track, resolver.backend);
+            }
+        }
+    }
+    JSObject playbackTiming() {
+        MediaItem active = player.getCurrentMediaItem();
+        JSObject result = playerContext.metrics.snapshot(active == null ? null : active.mediaId);
+        result.put("startupCallbackMs", startupMs < 0 ? JSONObject.NULL : startupMs);
+        return result;
+    }
+    long revision() { return queueRevision; }
+    private void clearLiviSpeechResume() {
+        resumeAfterLiviSpeech = false;
+        liviSpeechResumeTrackKey = null;
+        liviSpeechResumeToken++;
+        if (liviSpeechActiveCount == 0) setLiviAudioFocusHandlingDisabled(false);
+    }
+    private void setLiviAudioFocusHandlingDisabled(boolean disabled) {
+        if (player == null || liviAudioFocusHandlingDisabled == disabled) return;
+        // Livi already ducks the media volume itself. Letting Media3 keep owning
+        // focus here makes some Android TTS engines pause the music completely.
+        player.setAudioAttributes(attributes, !disabled);
+        liviAudioFocusHandlingDisabled = disabled;
+    }
+    private void scheduleLiviSpeechResume() {
+        if (liviSpeechActiveCount > 0 || player == null) return;
+        final ExoPlayer target = player;
+        final String expectedTrackKey = liviSpeechResumeTrackKey;
+        final int token = ++liviSpeechResumeToken;
+        // Give the TTS engine a moment to release its transient focus before Media3 takes it back.
+        handler.postDelayed(() -> {
+            if (token != liviSpeechResumeToken || liviSpeechActiveCount > 0) return;
+            if (target != player) {
+                liviAudioFocusHandlingDisabled = false;
+                clearLiviSpeechResume();
+                return;
+            }
+            setLiviAudioFocusHandlingDisabled(false);
+            if (!resumeAfterLiviSpeech) return; // The user paused while the voice was speaking.
+            if (expectedTrackKey == null || expectedTrackKey.isEmpty() ||
+                    !expectedTrackKey.equals(currentTrackKey()) || target.getCurrentMediaItem() == null ||
+                    target.getPlaybackState() == Player.STATE_ENDED || sleepFading) {
+                clearLiviSpeechResume();
+                return;
+            }
+            if (!target.getPlayWhenReady()) {
+                if (target.getPlaybackState() == Player.STATE_IDLE) target.prepare();
+                target.play();
+            }
+            clearLiviSpeechResume();
+        }, 200L);
+    }
+    void setLiviSpeechActive(boolean active) {
+        handler.post(() -> {
+            if (active) {
+                if (liviSpeechActiveCount == 0) {
+                    // Keep the music player's focus manager from pausing for a
+                    // transient TTS focus request; Livi's normal volume duck stays active.
+                    liviSpeechResumeToken++;
+                    String trackKey = currentTrackKey();
+                    if (!resumeAfterLiviSpeech && player != null && player.getPlayWhenReady() &&
+                            player.getPlaybackState() != Player.STATE_ENDED && !trackKey.isEmpty()) {
+                        resumeAfterLiviSpeech = true;
+                        liviSpeechResumeTrackKey = trackKey;
+                    }
+                    setLiviAudioFocusHandlingDisabled(true);
+                }
+                liviSpeechActiveCount++;
+                resetSilentReadyObservation();
+                return;
+            }
+            liviSpeechActiveCount = Math.max(0, liviSpeechActiveCount - 1);
+            if (liviSpeechActiveCount == 0) scheduleLiviSpeechResume();
+        });
+    }
+    JSObject snapshot(boolean includeQueue) {
+        JSObject state = new JSObject();
+        if (includeQueue) state.put("queue", new JSONArray(queue));
+        long duration = player.getDuration();
+        state.put("queueIndex", Math.max(0, player.getCurrentMediaItemIndex()));
+        state.put("paused", !player.getPlayWhenReady() || player.getPlaybackState() == Player.STATE_ENDED);
+        state.put("playing", player.isPlaying());
+        state.put("buffering", player.getPlaybackState() == Player.STATE_BUFFERING);
+        state.put("positionMs", Math.max(0, player.getCurrentPosition()));
+        state.put("durationMs", duration == C.TIME_UNSET ? 0 : Math.max(0, duration));
+        state.put("volume", userVolume); state.put("repeatMode", repeatMode);
+        state.put("shuffleEnabled", player.getShuffleModeEnabled()); state.put("liked", isTrackLiked(currentTrackKey()));
+        state.put("shuffleSeq", notificationShuffleSeq);
+        state.put("sleepAt", sleepAt != 0 ? sleepAt : JSONObject.NULL);
+        state.put("crossfadeSec", crossfadeSec); state.put("crossfading", crossfading);
+        state.put("mixing", mixArmed || mixing);
+        state.put("spatial8dEnabled", spatial8dEnabled);
+        state.put("spatial8dDepth", (double) spatial8dDepth);
+        state.put("spatial8dCycle", (double) spatial8dCycle);
+        state.put("spatial8dRoom", (double) spatial8dRoom);
+        state.put("playbackSpeed", playbackSpeed); state.put("pitchSemitones", pitchSemitones);
+        state.put("error", playbackError == null ? JSONObject.NULL : playbackError);
+        state.put("contextId", contextId == null ? JSONObject.NULL : contextId);
+        return state;
+    }
+    void startJamHost(String code, String token, String backend) throws IOException {
+        String normalizedCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (!normalizedCode.matches("[A-Z0-9]{4,12}") || token == null || !token.matches("[A-Za-z0-9_-]{24,128}")) {
+            throw new IOException("Sesión Jam inválida.");
+        }
+        String normalizedBackend = SongResolver.validateBackend(backend == null ? "" : backend.trim());
+        jamGuestCode = null; jamGuestToken = null; jamGuestBackend = null; jamGuestName = null;
+        jamHostCode = normalizedCode;
+        jamHostToken = token;
+        jamHostBackend = normalizedBackend;
+        scheduleJamHeartbeat();
+    }
+    void stopJamHost(String code, String token) {
+        if (code == null || token == null || !code.equals(jamHostCode) || !token.equals(jamHostToken)) return;
+        clearJamHost(code, token);
+    }
+    void startJamGuest(String code, String token, String backend, String name) throws IOException {
+        String normalizedCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (!normalizedCode.matches("[A-Z0-9]{4,12}") || token == null || !token.matches("[A-Za-z0-9_-]{24,128}")) {
+            throw new IOException("Sesión Jam inválida.");
+        }
+        String normalizedBackend = SongResolver.validateBackend(backend == null ? "" : backend.trim());
+        String normalizedName = name == null ? "" : name.trim();
+        jamHostCode = null; jamHostToken = null; jamHostBackend = null;
+        jamGuestCode = normalizedCode;
+        jamGuestToken = token;
+        jamGuestBackend = normalizedBackend;
+        jamGuestName = normalizedName.isEmpty() ? "Invitado" : normalizedName.substring(0, Math.min(40, normalizedName.length()));
+        scheduleJamHeartbeat();
+    }
+    void stopJamGuest(String code, String token) {
+        if (code == null || token == null || !code.equals(jamGuestCode) || !token.equals(jamGuestToken)) return;
+        clearJamGuest(code, token);
+    }
+    void setJamHostUiVisible(boolean visible) {
+        jamHostUiVisible = visible;
+        scheduleJamHeartbeat();
+    }
+    private boolean hasJamSession() {
+        return (jamHostCode != null && jamHostToken != null && jamHostBackend != null)
+                || (jamGuestCode != null && jamGuestToken != null && jamGuestBackend != null);
+    }
+    private void scheduleJamHeartbeat() {
+        boolean jamActive = hasJamSession();
+        // Keep the MediaSessionService foreground and its media notification alive while a
+        // Jam is paused/backgrounded, instead of letting Media3 demote it after 10 minutes.
+        setForegroundServiceTimeoutMs(jamActive ? JAM_FOREGROUND_TIMEOUT_MS : DEFAULT_FOREGROUND_TIMEOUT_MS);
+        updateJamWakeLock(jamActive && !jamHostUiVisible);
+        if (session != null) triggerNotificationUpdate();
+        handler.removeCallbacks(jamHeartbeatTick);
+        if (!jamHostUiVisible && jamActive) handler.post(jamHeartbeatTick);
+    }
+    @android.annotation.SuppressLint("WakelockTimeout") // El límite de 6 h actúa como salvaguarda; se libera antes de forma explícita.
+    private void updateJamWakeLock(boolean needed) {
+        if (needed) {
+            if (jamWakeLock == null) {
+                PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+                if (power == null) return;
+                jamWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "onda:jam");
+                jamWakeLock.setReferenceCounted(false);
+            }
+            if (!jamWakeLock.isHeld()) jamWakeLock.acquire(JAM_FOREGROUND_TIMEOUT_MS);
+            if (jamWifiLock == null) {
+                android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wifi != null) {
+                    jamWifiLock = wifi.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "onda:jam");
+                    jamWifiLock.setReferenceCounted(false);
+                }
+            }
+            if (jamWifiLock != null && !jamWifiLock.isHeld()) jamWifiLock.acquire();
+        } else {
+            if (jamWakeLock != null && jamWakeLock.isHeld()) jamWakeLock.release();
+            if (jamWifiLock != null && jamWifiLock.isHeld()) jamWifiLock.release();
+        }
+    }
+    private boolean isCurrentJamHost(String code, String token) {
+        return code != null && token != null && code.equals(jamHostCode) && token.equals(jamHostToken);
+    }
+    private boolean isCurrentJamGuest(String code, String token) {
+        return code != null && token != null && code.equals(jamGuestCode) && token.equals(jamGuestToken);
+    }
+    private void clearJamHost(String expectedCode, String expectedToken) {
+        if (!isCurrentJamHost(expectedCode, expectedToken)) return;
+        jamHostCode = null;
+        jamHostToken = null;
+        jamHostBackend = null;
+        scheduleJamHeartbeat();
+    }
+    private void clearJamGuest(String expectedCode, String expectedToken) {
+        if (!isCurrentJamGuest(expectedCode, expectedToken)) return;
+        jamGuestCode = null;
+        jamGuestToken = null;
+        jamGuestBackend = null;
+        jamGuestName = null;
+        scheduleJamHeartbeat();
+    }
+    JSONObject jamHeartbeatPayload(String code, String token) throws JSONException {
+        int currentIndex = player == null ? 0 : Math.max(0, player.getCurrentMediaItemIndex());
+        if (!queue.isEmpty()) currentIndex = Math.min(currentIndex, queue.size() - 1);
+        else currentIndex = 0;
+        int start = Math.max(0, currentIndex - 10);
+        JSONArray currentQueue = new JSONArray();
+        for (int i = start; i < Math.min(queue.size(), start + 60); i++) {
+            currentQueue.put(new JSONObject(queue.get(i).toString()));
+        }
+        JSONObject track = queue.isEmpty() ? null : new JSONObject(queue.get(currentIndex).toString());
+        boolean paused = player == null || !player.getPlayWhenReady() || player.getPlaybackState() == Player.STATE_ENDED;
+        long positionMs = player == null ? 0 : Math.max(0, player.getCurrentPosition());
+        return new JSONObject()
+                .put("action", "heartbeat")
+                .put("code", code)
+                .put("hostToken", token)
+                .put("track", track == null ? JSONObject.NULL : track)
+                .put("positionMs", positionMs)
+                .put("paused", paused)
+                .put("queue", currentQueue)
+                .put("queueIndex", Math.min(10, currentIndex));
+    }
+    private void sendJamHeartbeat() {
+        if (jamHostCode == null || jamHostToken == null || jamHostBackend == null || jamHostUiVisible || jamHeartbeatInFlight) return;
+        final String code = jamHostCode;
+        final String token = jamHostToken;
+        final String backend = jamHostBackend;
+        final String payload;
+        try { payload = jamHeartbeatPayload(code, token).toString(); }
+        catch (JSONException error) { return; }
+        jamHeartbeatInFlight = true;
+        try {
+            jamExecutor.execute(() -> {
+                int status = postJamHeartbeat(backend, payload);
+                handler.post(() -> {
+                    jamHeartbeatInFlight = false;
+                    if (status == 404) clearJamHost(code, token);
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            jamHeartbeatInFlight = false;
+        }
+    }
+    private void sendJamGuestTouch() {
+        if (jamGuestCode == null || jamGuestToken == null || jamGuestBackend == null || jamHostUiVisible || jamHeartbeatInFlight) return;
+        final String code = jamGuestCode;
+        final String token = jamGuestToken;
+        final String backend = jamGuestBackend;
+        final String payload;
+        try {
+            payload = new JSONObject().put("action", "touch").put("code", code).put("guestToken", token).toString();
+        } catch (JSONException error) {
+            return;
+        }
+        jamHeartbeatInFlight = true;
+        try {
+            jamExecutor.execute(() -> {
+                JSONObject response = postJamGuestTouch(backend, payload);
+                handler.post(() -> {
+                    jamHeartbeatInFlight = false;
+                    if (!isCurrentJamGuest(code, token) || jamHostUiVisible || response == null) return;
+                    if (!response.optBoolean("ok")) {
+                        String reason = response.optString("reason");
+                        // El servidor olvida al invitado tras ~30 s sin sondeo (reposo del
+                        // teléfono, red caída). Reunirse nativamente con el código guardado
+                        // en lugar de abandonar el Jam en segundo plano.
+                        if ("unknown_guest".equals(reason)) { rejoinJamGuest(code); return; }
+                        if ("not_found".equals(reason) || "ended".equals(reason)) clearJamGuest(code, token);
+                        return;
+                    }
+                    JSONObject state = response.optJSONObject("state");
+                    if (state == null) return;
+                    try { applyJamGuestState(state, code, backend); }
+                    catch (Exception ignored) { /* se corrige en el siguiente heartbeat */ }
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            jamHeartbeatInFlight = false;
+        }
+    }
+    /** Vuelve a entrar a la sala con el código guardado cuando el servidor olvidó el token del invitado. */
+    private void rejoinJamGuest(String expectedCode) {
+        final String backend = jamGuestBackend;
+        final String name = jamGuestName;
+        final String oldToken = jamGuestToken;
+        if (!expectedCode.equals(jamGuestCode) || backend == null || name == null || oldToken == null) return;
+        final String payload;
+        try {
+            payload = new JSONObject().put("action", "join").put("code", expectedCode).put("name", name).toString();
+        } catch (JSONException error) {
+            return;
+        }
+        jamHeartbeatInFlight = true;
+        try {
+            jamExecutor.execute(() -> {
+                JSONObject response = postJamGuestTouch(backend, payload);
+                handler.post(() -> {
+                    jamHeartbeatInFlight = false;
+                    if (!expectedCode.equals(jamGuestCode) || !backend.equals(jamGuestBackend) || jamHostUiVisible) return;
+                    if (response == null) return; // fallo transitorio: el siguiente sondeo lo reintenta
+                    if (!response.optBoolean("ok")) {
+                        String reason = response.optString("reason");
+                        if ("not_found".equals(reason) || "ended".equals(reason)) clearJamGuest(expectedCode, oldToken);
+                        return;
+                    }
+                    String newToken = response.optString("guestToken", "");
+                    if (newToken.isEmpty()) return;
+                    jamGuestToken = newToken;
+                    JSONObject state = response.optJSONObject("state");
+                    if (state != null) {
+                        try { applyJamGuestState(state, expectedCode, backend); }
+                        catch (Exception ignored) { /* se corrige en el siguiente heartbeat */ }
+                    }
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            jamHeartbeatInFlight = false;
+        }
+    }
+    private static JSONObject postJamGuestTouch(String backend, String payload) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(backend + "/api/jam").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("User-Agent", "ONDA-Android");
+            connection.setRequestProperty("X-Onda-Native", "1");
+            connection.setRequestProperty("Origin", "https://onda.local");
+            byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
+            int status = connection.getResponseCode();
+            InputStream response = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String responseText = readJamResponse(response);
+            return responseText.isEmpty() ? null : new JSONObject(responseText);
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+    private void applyJamGuestState(JSONObject state, String code, String backend) throws Exception {
+        JSONObject track = state.optJSONObject("track");
+        if (track == null || track.optString("key").isEmpty()) return;
+        String trackKey = track.optString("key");
+        JSONArray tracks = state.optJSONArray("queue");
+        if (tracks == null) tracks = new JSONArray();
+        int index = Math.max(0, Math.min(state.optInt("queueIndex", 0), Math.max(0, tracks.length() - 1)));
+        if (tracks.length() == 0) {
+            tracks.put(new JSONObject(track.toString()));
+            index = 0;
+        } else if (!trackKey.equals(tracks.optJSONObject(index) == null ? "" : tracks.optJSONObject(index).optString("key"))) {
+            int found = -1;
+            for (int i = 0; i < tracks.length(); i++) {
+                JSONObject queued = tracks.optJSONObject(i);
+                if (queued != null && trackKey.equals(queued.optString("key"))) { found = i; break; }
+            }
+            if (found >= 0) index = found;
+            else if (tracks.length() < 60) { tracks.put(new JSONObject(track.toString())); index = tracks.length() - 1; }
+            else tracks.put(index, new JSONObject(track.toString()));
+        }
+        boolean paused = state.optBoolean("paused", true);
+        long beatAt = state.optLong("beatAt", System.currentTimeMillis());
+        long position = Math.max(0, state.optLong("positionMs", 0)) + (paused ? 0 : Math.max(0, System.currentTimeMillis() - beatAt));
+        long duration = track.optLong("durationMs", 0);
+        if (duration > 0) position = Math.min(position, Math.max(0, duration - 250));
+        MediaItem current = player.getCurrentMediaItem();
+        long now = SystemClock.elapsedRealtime();
+        if (current == null || !trackKey.equals(current.mediaId)) {
+            // Compensa lo que tarda en cargar: arrancar ya adelantado evita un salto después.
+            setQueue(tracks, index, position + (paused ? 0 : JAM_LOAD_LEAD_MS), !paused, backend, "jam:" + code);
+            jamSeekTrackKey = trackKey;
+            jamLastSeekAt = now;
+            return;
+        }
+        boolean queueMatches = tracks.length() == queue.size();
+        if (queueMatches) {
+            for (int i = 0; i < tracks.length(); i++) {
+                JSONObject incoming = tracks.optJSONObject(i);
+                if (incoming == null || !incoming.optString("key").equals(queue.get(i).optString("key"))) {
+                    queueMatches = false;
+                    break;
+                }
+            }
+        }
+        if (!queueMatches || player.getCurrentMediaItemIndex() != index) updateQueue(tracks, index, "jam:" + code);
+        if (!trackKey.equals(jamSeekTrackKey)) { jamSeekTrackKey = trackKey; jamLastSeekAt = 0; }
+        if (JamSync.shouldCorrectPosition(player.getCurrentPosition(), position, player.getPlaybackState() == Player.STATE_READY, jamLastSeekAt, now)) {
+            // Mientras carga, la posición no avanza: corregir ahí causaba un bucle de recargas.
+            player.seekTo(position + (paused ? 0 : JAM_SEEK_LEAD_MS));
+            jamLastSeekAt = now;
+        }
+        if (paused) player.pause();
+        else if (!player.getPlayWhenReady() || player.getPlaybackState() == Player.STATE_ENDED) player.play();
+    }
+    private String jamSeekTrackKey = "";
+    private long jamLastSeekAt;
+    private static final long JAM_LOAD_LEAD_MS = 600L, JAM_SEEK_LEAD_MS = 250L;
+
+    private static int postJamHeartbeat(String backend, String payload) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(backend + "/api/jam").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("User-Agent", "ONDA-Android");
+            connection.setRequestProperty("X-Onda-Native", "1");
+            connection.setRequestProperty("Origin", "https://onda.local");
+            byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
+            int status = connection.getResponseCode();
+            InputStream response = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String responseText = readJamResponse(response);
+            if (status >= 200 && status < 300) {
+                try { return new JSONObject(responseText).optBoolean("ok") ? status : -1; }
+                catch (JSONException ignored) { return -1; }
+            }
+            if ((status == 404 || status == 410) && isJamSessionUnavailable(responseText)) return 404;
+            return -1;
+        } catch (Exception ignored) {
+            return -1;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+    private static String readJamResponse(InputStream input) {
+        if (input == null) return "";
+        try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count, total = 0;
+            while ((count = stream.read(buffer)) != -1 && total < 256 * 1024) {
+                int write = Math.min(count, 256 * 1024 - total);
+                output.write(buffer, 0, write);
+                total += write;
+            }
+            return output.toString(StandardCharsets.UTF_8.name());
+        } catch (IOException ignored) {
+            return "";
+        }
+    }
+    private static boolean isJamSessionUnavailable(String response) {
+        try {
+            JSONObject body = new JSONObject(response);
+            String reason = body.optString("reason");
+            return !body.optBoolean("ok", true) && ("not_found".equals(reason) || "host_changed".equals(reason) || "ended".equals(reason));
+        } catch (JSONException ignored) {
+            return false;
+        }
+    }
+    /* ------------------------- Efecto 8D ------------------------- */
+
+    void setSpatial8D(boolean enabledValue, double depthValue, double cycleSecondsValue, double roominessValue) {
+        setSpatial8D(enabledValue, depthValue, cycleSecondsValue, roominessValue, false);
+    }
+
+    void setSpatial8D(boolean enabledValue, double depthValue, double cycleSecondsValue, double roominessValue, boolean realismValue) {
+        spatial8dEnabled = enabledValue;
+        spatial8dRealism = realismValue;
+        spatial8dDepth = (float) Math.max(0, Math.min(1, depthValue));
+        spatial8dCycle = (float) Math.max(Spatial8dAudioProcessor.MIN_CYCLE_SECONDS, Math.min(Spatial8dAudioProcessor.MAX_CYCLE_SECONDS, cycleSecondsValue));
+        spatial8dRoom = (float) Math.max(0, Math.min(1, roominessValue));
+        applySpatial8DAudio();
+        if (prefs != null) {
+            prefs.edit().putBoolean("spatial8d", spatial8dEnabled)
+                    .putFloat("spatial8dDepth", spatial8dDepth)
+                    .putFloat("spatial8dCycle", spatial8dCycle)
+                    .putFloat("spatial8dRoom", spatial8dRoom)
+                    .putBoolean("spatial8dRealism", spatial8dRealism).apply();
+        }
+    }
+
+    /** El paneo/ambiente 8D y el Reverb principal se procesan en secuencia y pueden combinarse. */
+    private void applySpatial8DAudio() {
+        spatialDeckA.update(spatial8dEnabled, spatial8dDepth, spatial8dCycle, spatial8dRoom, spatial8dRealism);
+        spatialDeckB.update(spatial8dEnabled, spatial8dDepth, spatial8dCycle, spatial8dRoom, spatial8dRealism);
+    }
+
+    void setReverb(int type, double amount) {
+        setReverb(type, amount, reverbDecay, reverbPreDelayMs, reverbBrightness);
+    }
+
+    void setReverb(int type, double amount, double decayValue, double preDelayMsValue, double brightnessValue) {
+        reverbType = Math.max(ReverbAudioProcessor.OFF, Math.min(ReverbAudioProcessor.STUDIO, type));
+        reverbAmount = (float) Math.max(0, Math.min(1, Double.isFinite(amount) ? amount : 0.45));
+        reverbDecay = (float) Math.max(0, Math.min(1, Double.isFinite(decayValue) ? decayValue : 0.5));
+        reverbPreDelayMs = (float) Math.max(0, Math.min(100, Double.isFinite(preDelayMsValue) ? preDelayMsValue : 0));
+        reverbBrightness = (float) Math.max(0, Math.min(1, Double.isFinite(brightnessValue) ? brightnessValue : 0.5));
+        reverbDeckA.update(reverbType, reverbAmount, reverbDecay, reverbPreDelayMs, reverbBrightness);
+        reverbDeckB.update(reverbType, reverbAmount, reverbDecay, reverbPreDelayMs, reverbBrightness);
+        applySpatial8DAudio();
+        if (prefs != null) prefs.edit().putInt("reverbType", reverbType)
+                .putFloat("reverbAmount", reverbAmount).putFloat("reverbDecay", reverbDecay)
+                .putFloat("reverbPreDelayMs", reverbPreDelayMs).putFloat("reverbBrightness", reverbBrightness)
+                .putBoolean("spatial8dRealism", spatial8dRealism).apply();
+    }
+
+    void setCreativeFx(int type, double amount) {
+        creativeFxType = Math.max(CreativeFxAudioProcessor.OFF, Math.min(CreativeFxAudioProcessor.VINYL, type));
+        creativeFxAmount = (float) Math.max(0, Math.min(1, amount));
+        creativeFxDeckA.update(creativeFxType, creativeFxAmount);
+        creativeFxDeckB.update(creativeFxType, creativeFxAmount);
+        if (prefs != null) prefs.edit().putInt("creativeFxType", creativeFxType).putFloat("creativeFxAmount", creativeFxAmount).apply();
+    }
+
+    /* --------------------------- Mezclador DJ --------------------------- */
+
+    /**
+     * Arma una sesión de mezcla: arma la cola [A, B], coloca A unos segundos antes del punto
+     * de salida y, al llegar, dispara el fundido con las curvas elegidas. Al terminar, B sigue
+     * sonando como canción actual (misma promoción de barajas del fundido automático).
+     */
+    void startMix(JSONObject a, JSONObject b, JSONObject cfg) throws Exception {
+        if (mixing) throw new IllegalStateException("Ya hay una mezcla en curso.");
+        cancelPreviewRestore();
+        boolean preview = cfg.optBoolean("preview", true);
+        if (preview && previewQueue == null && !queue.isEmpty()) {
+            // Guarda lo que sonaba: al terminar la vista previa vuelve, en pausa, al mismo punto.
+            previewQueue = new JSONArray();
+            for (JSONObject track : queue) previewQueue.put(track);
+            previewIndex = player.getCurrentMediaItemIndex();
+            previewPositionMs = Math.max(0, player.getCurrentPosition());
+            previewContext = contextId;
+            previewBackend = resolver.backend;
+        }
+        long outPoint = Math.max(1000, Math.round(cfg.optDouble("outPointMs", 0)));
+        long preRoll = Math.max(2000, Math.min(cfg.optLong("preRollMs", 6000), outPoint));
+        JSONArray tracks = new JSONArray().put(a).put(b);
+        String backend = cfg.optString("backend", "");
+        mixArmed = false; mixing = false;
+        setQueue(tracks, 0, Math.max(0, outPoint - preRoll), true, backend, preview ? "mix-preview" : "mix");
+        TransitionProgram program = TransitionProgram.fromJson(cfg.optJSONObject("program"));
+        double bpmA = cfg.optDouble("bpmA", 120);
+        long duration = cfg.has("durationMs") ? Math.max(500, Math.round(cfg.optDouble("durationMs", 4000)))
+                : TransitionProgram.durationMs(program.bars, bpmA);
+        armMix(0, 1, outPoint, Math.max(0, Math.round(cfg.optDouble("inPointMsB", 0))), duration,
+                Math.max(0.5, Math.min(2.0, cfg.optDouble("speedB", 1.0))), program, bpmA);
+        mixPreview = preview;
+        mixCheckedIndex = 0;
+        mixCheckedKey = a.optString("key");
+    }
+
+    /** Detiene la vista previa del editor y devuelve la cola anterior. */
+    void stopMixPreview() {
+        if (!mixPreview && previewQueue == null) return;
+        if (mixArmed || mixing) cancelCrossfade();
+        restorePreviewQueue();
+    }
+
+    private void armMix(int from, int to, long outMs, long inMs, long durationMs, double speedB, TransitionProgram program, double bpmA) {
+        mixFrom = from; mixTo = to;
+        mixOutPointMs = outMs;
+        mixInPointMsB = Math.max(0, inMs);
+        mixDurationMs = Math.max(500, durationMs);
+        mixSpeedB = speedB;
+        mixProgram = program;
+        mixBpmA = bpmA > 0 ? bpmA : 120;
+        mixArmed = true; mixing = false; mixPreloaded = false; mixSynced = false;
+        playerContext.transitionFx.neutral();
+        applyMixLanes(0, false);
+    }
+
+    /* ======================= Mix de playlist (automático) ======================= */
+
+    /** Ocultas por playlist y pospuestas (snooze), como en Spotify. */
+    private JSONObject listeningControls = new JSONObject();
+    void setListeningControls(JSONObject controls) {
+        listeningControls = controls == null ? new JSONObject() : controls;
+        prefs.edit().putString("listeningControls", listeningControls.toString()).apply();
+    }
+
+    /** ¿Hay que saltar esta canción? Oculta en la playlist que suena, o pospuesta. */
+    static boolean shouldSkipTrack(JSONObject controls, String contextId, String key, long nowMs) {
+        if (controls == null || key == null || key.isEmpty()) return false;
+        JSONObject snoozed = controls.optJSONObject("snoozed");
+        JSONObject entry = snoozed == null ? null : snoozed.optJSONObject(key);
+        if (entry != null && entry.optLong("until", 0) > nowMs) return true;
+        JSONObject hidden = controls.optJSONObject("hidden");
+        JSONArray keys = hidden == null || contextId == null ? null : hidden.optJSONArray(contextId);
+        if (keys == null) return false;
+        for (int i = 0; i < keys.length(); i++) if (key.equals(keys.optString(i))) return true;
+        return false;
+    }
+
+    void setMixConfig(JSONObject config) {
+        mixConfig = config == null ? new JSONObject() : config;
+        prefs.edit().putString("mixConfig", mixConfig.toString()).apply();
+        mixCheckedIndex = -1; // reevalúa la transición de la pista actual con la nueva configuración
+    }
+
+    private JSONObject mixPlaylist(String playlistId) {
+        // Sesiones de DJ Livi: con «Mezcla DJ» encendida se enlazan a tempo como un set.
+        if (playlistId != null && playlistId.startsWith("djlivi:")) {
+            JSONObject dj = mixConfig.optJSONObject("dj");
+            return dj == null || dj.optBoolean("enabled", true) ? (dj == null ? new JSONObject() : dj) : null;
+        }
+        JSONObject playlists = mixConfig.optJSONObject("playlists");
+        JSONObject playlist = playlists == null || playlistId == null ? null : playlists.optJSONObject(playlistId);
+        return playlist != null && playlist.optBoolean("enabled") ? playlist : null;
+    }
+
+    static String transitionPairKey(String fromKey, String toKey) { return fromKey + ">" + toKey; }
+
+    /** Arma la transición de la pista actual a la siguiente si la playlist tiene Mix. */
+    private void maybeArmPlaylistTransition() {
+        if (mixPreview || repeatMode == 2 || queue.size() < 2) return;
+        JSONObject playlist = mixPlaylist(contextId);
+        if (playlist == null) return;
+        int index = player.getCurrentMediaItemIndex();
+        int next = index + 1 < queue.size() ? index + 1 : repeatMode == 1 ? 0 : -1;
+        if (next < 0 || index < 0 || index >= queue.size()) return;
+        JSONObject a = queue.get(index), b = queue.get(next);
+        String keyA = a.optString("key"), keyB = b.optString("key");
+        if (index == mixCheckedIndex && keyA.equals(mixCheckedKey)) return;
+        long trackDuration = player.getDuration();
+        if (trackDuration == C.TIME_UNSET || trackDuration < 30_000) return;
+        JSONObject analysisA = TrackAnalyzer.cached(this, keyA, "end");
+        JSONObject analysisB = TrackAnalyzer.cached(this, keyB, "start");
+        if (analysisA == null) requestAnalysis(a, "end");
+        if (analysisB == null) requestAnalysis(b, "start");
+        JSONObject transitions = playlist.optJSONObject("transitions");
+        TransitionProgram program = TransitionProgram.fromJson(transitions == null ? null : transitions.optJSONObject(transitionPairKey(keyA, keyB)));
+        double bpmA = analysisA != null ? analysisA.optDouble("bpm", 0) : 0;
+        double bpmB = analysisB != null ? analysisB.optDouble("bpm", 0) : 0;
+        long duration = TransitionProgram.durationMs(program.bars, bpmA > 0 ? bpmA : 120);
+        long position = player.getCurrentPosition();
+        // Espera el análisis mientras quede margen; sin él, igual mezcla con valores seguros.
+        if ((analysisA == null || analysisB == null) && trackDuration - position > duration + 25_000) return;
+        mixCheckedIndex = index; mixCheckedKey = keyA;
+        long outMs = program.outMs >= 0 ? program.outMs : autoOutPoint(analysisA, trackDuration, duration, bpmA);
+        long inMs = (program.inMs >= 0 ? program.inMs : analysisB != null ? analysisB.optLong("downbeatMs", 0) : 0) + program.nudgeMs;
+        if (outMs <= position + 1500 || outMs + 500 > trackDuration) return; // ya es tarde: fin normal
+        double speedB = program.tempoMatch ? TransitionProgram.tempoRatio(bpmA, bpmB) : 1.0;
+        armMix(index, next, outMs, inMs, duration, speedB, program, bpmA);
+        mixPreview = false;
+    }
+
+    /** Último inicio de compás desde el que la transición entera cabe antes del final. */
+    static long autoOutPoint(JSONObject analysis, long trackDurationMs, long transitionMs, double bpm) {
+        long latest = trackDurationMs - transitionMs - 250;
+        if (analysis == null || !(bpm > 0)) return Math.max(0, latest);
+        double barMs = 4 * 60_000.0 / bpm;
+        long downbeat = analysis.optLong("downbeatMs", 0);
+        long bars = (long) Math.floor((latest - downbeat) / barMs);
+        return bars < 0 ? Math.max(0, latest) : downbeat + Math.round(bars * barMs);
+    }
+
+    private void requestAnalysis(JSONObject track, String region) {
+        String key = track.optString("key");
+        if (key.isEmpty() || !analysisInFlight.add(region + "|" + key)) return;
+        String backend = resolver.backend;
+        try {
+            analysisExecutor.execute(() -> {
+                try { TrackAnalyzer.analyzeTrack(this, track, region, backend); }
+                catch (Exception ignored) { /* sin análisis: la transición usa valores seguros */ }
+                finally { analysisInFlight.remove(region + "|" + key); }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            analysisInFlight.remove(region + "|" + key);
+        }
+    }
+
+    /* =============================== Motor =============================== */
+
+    /** Latido de la mezcla: precarga B en silencio, la arranca en el compás y aplica las capas. */
+    private void mixTick() {
+        if (!mixArmed || crossfading || queue.size() < 2) return;
+        int index = player.getCurrentMediaItemIndex();
+        long position = player.getCurrentPosition();
+        if (!mixing) {
+            if (index != mixFrom) { disarmMix(); return; }
+            long remaining = mixOutPointMs - position;
+            if (!mixPreloaded && remaining <= 12_000 && remaining > 150 && mixTo < player.getMediaItemCount()) {
+                mixPreloaded = true;
+                List<MediaItem> items = new ArrayList<>(player.getMediaItemCount());
+                for (int i = 0; i < player.getMediaItemCount(); i++) items.add(player.getMediaItemAt(i));
+                MediaItem incoming = items.get(mixTo);
+                secondaryContext.metrics.begin(incoming.mediaId);
+                secondaryContext.preparedTransitionKey = incoming.mediaId;
+                secondary.setMediaItems(items, mixTo, mixInPointMsB);
+                secondary.setVolume(0);
+                secondaryContext.crossfadeGain.setGain(0f);
+                secondary.setPlaybackParameters(tuningFor(secondaryContext, mixSpeedB * playbackSpeed));
+                applyMixLanes(0, false);
+                secondary.prepare();
+            }
+            // El usuario saltó más allá del punto de salida: deja que la canción termine normal.
+            if (!mixPreloaded && remaining < -1500) { disarmMix(); return; }
+            if (mixPreloaded && position >= mixOutPointMs - MIX_START_LEAD_MS && secondary.getPlaybackState() == Player.STATE_READY) {
+                mixing = true;
+                mixFadeStartPositionMs = position;
+                mixFadeDurationMediaMs = mixDurationMs;
+                mixStartedAtRealtime = SystemClock.elapsedRealtime();
+                startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
+                secondaryContext.metrics.promote(queue.get(mixTo).optString("key"));
+                secondary.play();
+            }
+            return;
+        }
+        if (index != mixFrom) { finishMix(true); return; } // el usuario adelantó manualmente
+        double p = MixCurves.mediaProgress(mixFadeStartPositionMs, position, mixFadeDurationMediaMs);
+        if (!mixSynced && SystemClock.elapsedRealtime() - mixStartedAtRealtime > 450) syncIncomingBeat(position, p);
+        applyMixLanes(p, true);
+        long trackLeft = player.getDuration() == C.TIME_UNSET ? Long.MAX_VALUE : player.getDuration() - position;
+        if (p >= 0.995 || trackLeft <= 150) finishMix(false);
+    }
+
+    /**
+     * Una sola corrección de fase: si B arrancó desfasada del compás de A más de 25 ms,
+     * se reubica mientras aún suena baja. Así los bombos de las dos coinciden.
+     */
+    private void syncIncomingBeat(long positionA, double progress) {
+        mixSynced = true;
+        if (progress > 0.3 || secondary.getPlaybackState() != Player.STATE_READY) return;
+        long expectedB = mixInPointMsB + Math.round((positionA - mixOutPointMs) * mixSpeedB);
+        long errorMs = secondary.getCurrentPosition() - expectedB;
+        if (Math.abs(errorMs) > 25 && Math.abs(errorMs) < 2000) secondary.seekTo(Math.max(0, expectedB + 30));
+    }
+
+    /** Aplica volumen, EQ, filtros y eco del programa en el progreso p. */
+    private void applyMixLanes(double p, boolean audible) {
+        TransitionProgram.Lanes lanes = mixProgram.at(p, mixLanes);
+        int echoDelay = (int) Math.round(0.75 * 60_000.0 / mixBpmA); // corchea con puntillo
+        TransitionFxAudioProcessor out = playerContext.transitionFx, in = secondaryContext.transitionFx;
+        out.setBands(lanes.lowA, lanes.midA, lanes.highA);
+        out.setFilters(lanes.lowpassA, lanes.highpassA);
+        out.setEcho(lanes.echoSendA, lanes.dryA, echoDelay);
+        in.setBands(lanes.lowB, lanes.midB, lanes.highB);
+        in.setFilters(lanes.lowpassB, lanes.highpassB);
+        in.setEcho(0, 1, echoDelay);
+        if (!audible) return;
+        float volume = effectiveVolume();
+        double norm = TransitionProgram.powerNormalization(lanes.gainA, lanes.gainB);
+        playerContext.crossfadeGain.setGain((float) (lanes.gainA * norm));
+        secondaryContext.crossfadeGain.setGain((float) (lanes.gainB * norm));
+        player.setVolume(volume);
+        secondary.setVolume(volume);
+    }
+
+    /** Gains are ramped per sample by each deck's audio-thread processor. */
+    private void applyFadeGains(float gainOut, float gainIn, float volume) {
+        float peakSafe = (float) MixCurves.peakNormalization(gainOut, gainIn);
+        playerContext.crossfadeGain.setGain(gainOut * peakSafe);
+        secondaryContext.crossfadeGain.setGain(gainIn * peakSafe);
+        player.setVolume(volume);
+        secondary.setVolume(volume);
+    }
+
+    private void disarmMix() {
+        mixArmed = false; mixing = false; mixPreloaded = false;
+        playerContext.transitionFx.neutral(); secondaryContext.transitionFx.neutral();
+        if (secondary != null && secondary.getMediaItemCount() > 0 && !crossfading) {
+            secondary.pause(); secondary.stop(); secondary.clearMediaItems();
+        }
+        if (mixPreview) restorePreviewQueue();
+    }
+
+    /** Fin de la mezcla: consolida B como canción actual y devuelve el tempo al ajuste global. */
+    private void finishMix(boolean userAdvanced) {
+        mixArmed = false; mixing = false; mixPreloaded = false;
+        playerContext.transitionFx.neutral(); secondaryContext.transitionFx.neutral();
+        if (!userAdvanced && player.getPlayWhenReady()) {
+            preloadIndex = mixTo;
+            finishCrossfade();
+        } else {
+            if (secondary != null) { secondary.pause(); secondary.stop(); secondary.clearMediaItems(); }
+            if (player != null) player.setVolume(effectiveVolume() * tuningTransitionGain);
+        }
+        // B vuelve a su tempo original sin fundido: Media3 drena el búfer antes del cambio.
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, playbackSpeed));
+        mixCheckedIndex = -1;
+        save(false);
+        if (mixPreview) schedulePreviewRestore(userAdvanced ? 0 : 3500);
+    }
+
+    private void schedulePreviewRestore(long delayMs) {
+        int token = ++previewRestoreToken;
+        handler.postDelayed(() -> { if (token == previewRestoreToken) restorePreviewQueue(); }, delayMs);
+    }
+
+    private void cancelPreviewRestore() { previewRestoreToken++; }
+
+    private void restorePreviewQueue() {
+        cancelPreviewRestore();
+        mixPreview = false;
+        JSONArray saved = previewQueue;
+        previewQueue = null;
+        if (saved == null || saved.length() == 0) { if (player != null) player.pause(); return; }
+        try {
+            setQueue(saved, previewIndex, previewPositionMs, false, previewBackend == null ? "" : previewBackend, previewContext);
+        } catch (Exception ignored) {
+            if (player != null) player.pause();
+        }
+    }
+
+    private static final long SLEEP_END_OF_TRACK = -1L;
+    private boolean sleepFading;
+    private int sleepFadeGeneration;
+
+    /** «Fin de la canción» exacto: ExoPlayer pausa justo en el borde del item
+        (sin dejar sonar un instante la siguiente). Se re-aplica a ambas decks
+        porque finishCrossfade() las intercambia. */
+    private void applySleepPauseAtEnd() {
+        boolean atEnd = sleepAt == SLEEP_END_OF_TRACK;
+        if (player != null) player.setPauseAtEndOfMediaItems(atEnd);
+        if (secondary != null) secondary.setPauseAtEndOfMediaItems(atEnd);
+    }
+
+    /** Cancela un fundido de apagado reemplazado por una acción explícita. */
+    private void cancelSleepFade() {
+        sleepFadeGeneration++;
+        if (!sleepFading) return;
+        sleepFading = false;
+        if (player != null) player.setVolume(effectiveVolume() * tuningTransitionGain);
+    }
+
+    /** Al dormir: 8 s de fundido antes de pausar (sin corte seco) y se restaura el volumen. */
+    private void beginSleepFade() {
+        if (player == null) return;
+        if (!player.isPlaying()) { sleepAt = 0; save(false); return; }
+        sleepFading = true;
+        final int generation = ++sleepFadeGeneration;
+        cancelCrossfade();
+        final float base = effectiveVolume() * tuningTransitionGain;
+        final int steps = 10;
+        for (int i = 1; i <= steps; i++) {
+            final int step = i;
+            handler.postDelayed(() -> {
+                if (player == null || !sleepFading || generation != sleepFadeGeneration) return;
+                if (step < steps) player.setVolume(base * (1f - (float) step / steps));
+                else {
+                    player.pause();
+                    player.setVolume(effectiveVolume() * tuningTransitionGain);
+                    sleepFading = false;
+                    sleepAt = 0;
+                    save(false);
+                }
+            }, step * 800L);
+        }
+    }
+    private void resetSilentReadyObservation() {
+        silentReadyTrackKey = null;
+        silentReadySinceMs = 0;
+        silentReadyRecoveries = 0;
+    }
+    private void invalidateSilentPlaybackRecovery() {
+        silentRecoveryToken++;
+        recoveringSilentPlayback = false;
+        resetSilentReadyObservation();
+    }
+    /**
+     * Media3 can retain playWhenReady=true while the output is no longer playing
+     * (for example after an audio-focus handoff). Re-issue play after a brief,
+     * bounded pause so focus is acquired again without changing track/position.
+     */
+    private void monitorSilentReadyPlayback(long now) {
+        if (player == null || recoveringSilentPlayback) return;
+        if (liviSpeechActiveCount > 0 || crossfading || mixing || sleepFading ||
+                !player.getPlayWhenReady() || player.getPlaybackState() != Player.STATE_READY || player.isPlaying()) {
+            resetSilentReadyObservation();
+            return;
+        }
+        MediaItem active = player.getCurrentMediaItem();
+        if (active == null || active.mediaId.isEmpty()) {
+            resetSilentReadyObservation();
+            return;
+        }
+        String trackKey = active.mediaId;
+        if (!trackKey.equals(silentReadyTrackKey)) {
+            silentReadyTrackKey = trackKey;
+            silentReadySinceMs = now;
+            silentReadyRecoveries = 0;
+            return;
+        }
+        if (silentReadySinceMs == 0) {
+            silentReadySinceMs = now;
+            return;
+        }
+        if (silentReadyRecoveries >= MAX_SILENT_READY_RECOVERIES_PER_TRACK ||
+                now - silentReadySinceMs < SILENT_READY_RECOVERY_DELAY_MS) return;
+        restartSilentReadyPlayback(trackKey);
+    }
+    private void restartSilentReadyPlayback(String expectedTrackKey) {
+        if (player == null || liviSpeechActiveCount > 0 || recoveringSilentPlayback) return;
+        final ExoPlayer target = player;
+        final int token = ++silentRecoveryToken;
+        silentReadyRecoveries++;
+        recoveringSilentPlayback = true;
+        target.pause();
+        handler.postDelayed(() -> {
+            if (token != silentRecoveryToken) return;
+            recoveringSilentPlayback = false;
+            if (target != player || !expectedTrackKey.equals(currentTrackKey()) ||
+                    target.getPlayWhenReady() || target.getPlaybackState() != Player.STATE_READY ||
+                    liviSpeechActiveCount > 0 || crossfading || mixing || sleepFading) return;
+            target.play();
+            silentReadyTrackKey = expectedTrackKey;
+            silentReadySinceMs = SystemClock.elapsedRealtime();
+        }, SILENT_READY_RESTART_PAUSE_MS);
+    }
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            long now = System.currentTimeMillis();
+            if (sleepAt > 0 && now >= sleepAt && !sleepFading) { sleepAt = 0; beginSleepFade(); }
+            if (sleepAt == SLEEP_END_OF_TRACK && player.getPlaybackState() == Player.STATE_ENDED) { sleepAt = 0; applySleepPauseAtEnd(); save(false); }
+            if (player.isPlaying() && !sleepFading) {
+                crossfadeTick();
+                mixTick();
+                maybeRadio();
+            }
+            monitorSilentReadyPlayback(SystemClock.elapsedRealtime());
+            if (now - lastSave >= 5000) {
+                // En pausa la posición no cambia: no reescribir el archivo de preferencias en vano.
+                if (player.getCurrentMediaItemIndex() != lastSavedIndex || player.getCurrentPosition() != lastSavedPositionMs) save(false);
+                lastSave = now;
+            }
+            // Los fundidos necesitan pasos suaves; reproduciendo basta 100 ms para armar el
+            // crossfade a tiempo. En pausa nada de eso corre: 1 s alcanza para el temporizador
+            // y evita despertar el hilo principal 10 veces por segundo (batería).
+            long delay = crossfading || mixing || mixArmed ? 20
+                    : player.getPlayWhenReady() || recoveringSilentPlayback ? 100 : 1000;
+            handler.postDelayed(this, delay);
+        }
+    };
+    private void pauseCrossfadeForStall() {
+        if (!crossfading && !mixing) return;
+        if (crossfadePausedForStall) return;
+        crossfadePausedForStall = true;
+        if (secondary != null && secondary.getPlayWhenReady()) secondary.pause();
+    }
+    private void resumeCrossfadeAfterStall() {
+        if (!crossfading && !mixing) return;
+        crossfadePausedForStall = false;
+        if (secondary != null && !secondary.getPlayWhenReady()) secondary.play();
+    }
+    private void crossfadeTick() {
+        if (sleepFading) return;
+        // Temporizador «fin de la canción»: no armar fundidos nuevos (la
+        // siguiente pista entraba sonando por el crossfade y luego quedaba
+        // pausada a medias). La pista actual termina limpia y se pausa.
+        if (sleepAt == SLEEP_END_OF_TRACK) return;
+        // Invitado de un Jam: el anfitrión decide cuándo cambia la canción. Un fundido
+        // propio adelantaba la siguiente y el latido siguiente la devolvía atrás.
+        if (jamGuestCode != null && contextId != null && contextId.startsWith("jam:")) return;
+        if (!mixArmed && !mixing && !crossfading) maybeArmPlaylistTransition();
+        if (mixArmed || mixing) return;
+        if (crossfadeSec <= 0 || repeatMode == 2 || queue.size() < 2 || player.getDuration() == C.TIME_UNSET) return;
+        int index = player.getCurrentMediaItemIndex();
+        int next = index + 1 < queue.size() ? index + 1 : repeatMode == 1 ? 0 : -1;
+        if (next < 0 || queue.get(next).optString("key").equals(blockedFadeKey)) return;
+        long remaining = player.getDuration() - player.getCurrentPosition();
+        if (!crossfading && preloadIndex != next && remaining <= crossfadeSec * 1000 * playbackSpeed + 20_000 && remaining > 200) {
+            preloadIndex = next;
+            secondaryRetriedKey = null;
+            List<MediaItem> preloadItems = new ArrayList<>(player.getMediaItemCount());
+            for (int itemIndex = 0; itemIndex < player.getMediaItemCount(); itemIndex++) preloadItems.add(player.getMediaItemAt(itemIndex));
+            MediaItem incoming = preloadItems.get(next);
+            secondaryContext.metrics.begin(incoming.mediaId);
+            secondaryContext.preparedTransitionKey = incoming.mediaId;
+            // Prepara el timeline completo antes del fundido; no inserta cientos de temas mientras ya suena.
+            secondary.setMediaItems(preloadItems, next, 0);
+            secondary.setVolume(0);
+            secondaryContext.crossfadeGain.setGain(0f);
+            secondary.prepare();
+        }
+        boolean sleepBeforeFadeEnds = sleepAt > 0 && sleepAt - System.currentTimeMillis() <= remaining + 9_000;
+        if (!crossfading && !sleepBeforeFadeEnds && preloadIndex == next && remaining <= crossfadeSec * 1000 * playbackSpeed && remaining > 200 && secondary.getPlaybackState() == Player.STATE_READY && player.getDuration() > crossfadeSec * 2000 * playbackSpeed) {
+            crossfading = true; fadeFrom = index; fadeFromPositionMs = player.getCurrentPosition(); fadeDurationMs = Math.max(1, remaining); crossfadePausedForStall = false;
+            startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
+            secondaryContext.metrics.promote(queue.get(next).optString("key"));
+            secondary.play();
+        }
+        if (!crossfading) return;
+        if (index != fadeFrom) { cancelCrossfade(); return; }
+        double ratio = MixCurves.mediaProgress(fadeFromPositionMs, player.getCurrentPosition(), fadeDurationMs);
+        float volume = effectiveVolume();
+        // El avance usa el reloj de medios (no el reloj de pared), así una notificación,
+        // rebuffer o pantalla apagada no deja correr el fade por delante del audio.
+        float gainOut = (float) MixCurves.evalDown(crossfadeCurve, ratio);
+        float gainIn = (float) MixCurves.eval(crossfadeCurve, ratio);
+        applyFadeGains(gainOut, gainIn, volume);
+        if (ratio >= 0.98 || remaining <= 150) finishCrossfade();
+    }
+    private void finishCrossfade() {
+        boolean sleepAtTrackEnd = sleepAt == SLEEP_END_OF_TRACK;
+        int target = preloadIndex;
+        if (target < 0 || target >= queue.size()) { cancelCrossfade(); return; }
+        ExoPlayer old = player;
+        ExoPlayer incoming = secondary;
+        // El reproductor entrante ya recibió la cola completa antes de empezar el fundido.
+        incoming.setRepeatMode(toNativeRepeat(repeatMode));
+        incoming.setShuffleModeEnabled(shuffleEnabled);
+        old.setAudioAttributes(attributes, false);
+        PlayerContext oldContext = playerContext;
+        player = incoming; secondary = old;
+        playerContext = secondaryContext; secondaryContext = oldContext;
+        playerContext.crossfadeGain.setGain(1f);
+        secondaryContext.crossfadeGain.setGain(0f);
+        if (startupMs < 0 && player.isPlaying() && startupAt > 0) startupMs = Math.max(0, SystemClock.elapsedRealtime() - startupAt);
+        crossfading = false; preloadIndex = -1; fadeFrom = -1; secondaryRetriedKey = null; crossfadePausedForStall = false;
+        player.setAudioAttributes(attributes, true);
+        player.setVolume(effectiveVolume() * tuningTransitionGain);
+        session.setPlayer(player);
+        secondary.pause(); secondary.stop(); secondary.clearMediaItems();
+        playbackError = null;
+        if (sleepAtTrackEnd) {
+            sleepAt = 0;
+            player.pause();
+        }
+        applySleepPauseAtEnd();
+        save(false);
+    }
+    void cancelCrossfade() {
+        crossfading = false; preloadIndex = -1; fadeFrom = -1; secondaryRetriedKey = null; crossfadePausedForStall = false;
+        mixArmed = false; mixing = false; mixPreloaded = false;
+        if (playerContext != null) playerContext.transitionFx.neutral();
+        if (secondaryContext != null) secondaryContext.transitionFx.neutral();
+        if (playerContext != null) playerContext.crossfadeGain.setGain(1f);
+        if (secondaryContext != null) secondaryContext.crossfadeGain.setGain(0f);
+        if (secondary != null) { secondary.pause(); secondary.stop(); secondary.clearMediaItems(); }
+        if (player != null) player.setVolume(effectiveVolume() * tuningTransitionGain);
+    }
+    /** Margen anti-clipping mientras el velocímetro (velocidad/tono) altera la señal. */
+    private static final float TUNING_HEADROOM = 0.85f;
+    private boolean tuningActive() { return playbackSpeed != 1.0f || pitchSemitones != 0; }
+    private float effectiveVolume() {
+        double adjusted = userVolume * transientGain * (tuningActive() ? TUNING_HEADROOM : 1.0f);
+        return (float) Math.max(0, Math.min(1, adjusted));
+    }
+    private void applyVolumes() {
+        if (!crossfading) player.setVolume(effectiveVolume() * tuningTransitionGain);
+    }
+    /**
+     * Velocidad y tono de un deck. ExoPlayer recibe los valores reales; la cadena
+     * {@link TunedAudioProcessorChain} los reparte entre Sonic (remuestreo) y Rubber Band
+     * (tono restante, formantes preservados) en el mismo punto del audio.
+     */
+    private PlaybackParameters tuningFor(PlayerContext deck, double speed) {
+        return new PlaybackParameters((float) speed, (float) Math.pow(2, pitchSemitones / 12.0));
+    }
+    private void applyTuningNow() {
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, playbackSpeed));
+        // Durante una mezcla B conserva el tempo igualado al de A.
+        double secondarySpeed = mixArmed || mixing ? mixSpeedB * playbackSpeed : playbackSpeed;
+        if (secondary != null) secondary.setPlaybackParameters(tuningFor(secondaryContext, secondarySpeed));
+    }
+    private void applyTuningSoftly() {
+        if (player == null) return;
+        int transitionToken = ++tuningTransitionToken;
+        float targetVolume = effectiveVolume();
+        if (!player.isPlaying() || crossfading || targetVolume <= 0.001f) {
+            tuningTransitionGain = 1.0f;
+            applyTuningNow();
+            if (!crossfading) player.setVolume(targetVolume);
+            return;
+        }
+
+        // Sonic y Rubber Band reinician sus búferes al cambiar velocidad/tono. Un fundido
+        // con curva suave oculta mejor el transitorio de esa única actualización sin
+        // acoplar velocidad y tono; no cambia el algoritmo DSP durante la reproducción.
+        float currentVolume = player.getVolume();
+        float startGain = Math.max(0.0f, Math.min(1.0f, currentVolume / targetVolume));
+        long startedAt = SystemClock.elapsedRealtime();
+        // settle cubre el búfer de AudioTrack (~250 ms): el cambio de Sonic y Rubber Band
+        // se oye cuando ese audio sale por el altavoz, no cuando se aplica.
+        final long fadeOutMs = 100, settleMs = 280, fadeInMs = 220;
+        handler.post(new Runnable() {
+            private boolean parametersApplied;
+            @Override public void run() {
+                if (transitionToken != tuningTransitionToken || player == null) return;
+                if (crossfading) {
+                    tuningTransitionGain = 1.0f;
+                    applyTuningNow();
+                    return;
+                }
+
+                long elapsed = SystemClock.elapsedRealtime() - startedAt;
+                if (elapsed < fadeOutMs) {
+                    float fadeProgress = Math.min(1.0f, elapsed / (float) fadeOutMs);
+                    tuningTransitionGain = startGain * (float) Math.cos(fadeProgress * Math.PI / 2.0);
+                    player.setVolume(effectiveVolume() * tuningTransitionGain);
+                    handler.postDelayed(this, 16);
+                    return;
+                }
+                if (!parametersApplied) {
+                    tuningTransitionGain = 0.0f;
+                    player.setVolume(0.0f);
+                    applyTuningNow();
+                    parametersApplied = true;
+                }
+                if (elapsed < fadeOutMs + settleMs) {
+                    handler.postDelayed(this, 16);
+                    return;
+                }
+
+                float fadeProgress = Math.min(1.0f, (elapsed - fadeOutMs - settleMs) / (float) fadeInMs);
+                float progress = (float) Math.sin(fadeProgress * Math.PI / 2.0);
+                tuningTransitionGain = progress;
+                player.setVolume(effectiveVolume() * tuningTransitionGain);
+                if (progress < 1.0f) {
+                    handler.postDelayed(this, 16);
+                } else {
+                    tuningTransitionGain = 1.0f;
+                    player.setVolume(effectiveVolume());
+                }
+            }
+        });
+    }
+    void setTransientGain(double gain) {
+        if (!Double.isFinite(gain)) return;
+        transientGain = (float) Math.max(0.0, Math.min(1.0, gain));
+        applyVolumes();
+    }
+    void setPlaybackParameters(double speedValue, double pitchValue) {
+        if (!Double.isFinite(speedValue) || !Double.isFinite(pitchValue)) throw new IllegalArgumentException("Ajuste de reproducción inválido.");
+        float nextSpeed = (float) Math.max(0.5, Math.min(2.0, speedValue));
+        float nextPitch = (float) Math.max(-12.0, Math.min(12.0, pitchValue));
+        // La transición de Mix se mide en tiempo de la canción (compases): no se reescala.
+        playbackSpeed = nextSpeed;
+        pitchSemitones = nextPitch;
+        applyTuningSoftly();
+        if (prefs != null) prefs.edit().putFloat("playbackSpeed", playbackSpeed).putFloat("pitchSemitones", pitchSemitones).apply();
+    }
+    boolean setEqualizer(JSONObject settings) {
+        eq = settings;
+        prefs.edit().putString("eq", settings.toString()).apply();
+        applyPreampToDecks();
+        applyEqualizer(player); applyEqualizer(secondary); applyVolumes();
+        return eqSupported;
+    }
+
+    private float preampTargetDb() {
+        if (!eq.optBoolean("enabled", true)) return 0f;
+        double preamp = eq.optDouble("preamp", 0.0) + (eq.optBoolean("normalize", false) ? 3.0 : 0.0);
+        return (float) Math.max(-12.0, Math.min(12.0, preamp));
+    }
+
+    private void applyPreampToDecks() {
+        float preampDb = preampTargetDb();
+        if (playerContext != null) playerContext.crossfadeGain.setPreampDb(preampDb);
+        if (secondaryContext != null) secondaryContext.crossfadeGain.setPreampDb(preampDb);
+    }
+    private static final class PlayerContext {
+        final PlaybackMetrics metrics = new PlaybackMetrics();
+        final CrossfadeGainAudioProcessor crossfadeGain = new CrossfadeGainAudioProcessor();
+        /** Tono por deck: cada reproductor puede ir a otra velocidad durante una mezcla. */
+        final PitchShiftAudioProcessor pitchShift = new PitchShiftAudioProcessor();
+        /** EQ de 3 bandas, filtros y eco de las transiciones de Mix (sigue al reproductor). */
+        final TransitionFxAudioProcessor transitionFx = new TransitionFxAudioProcessor();
+        String preparedTransitionKey;
+        volatile String activeMediaId = "";
+        final java.util.concurrent.ConcurrentHashMap<String, String> resolutionPaths = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+    private static final class Effects {
+        int sessionId;
+        Equalizer equalizer;
+        void release() {
+            if (equalizer != null) equalizer.release();
+        }
+    }
+    private void applyEqualizer(ExoPlayer target) {
+        if (target == null || !eqSupported) return;
+        int id = target.getAudioSessionId();
+        if (id == C.AUDIO_SESSION_ID_UNSET || id == 0) return;
+        Effects current = effects.get(target);
+        try {
+            if (current == null || current.sessionId != id) {
+                if (current != null) current.release();
+                current = new Effects(); current.sessionId = id;
+                current.equalizer = new Equalizer(0, id);
+                effects.put(target, current);
+            }
+            boolean enabled = eq.optBoolean("enabled", true);
+            JSONArray gains = eq.optJSONArray("gains");
+            double[] frequencies = { 60, 230, 910, 3600, 14000 };
+            short[] range = current.equalizer.getBandLevelRange();
+            for (short band = 0; band < current.equalizer.getNumberOfBands(); band++) {
+                double frequency = current.equalizer.getCenterFreq(band) / 1000.0;
+                int left = 0;
+                while (left < 3 && frequency > frequencies[left + 1]) left++;
+                double ratio = Math.max(0, Math.min(1, (Math.log(Math.max(1, frequency)) - Math.log(frequencies[left])) / (Math.log(frequencies[left + 1]) - Math.log(frequencies[left]))));
+                double a = gains == null ? 0 : gains.optDouble(left, 0), b = gains == null ? 0 : gains.optDouble(left + 1, 0);
+                short gain = (short) Math.max(range[0], Math.min(range[1], (a + (b - a) * ratio) * 100));
+                current.equalizer.setBandLevel(band, gain);
+            }
+            current.equalizer.setEnabled(enabled);
+        } catch (Exception ignored) { eqSupported = false; /* mantener audio sin efectos */ }
+    }
+    private void maybeRadio() {
+        String context = contextId == null ? "" : contextId;
+        // El Wrapped tiene una cola cerrada (por ejemplo, su TOP 30): no debe
+        // añadir recomendaciones al final aunque Autoplay esté activado.
+        if (context.startsWith("wrapped:")) return;
+        if (!autoplay || repeatMode != 0 || radioPending || queue.isEmpty() || resolver.backend.isEmpty() || player.getCurrentMediaItemIndex() < queue.size() - 3) return;
+        JSONObject seed = queue.get(queue.size() - 1);
+        String key = seed.optString("key");
+        if (key.equals(lastRadioSeed)) return;
+        lastRadioSeed = key; radioPending = true;
+        long revision = queueRevision;
+        String backend = resolver.backend;
+        // Sección Videos: continuar con videos similares al que suena (mix RD del
+        // propio video), nunca con la radio musical de YouTube Music.
+        boolean videoRadio = (context.startsWith("videoradio:") || context.endsWith(":videos")) && seed.optString("videoId").matches("[A-Za-z0-9_-]{11}");
+        radioExecutor.execute(() -> {
+            JSONArray recommendations = new JSONArray();
+            if (videoRadio) {
+                try { recommendations = NativeYoutube.radio(seed.optString("videoId")); } catch (Exception unavailable) { /* offline: respetar la cola */ }
+            } else {
+                try {
+                    String videoId = SongResolver.resolveVideo(seed, backend);
+                    JSONArray raw = SongResolver.json(backend + "/api/yt/radio?v=" + videoId).optJSONArray("tracks");
+                    if (raw != null) recommendations = raw;
+                    if (recommendations.length() == 0) recommendations = NativeYoutube.radio(videoId);
+                } catch (Exception ignored) {
+                    try { recommendations = NativeYoutube.radio(SongResolver.resolveVideo(seed, backend)); } catch (Exception unavailable) { /* offline: respetar la cola */ }
+                }
+            }
+            JSONArray result = recommendations;
+            handler.post(() -> {
+                radioPending = false;
+                if (revision != queueRevision || !autoplay || player == null) return;
+                List<MediaItem> added = new ArrayList<>();
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                for (JSONObject track : queue) seen.add(track.optString("key"));
+                int oldSize = queue.size();
+                for (int i = 0; i < result.length(); i++) {
+                    JSONObject track = result.optJSONObject(i);
+                    if (track == null || track.optString("key").isEmpty() || !seen.add(track.optString("key"))) continue;
+                    queue.add(track); added.add(item(track));
+                }
+                if (added.isEmpty()) return;
+                queueRevision++;
+                boolean ended = player.getPlaybackState() == Player.STATE_ENDED && player.getPlayWhenReady();
+                player.addMediaItems(added);
+                if (ended) { player.seekToDefaultPosition(oldSize); player.prepare(); player.play(); }
+                save(true);
+            });
+        });
+    }
+    private void restoreQueue() {
+        try {
+            String stored = queuePrefs.getString("queue", null);
+            if (stored == null && prefs.contains("queue")) {
+                // Migración única desde el archivo de preferencias general.
+                stored = prefs.getString("queue", "[]");
+                queuePrefs.edit().putString("queue", stored).apply();
+                prefs.edit().remove("queue").apply();
+            }
+            JSONArray tracks = new JSONArray(stored == null ? "[]" : stored);
+            if (tracks.length() > 0) {
+                queue.addAll(parseTracks(tracks)); queueRevision++;
+                player.setMediaItems(items(queue), Math.min(queue.size() - 1, Math.max(0, prefs.getInt("index", 0))), Math.max(0, prefs.getLong("position", 0)));
+                // Restaurar en pausa. No arrancar audio sin una acción del usuario.
+                player.setPlayWhenReady(false);
+            }
+        } catch (Exception ignored) { queue.clear(); }
+    }
+    private void save(boolean includeQueue) {
+        if (player == null || prefs == null) return;
+        lastSavedIndex = Math.max(0, player.getCurrentMediaItemIndex());
+        lastSavedPositionMs = Math.max(0, player.getCurrentPosition());
+        SharedPreferences.Editor edit = prefs.edit().putInt("index", lastSavedIndex).putLong("position", lastSavedPositionMs)
+                .putFloat("volume", userVolume).putFloat("playbackSpeed", playbackSpeed).putFloat("pitchSemitones", pitchSemitones)
+                .putInt("repeat", repeatMode).putFloat("crossfade", crossfadeSec).putInt("crossfadeCurve", crossfadeCurve).putBoolean("autoplay", autoplay)
+                .putLong("sleepAt", sleepAt).putString("backend", resolver.backend).putString("context", contextId)
+                // La clave vieja dejaba el aleatorio nativo encendido entre arranques; se elimina.
+                .remove("shuffleEnabled");
+        edit.apply();
+        if (includeQueue && queuePrefs != null) {
+            // Serializar hasta 10.000 canciones en el hilo principal retrasaba el play justo
+            // después de setQueue. Las pistas de la cola son copias de solo lectura; un único
+            // hilo mantiene el orden (siempre gana el último guardado).
+            final List<JSONObject> snapshot = new ArrayList<>(queue);
+            final SharedPreferences target = queuePrefs;
+            try { persistExecutor.execute(() -> target.edit().putString("queue", new JSONArray(snapshot).toString()).apply()); }
+            catch (RejectedExecutionException stopped) { target.edit().putString("queue", new JSONArray(snapshot).toString()).apply(); }
+        }
+    }
+    /** Botones del widget de pantalla de inicio: anterior / reproducir-pausar / siguiente. */
+    @Override public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        String action = intent == null ? null : intent.getAction();
+        if (action != null && action.startsWith("app.onda.music.action.WIDGET_")) {
+            if (player != null) {
+                if (OndaWidgetProvider.ACTION_PREV.equals(action)) player.seekToPrevious();
+                else if (OndaWidgetProvider.ACTION_TOGGLE.equals(action)) { if (player.isPlaying()) player.pause(); else player.play(); }
+                else if (OndaWidgetProvider.ACTION_NEXT.equals(action)) player.seekToNext();
+                else if (OndaWidgetProvider.ACTION_LIKE.equals(action)) {
+                    try { toggleCurrentLikeFromNotification(); } catch (Exception ignored) { /* like remoto no crítico */ }
+                }
+                OndaWidgetProvider.pushUpdate(this, player, isTrackLiked(currentTrackKey()));
+            }
+            return START_STICKY;
+        }
+        return super.onStartCommand(intent, flags, startId);
+    }
+    @Override public void onUpdateNotification(@NonNull MediaSession mediaSession, boolean startInForegroundRequired) {
+        // A Jam is an active, user-started media session even while its current track is paused.
+        // Let Media3 keep the same ongoing media notification/service foreground in that state.
+        super.onUpdateNotification(mediaSession, startInForegroundRequired || hasJamSession());
+    }
+    @Nullable @Override public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) { return session; }
+    @Override public void onTaskRemoved(@Nullable Intent rootIntent) {
+        if ((player == null || !player.getPlayWhenReady() || queue.isEmpty()) && !hasJamSession()) stopSelf();
+    }
+    @Override public void onDestroy() {
+        save(false);
+        updateJamWakeLock(false); jamWakeLock = null; jamWifiLock = null;
+        handler.removeCallbacksAndMessages(null); radioExecutor.shutdownNow(); jamExecutor.shutdownNow();
+        persistExecutor.shutdown(); // deja terminar el último guardado de la cola
+        analysisExecutor.shutdownNow();
+        for (Effects effect : effects.values()) effect.release(); effects.clear();
+        if (session != null) session.release();
+        if (player != null) player.release();
+        if (secondary != null) secondary.release();
+        player = null; secondary = null; instance = null;
+        super.onDestroy();
+    }
+}

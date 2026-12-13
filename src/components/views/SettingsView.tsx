@@ -1,0 +1,187 @@
+"use client";
+
+import { useState } from "react";
+import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Music2, Sparkles, X } from "lucide-react";
+import { unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
+import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
+import { isAndroid } from "@/lib/native";
+import { setMotionPreference, useMotionPreference, type MotionPreference } from "@/lib/motion-preference";
+import { setYouTubeMode, useYouTubeMode } from "@/lib/youtube-mode";
+
+const MOTION_OPTIONS: { value: MotionPreference; label: string }[] = [
+  { value: "system", label: "Sistema" },
+  { value: "full", label: "Activadas" },
+  { value: "reduced", label: "Reducidas" },
+];
+
+export default function SettingsView({ onStartTutorial }: { onStartTutorial?: () => void }) {
+  const youtubeMode = useYouTubeMode();
+  const motionPreference = useMotionPreference();
+  const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
+  const controls = useListeningControls();
+  const [now] = useState(() => Date.now());
+  const snoozed = Object.entries(controls.snoozed).filter(([, entry]) => entry.until > now).sort((a, b) => a[1].until - b[1].until);
+
+  return (
+    <div data-tour="settings-view" className="mx-auto max-w-3xl px-4 pt-5 md:px-8 md:pt-8">
+      <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-green">Preferencias</p>
+      <h1 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Configuraciones</h1>
+      <p className="mb-8 max-w-2xl text-sm leading-6 text-sub">
+        Personaliza cómo buscas y escuchas música en ONDA.
+      </p>
+
+      <section className="rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="youtube-mode-heading">
+        <div className="mb-5 flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-red-500/15 text-red-300">
+            <Clapperboard className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="youtube-mode-heading" className="text-lg font-bold">Modo YouTube</h2>
+            <p className="mt-1 text-sm leading-6 text-sub">
+              Amplía las búsquedas con canciones de YouTube Music que no aparecen en Spotify y reprodúcelas desde YouTube.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={youtubeMode}
+          onClick={() => setYouTubeMode(!youtubeMode)}
+          className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+            youtubeMode
+              ? "border-green/50 bg-green/10 hover:bg-green/15"
+              : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          }`}
+        >
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${youtubeMode ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+            {youtubeMode ? <Check className="h-4 w-4" strokeWidth={3} /> : <Music2 className="h-4 w-4" />}
+          </span>
+          <span className="font-bold">Modo YouTube</span>
+          <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${youtubeMode ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+            {youtubeMode ? "Activado" : "Desactivado"}
+          </span>
+        </button>
+
+        <p className="mt-4 text-xs leading-5 text-sub">
+          {youtubeMode
+            ? "Las canciones de YouTube aparecerán junto a los resultados de Spotify. Las que ya estén en Spotify no se repetirán."
+            : "Spotify sigue siendo el catálogo de búsqueda predeterminado. Activa este modo para encontrar canciones que no están en Spotify."}
+        </p>
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="motion-heading">
+        <div className="mb-5 flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-violet-400/15 text-violet-200">
+            <Sparkles className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="motion-heading" className="text-lg font-bold">Animaciones</h2>
+            <p className="mt-1 text-sm leading-6 text-sub">
+              En «Sistema» ONDA respeta la preferencia de movimiento de tu dispositivo. También puedes activarlas o reducirlas aquí.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Preferencia de animaciones">
+          {MOTION_OPTIONS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={motionPreference === value}
+              onClick={() => setMotionPreference(value)}
+              className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+                motionPreference === value
+                  ? "border-green/50 bg-green/10 text-green-hi"
+                  : "border-white/10 bg-black/20 text-white/70 hover:bg-white/[0.06] hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {isAndroid() && (
+        <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="updates-heading">
+          <div className="mb-5 flex items-start gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-green/15 text-green">
+              <DownloadCloud className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="updates-heading" className="text-lg font-bold">Actualizaciones automáticas</h2>
+              <p className="mt-1 text-sm leading-6 text-sub">
+                ONDA busca versiones nuevas al abrirse y cada 6 horas, las descarga por Wi-Fi y verifica su firma. En Android 12 o superior,
+                después de la primera actualización desde la app, se instalan solas al salir de ONDA sin música sonando.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-pressed={autoUpdate}
+            onClick={() => { setAutoUpdate(!autoUpdate); setAutoUpdateState(!autoUpdate); }}
+            className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+              autoUpdate ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+            }`}
+          >
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${autoUpdate ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+              {autoUpdate ? <Check className="h-4 w-4" strokeWidth={3} /> : <DownloadCloud className="h-4 w-4" />}
+            </span>
+            <span className="font-bold">Actualizar automáticamente</span>
+            <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${autoUpdate ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+              {autoUpdate ? "Activado" : "Desactivado"}
+            </span>
+          </button>
+        </section>
+      )}
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="snoozed-heading">
+        <div className="mb-3 flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-400/15 text-amber-200">
+            <AlarmClockOff className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="snoozed-heading" className="text-lg font-bold">Canciones pospuestas</h2>
+            <p className="mt-1 text-sm leading-6 text-sub">
+              No suenan en ningún lado durante 30 días. Pospón una desde su menú «⋮».
+            </p>
+          </div>
+        </div>
+        {snoozed.length === 0 ? (
+          <p className="text-xs text-sub">No tienes canciones pospuestas.</p>
+        ) : (
+          <ul className="divide-y divide-white/5">
+            {snoozed.map(([key, entry]) => (
+              <li key={key} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold">{entry.title}</p>
+                  <p className="truncate text-xs text-sub">
+                    {entry.artist} · vuelve el {new Date(entry.until).toLocaleDateString("es", { day: "numeric", month: "short" })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => unsnoozeTrack(key)}
+                  aria-label={`Dejar de posponer ${entry.title}`}
+                  className="grid h-9 w-9 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {onStartTutorial && (
+        <section className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-green/20 bg-green/[0.045] p-5 md:p-6" aria-labelledby="tutorial-heading">
+          <div>
+            <h2 id="tutorial-heading" className="text-base font-bold">¿Quieres recorrer ONDA otra vez?</h2>
+            <p className="mt-1 text-sm leading-6 text-sub">Abre el tutorial guiado cuando quieras; puedes cerrarlo en cualquier momento.</p>
+          </div>
+          <button type="button" onClick={onStartTutorial} className="min-h-11 rounded-full bg-green px-5 text-sm font-extrabold text-black transition hover:bg-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            Volver a ver el tutorial
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}

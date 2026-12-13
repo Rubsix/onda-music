@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="n_mr1">
+    <shortcut
+        android:shortcutId="buscar"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search"
+        android:shortcutLongLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="onda://app/search"
+            android:targetClass="app.onda.music.MainActivity"
+            android:targetPackage="app.onda.music.test" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="dj"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_dj"
+        android:shortcutShortLabel="@string/shortcut_dj"
+        android:shortcutLongLabel="@string/shortcut_dj">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="onda://app/dj"
+            android:targetClass="app.onda.music.MainActivity"
+            android:targetPackage="app.onda.music.test" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="descargas"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_download"
+        android:shortcutShortLabel="@string/shortcut_offline"
+        android:shortcutLongLabel="@string/shortcut_offline">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="onda://app/offline"
+            android:targetClass="app.onda.music.MainActivity"
+            android:targetPackage="app.onda.music.test" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

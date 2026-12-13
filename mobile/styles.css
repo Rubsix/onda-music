@@ -1,0 +1,21 @@
+@font-face {
+  font-family: "Onda Inter";
+  src: url("../src/app/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root { --font-inter: "Onda Inter"; }
+html[data-native] { overscroll-behavior: none; }
+html[data-native] body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html[data-native] .onda-shell {
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+html[data-native] .onda-shell > .bg-base nav { padding-bottom: 0; }
+html[data-native] .fixed.inset-0 {
+  padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+button, a, input { -webkit-tap-highlight-color: transparent; }

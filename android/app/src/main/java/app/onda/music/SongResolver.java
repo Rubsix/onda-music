@@ -1,0 +1,443 @@
+package app.onda.music;
+
+import android.content.Context;
+import android.net.Uri;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** El teléfono resuelve y valida sus enlaces antes de Media3; Vercel queda como último respaldo. */
+final class SongResolver {
+    static final class SourceResolution {
+        final Source source;
+        final boolean cacheHit, joinedFlight;
+        SourceResolution(Source source, boolean cacheHit, boolean joinedFlight) {
+            this.source = source; this.cacheHit = cacheHit; this.joinedFlight = joinedFlight;
+        }
+    }
+    static final class Source {
+        final String videoId, url, mime, provider;
+        final Map<String, String> headers;
+        final long expiresAt;
+        final java.util.Map<String, Long> timing;
+        final String resolutionPath, searchPath;
+        final boolean verified;
+        /** Cuándo quedó verificada (0 = nunca). Las fuentes frescas se saltan el probe del play. */
+        long verifiedAtMs;
+        Source(String videoId, String url, String mime) { this(videoId, url, mime, "legacy", AudioHttp.youtubeHeaders()); }
+        Source(String videoId, String url, String mime, String provider, Map<String, String> headers) {
+            this.timing = java.util.Collections.emptyMap(); this.resolutionPath = provider; this.searchPath = ""; this.verified = false; this.verifiedAtMs = 0;
+            this.videoId = videoId; this.url = url; this.mime = mime; this.provider = provider; this.headers = Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
+            long expires = System.currentTimeMillis() + 10 * 60_000L;
+            try {
+                String raw = Uri.parse(url).getQueryParameter("expire");
+                if (raw != null) expires = Math.min(expires, Long.parseLong(raw) * 1000L - 60_000L);
+            } catch (Exception ignored) { /* TTL conservador */ }
+            this.expiresAt = expires;
+        }
+        Source(Source source, java.util.Map<String, Long> timing, String path) { this(source, timing, path, source.searchPath); }
+        Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath) { this(source, timing, path, searchPath, source.verified); }
+        Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath, boolean verified) {
+            this.videoId = source.videoId; this.url = source.url; this.mime = source.mime; this.provider = source.provider;
+            this.headers = source.headers; this.expiresAt = source.expiresAt;
+            this.timing = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(timing)); this.resolutionPath = path;
+            this.searchPath = searchPath == null ? "" : searchPath; this.verified = verified;
+            this.verifiedAtMs = source.verifiedAtMs;
+        }
+        Source markVerified() {
+            if (verified) return this;
+            Source confirmed = new Source(this, timing, resolutionPath, searchPath, true);
+            confirmed.verifiedAtMs = System.currentTimeMillis();
+            return confirmed;
+        }
+    }
+    final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
+    private static final ResolutionCache<Source> cache = new ResolutionCache<>(200, source -> source.expiresAt);
+    private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(100, source -> source.expiresAt);
+    private static volatile VideoMatchStore matches;
+    private static final class MatchedVideo {
+        final String id, searchPath; final long expires;
+        MatchedVideo(String id, String searchPath) { this.id = id; this.searchPath = searchPath; expires = System.currentTimeMillis() + 24L * 3600000; }
+    }
+    private static final class SearchCandidate { final String id, path; SearchCandidate(String id, String path) { this.id = id; this.path = path; } }
+    private static final ThreadLocal<String> lastSearchPath = new ThreadLocal<>();
+    private static final ResolutionCache<MatchedVideo> videoCache = new ResolutionCache<>(300, match -> match.expires);
+    private static final java.util.concurrent.ThreadPoolExecutor resolutionWorkers = new java.util.concurrent.ThreadPoolExecutor(0, 12, 30, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), task -> { Thread thread = new Thread(task, "onda-audio-resolve"); thread.setDaemon(true); return thread; });
+    private static final HedgedResolver<SearchCandidate> searchRace = new HedgedResolver<>(resolutionWorkers);
+    private static final HedgedResolver<Source> sourceRace = new HedgedResolver<>(resolutionWorkers);
+    volatile Source lastSource;
+    private static final java.util.concurrent.ThreadPoolExecutor warmExecutor = new java.util.concurrent.ThreadPoolExecutor(0, 2, 30, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), runnable -> {
+        Thread thread = new Thread(runnable, "onda-audio-warmup"); thread.setPriority(Thread.MIN_PRIORITY); thread.setDaemon(true); return thread;
+    });
+    private static final WarmupQueue warmups = new WarmupQueue(8, warmExecutor);
+    /**
+     * ¿La fuente cacheada puede sonar sin otro viaje de red? Solo si llegó de la caché
+     * (o de una precarga en vuelo), no es offline, ya se verificó y el sello tiene
+     * menos de PROBE_SKIP_WINDOW_MS. La siguiente canción se precarga cuando empieza la actual
+     * (minutos antes de sonar): con la ventana vieja de 90 s casi todo cambio de pista pagaba
+     * otra conexión de prueba. Si el enlace ya no abre, Media3 falla antes del primer audio y
+     * onPlayerError re-resuelve limpio (startupPending → forget → requireVerified).
+     */
+    static final long PROBE_SKIP_WINDOW_MS = 20L * 60_000L;
+    static boolean probeSkippable(boolean fromCacheOrFlight, boolean offlineResolution, boolean verified, long verifiedAtMs, long nowMs) {
+        return fromCacheOrFlight && !offlineResolution && verified && verifiedAtMs > 0 && nowMs - verifiedAtMs < PROBE_SKIP_WINDOW_MS;
+    }
+    static synchronized void initialize(Context context) { if (matches == null) matches = new VideoMatchStore(context); }
+    static String fingerprint(JSONObject track) {
+        // La versión del scorer viaja en la huella: al mejorar las reglas, los emparejamientos
+        // viejos (hechos con reglas flojas) se recalculan solos sin tocar el caché a mano.
+        return DownloadStore.hash(track.optString("key") + "\n" + track.optString("title") + "\n" + artist(track)
+                + "\n" + album(track) + "\n" + track.optLong("durationMs") + "\nscorer-v" + SongScorer.VERSION);
+    }
+    private static String sourceKey(JSONObject track, String backend) { return (backend == null ? "" : backend) + "|" + fingerprint(track) + "|" + track.optString("videoId"); }
+    static boolean isCached(JSONObject track, String backend) {
+        String key = sourceKey(track, backend);
+        return cache.peek(key) != null || verifiedCache.peek(key) != null;
+    }
+    static void prefetch(JSONObject track, String backend) {
+        if (track == null || track.optString("key").isEmpty() || isCached(track, backend)) return;
+        String key = sourceKey(track, backend);
+        warmups.offer(key, () -> { try { resolveNetwork(track, backend); } catch (IOException ignored) { /* la acción play hará un reintento normal */ } });
+    }
+    static void prefetchMatch(JSONObject track, String backend) {
+        if (track == null || track.optString("key").isEmpty() || track.optString("videoId").matches("[A-Za-z0-9_-]{11}")) return;
+        VideoMatchStore store = matches;
+        if (store != null && !store.get(fingerprint(track)).isEmpty()) return;
+        warmups.offer("match|" + fingerprint(track), () -> { try { resolveVideo(track, backend); } catch (IOException ignored) { /* no reproduce ni modifica errores */ } });
+    }
+    static void clearPendingWarmups() { warmups.clearPending(); }
+    static void prioritizePendingWarmup(JSONObject track, String backend) {
+        if (track == null) { warmups.clearPending(); return; }
+        String source = sourceKey(track, backend);
+        String videoId = track.optString("videoId");
+        if (videoId.matches("[A-Za-z0-9_-]{11}")) warmups.retainAndPrioritize(source);
+        else warmups.retainAndPrioritize(source, "match|" + fingerprint(track));
+    }
+    private final Context context;
+    volatile String backend = "";
+    SongResolver(Context context) { this.context = context.getApplicationContext(); initialize(context); }
+    static String validateBackend(String raw) throws IOException {
+        try {
+            URI url = new URI(raw);
+            String path = url.getPath();
+            if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getUserInfo() != null || url.getQuery() != null || url.getFragment() != null || (path != null && !path.isEmpty() && !"/".equals(path))) throw new IOException();
+            if (url.getHost().equals("localhost") || url.getHost().equals("onda.local") || url.getHost().startsWith("127.") || url.getHost().equals("[::1]")) throw new IOException();
+            return raw.replaceAll("/+$", "");
+        } catch (Exception error) { throw new IOException("Configura una URL pública HTTPS de ONDA."); }
+    }
+    static String validateAudioUrl(String raw) throws IOException {
+        try {
+            URI url = new URI(raw);
+            if (!"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null || url.getUserInfo() != null) throw new IOException();
+            return raw;
+        } catch (Exception error) { throw new AudioFailure("extract", "AUDIO_INVALID_URL", "El proveedor no devolvió un archivo HTTPS válido."); }
+    }
+    static boolean isAudioMime(String mime) {
+        if (mime == null) return false;
+        String normalized = mime.toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
+        return normalized.startsWith("audio/") || normalized.equals("video/mp4") || normalized.equals("video/webm") || normalized.equals("application/ogg");
+    }
+    static HttpURLConnection open(String raw) throws IOException { return open(raw, null); }
+    static HttpURLConnection open(String raw, String range) throws IOException { return AudioHttp.open(raw, range, Collections.emptyMap(), 6000, 10000); }
+    static JSONObject json(String url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(validateAudioUrl(url)).openConnection();
+        connection.setConnectTimeout(6_000);
+        connection.setReadTimeout(10_000);
+        connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
+        connection.setRequestProperty("X-Onda-Native", "1");
+        connection.setRequestProperty("Origin", "https://onda.local");
+        connection.setRequestProperty("Accept", "application/json");
+        try {
+            int status = connection.getResponseCode();
+            if (status != 200) throw AudioFailure.http(status, "backend");
+            try (InputStream input = connection.getInputStream(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192]; int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (bytes.size() + count > 2 * 1024 * 1024) throw new IOException("Respuesta del proveedor demasiado grande.");
+                    bytes.write(buffer, 0, count);
+                }
+                return new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
+            } catch (org.json.JSONException error) { throw new AudioFailure("backend", "AUDIO_BACKEND_RESPONSE", "El servidor no devolvió la respuesta de música esperada. Revisa su despliegue y protección de acceso."); }
+        } finally { connection.disconnect(); }
+    }
+    static String artist(JSONObject track) {
+        JSONArray artists = track.optJSONArray("artists");
+        JSONObject first = artists == null ? null : artists.optJSONObject(0);
+        return first == null ? "" : first.optString("name");
+    }
+    static String album(JSONObject track) {
+        JSONObject value = track == null ? null : track.optJSONObject("album");
+        return value == null ? "" : value.optString("name", "");
+    }
+    /** Búsqueda escalonada: primero metadatos completos y luego quita álbum/ordena título-artista. */
+    static List<String> searchQueries(JSONObject track) {
+        String title = track == null ? "" : track.optString("title", "").trim();
+        String artist = track == null ? "" : artist(track).trim();
+        String album = track == null ? "" : album(track).trim();
+        return searchQueries(title, artist, album);
+    }
+    static List<String> searchQueries(String title, String artist, String album) {
+        title = title == null ? "" : title.trim();
+        artist = artist == null ? "" : artist.trim();
+        album = album == null ? "" : album.trim();
+        String[] variants = {
+                joinQuery(artist, title, album),
+                joinQuery(artist, title),
+                artist.isEmpty() ? title : joinQuery(title, artist)
+        };
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> queries = new ArrayList<>();
+        for (String variant : variants) {
+            String query = variant.replaceAll("\\s+", " ").trim();
+            String normalized = SongScorer.normalize(query);
+            if (!query.isEmpty() && seen.add(normalized)) queries.add(query);
+        }
+        return queries;
+    }
+    private static String joinQuery(String... parts) {
+        StringBuilder query = new StringBuilder();
+        for (String part : parts) if (part != null && !part.trim().isEmpty()) {
+            if (query.length() > 0) query.append(' ');
+            query.append(part.trim());
+        }
+        return query.toString();
+    }
+    static String encode(String value) { return Uri.encode(value); }
+    static String resolveVideo(JSONObject track, String backend) throws IOException {
+        String explicit = track.optString("videoId");
+        if (explicit.matches("[A-Za-z0-9_-]{11}")) { lastSearchPath.set("track-provided"); return explicit; }
+        MatchedVideo match = videoCache.get(fingerprint(track), () -> resolveVideoUncached(track, backend));
+        lastSearchPath.set(match.searchPath);
+        return match.id;
+    }
+    static String takeLastSearchPath() {
+        String path = lastSearchPath.get(); lastSearchPath.remove();
+        return path == null || path.isEmpty() ? "unknown" : path;
+    }
+    private static MatchedVideo resolveVideoUncached(JSONObject track, String backend) throws IOException {
+        String id = track.optString("videoId");
+        if (id.matches("[A-Za-z0-9_-]{11}")) return new MatchedVideo(id, "track-provided");
+        VideoMatchStore store = matches;
+        String key = fingerprint(track);
+        if (store != null) {
+            String saved = store.get(key);
+            if (!saved.isEmpty()) return new MatchedVideo(saved, "persistent-match-cache");
+        }
+        AudioFailure failed;
+        try {
+            SearchCandidate match = searchRace.resolve(
+                    () -> new SearchCandidate(NativeYoutube.search(track), "innertube-search"),
+                    () -> new SearchCandidate(YoutubeExtractor.search(track), "newpipe-search"), 500, 20000);
+            if (store != null) store.put(key, match.id);
+            return new MatchedVideo(match.id, match.path);
+        } catch (IOException error) { failed = AudioFailure.from(error, "search"); }
+        // Último respaldo existente; el acceso directo ya se probó en la carrera del teléfono.
+        if (backend != null && !backend.isEmpty()) {
+            try {
+                JSONObject response = json(validateBackend(backend) + "/api/yt/resolve?t=" + encode(track.optString("title"))
+                        + "&a=" + encode(artist(track)) + "&al=" + encode(album(track)) + "&d=" + track.optLong("durationMs"));
+                id = response.optString("videoId");
+                if (id.matches("[A-Za-z0-9_-]{11}")) {
+                    if (store != null) store.put(key, id);
+                    return new MatchedVideo(id, "backend-match");
+                }
+            } catch (IOException ignored) { /* mantener el diagnóstico del teléfono */ }
+        }
+        throw failed;
+    }
+    /** Resuelve cada descarga con la calidad elegida, sin reutilizar cachés de playback. */
+    static Source resolveForDownload(JSONObject track, String backend, String requestedQuality) throws IOException {
+        String quality = DownloadQuality.normalizeSelectable(requestedQuality);
+        String origin = backend == null || backend.isEmpty() ? "" : validateBackend(backend);
+        String videoId = resolveVideo(track, origin);
+        takeLastSearchPath();
+        AudioFailure failed = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay un stream de esa calidad disponible.");
+        try { return maintainedAudio(videoId, quality); }
+        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        try { return NativeYoutube.audio(videoId, quality); }
+        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        if (!origin.isEmpty()) for (String route : new String[] { "audio", "stream" }) {
+            try {
+                JSONObject result = json(origin + "/api/yt/" + route + "?videoId=" + videoId + "&quality=" + encode(quality) + "&fresh=1");
+                String url = validateAudioUrl(result.optString("url"));
+                String mime = result.optString("mime");
+                if (!isAudioMime(mime) || !DownloadQuality.supports(mime, quality)) continue;
+                Source candidate = new Source(videoId, url, mime.split(";")[0], "backend-" + route, AudioHttp.youtubeHeaders());
+                return AudioHttp.verify(candidate);
+            } catch (IOException ignored) { /* intentar la siguiente fuente con la misma calidad */ }
+        }
+        throw failed;
+    }
+    static Source resolveNetwork(JSONObject track, String backend) throws IOException {
+        return resolveNetwork(track, backend, false);
+    }
+    static Source resolveNetwork(JSONObject track, String backend, boolean requireVerified) throws IOException {
+        return resolveNetworkWithStatus(track, backend, requireVerified).source;
+    }
+    static SourceResolution resolveNetworkWithStatus(JSONObject track, String backend, boolean requireVerified) throws IOException {
+        return resolveNetworkWithStatus(track, backend, requireVerified, false);
+    }
+    /**
+     * optimistic: el usuario está esperando el primer sonido. Se devuelve la URL extraída sin
+     * la conexión de prueba (que no cambia QUÉ canción se eligió, solo comprueba que abre):
+     * Media3 la abre directamente y, si falla antes del primer audio, onPlayerError la olvida
+     * y repite con requireVerified. Las precargas nunca son optimistas.
+     */
+    static SourceResolution resolveNetworkWithStatus(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
+        String key = sourceKey(track, backend);
+        ResolutionCache<Source> selected = requireVerified ? verifiedCache : cache;
+        java.util.concurrent.atomic.AtomicBoolean reusedOtherCache = new java.util.concurrent.atomic.AtomicBoolean();
+        ResolutionCache.Lookup<Source> lookup = selected.getWithStatus(key, () -> {
+            Source cached = requireVerified ? cache.peek(key) : verifiedCache.peek(key);
+            if (cached != null && cached.verified) { reusedOtherCache.set(true); return cached; }
+            return resolveUncached(track, backend, requireVerified, optimistic && !requireVerified);
+        });
+        return new SourceResolution(lookup.value, lookup.cacheHit || reusedOtherCache.get(), lookup.joinedFlight);
+    }
+    private static Source resolveUncached(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
+        String origin = backend == null || backend.isEmpty() ? "" : validateBackend(backend);
+        long start = System.nanoTime();
+        String videoId = resolveVideo(track, origin);
+        String searchPath = takeLastSearchPath();
+        long searched = elapsed(start);
+        AudioFailure failed = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio directa disponible.");
+        if (optimistic) {
+            try {
+                Source result = sourceRace.resolve(() -> NativeYoutube.fastAudio(videoId), () -> firstMaintainedAudio(videoId), 150, 60000);
+                return timed(result, start, searched, "optimistic-unprobed", searchPath);
+            } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        }
+        if (!requireVerified) {
+            Source result = null;
+            try {
+                // Race verified candidates, not just extracted URLs: a stale fast URL must not win and force a later Media3 retry.
+                result = sourceRace.resolve(() -> verifiedFastAudio(videoId), () -> maintainedAudio(videoId), 150, 60000);
+            } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            if (result != null && result.verified) {
+                java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>(result.timing);
+                timings.put("searchMs", searched); timings.put("sourceMs", Math.max(0, elapsed(start) - searched)); timings.put("totalMs", elapsed(start));
+                String path = result.provider.equals("innertube-fast") ? "parallel-fast-probed" : "maintained-probed";
+                return new Source(result, timings, path, searchPath);
+            }
+        }
+        // A failed optimistic Media3 open (or an explicit download) returns to the verified route.
+        try { return timed(maintainedAudio(videoId), start, searched, "maintained-verified", searchPath); }
+        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        try { return timed(NativeYoutube.audio(videoId), start, searched, "legacy-verified-fallback", searchPath); }
+        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        if (!origin.isEmpty()) for (String route : new String[] { "audio", "stream" }) {
+            try {
+                JSONObject result = json(origin + "/api/yt/" + route + "?videoId=" + videoId + "&fresh=1");
+                String url = validateAudioUrl(result.optString("url")); String mime = result.optString("mime");
+                if (!isAudioMime(mime)) continue;
+                Source candidate = new Source(videoId, url, mime.split(";")[0], "backend-" + route, AudioHttp.youtubeHeaders());
+                return timed(AudioHttp.verify(candidate), start, searched, "backend-verified-fallback", searchPath);
+            } catch (IOException ignored) { /* nunca guardar un enlace inválido */ }
+        }
+        throw failed;
+    }
+    private static Source verifiedFastAudio(String videoId) throws IOException {
+        Source extracted = NativeYoutube.fastAudio(videoId);
+        long probe = System.nanoTime();
+        Source verified = AudioHttp.verify(extracted);
+        java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>(verified.timing);
+        timings.put("verifyMs", elapsed(probe));
+        return new Source(verified, timings, verified.resolutionPath);
+    }
+    /** Mejor candidato del extractor mantenido, sin probe (camino optimista). */
+    private static Source firstMaintainedAudio(String videoId) throws IOException {
+        long extract = System.nanoTime();
+        java.util.List<Source> candidates = YoutubeExtractor.audio(videoId);
+        if (candidates.isEmpty()) throw new AudioFailure("extract", "AUDIO_NO_STREAM", "Esta fuente no ofrece audio público.");
+        java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(); times.put("extractMs", elapsed(extract));
+        return new Source(candidates.get(0), times, "maintained-unprobed");
+    }
+    private static Source maintainedAudio(String videoId, String quality) throws IOException {
+        long extract = System.nanoTime();
+        java.util.List<Source> candidates = YoutubeExtractor.audio(videoId, quality);
+        long extractionMs = elapsed(extract);
+        if (candidates.isEmpty()) throw new AudioFailure("extract", "AUDIO_NO_STREAM", "Esta fuente no ofrece ese stream de audio.");
+        AudioFailure failed = new AudioFailure("probe", "AUDIO_NO_STREAM", "No se pudo abrir un stream de esta calidad.");
+        long probe = System.nanoTime();
+        for (Source candidate : candidates) {
+            try {
+                Source result = AudioHttp.verify(candidate);
+                java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(); times.put("extractMs", extractionMs); times.put("verifyMs", elapsed(probe));
+                return new Source(result, times, "maintained-quality");
+            } catch (IOException error) { failed = AudioFailure.from(error, "probe"); }
+        }
+        throw failed;
+    }
+    private static Source maintainedAudio(String videoId) throws IOException {
+        long extract = System.nanoTime();
+        java.util.List<Source> candidates = YoutubeExtractor.audio(videoId);
+        long extractionMs = elapsed(extract);
+        if (candidates.isEmpty()) throw new AudioFailure("extract", "AUDIO_NO_STREAM", "Esta fuente no ofrece audio público.");
+        AudioFailure failed = new AudioFailure("probe", "AUDIO_NO_STREAM", "No se pudo abrir un audio de esta fuente.");
+        long probe = System.nanoTime();
+        for (Source candidate : candidates) {
+            try {
+                Source result = AudioHttp.verify(candidate);
+                java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(); times.put("extractMs", extractionMs); times.put("verifyMs", elapsed(probe));
+                return new Source(result, times, "maintained");
+            } catch (IOException error) { failed = AudioFailure.from(error, "probe"); }
+        }
+        throw failed;
+    }
+    private static long elapsed(long start) { return java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start); }
+    private static Source timed(Source result, long start, long searchMs, String path, String searchPath) {
+        java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(result.timing);
+        times.put("searchMs", searchMs); times.put("sourceMs", Math.max(0, elapsed(start) - searchMs)); times.put("totalMs", elapsed(start));
+        return new Source(result, times, path, searchPath);
+    }
+    Source resolveSource(String key) throws IOException { return resolveSource(key, false); }
+    Source resolveSource(String key, boolean requireVerified) throws IOException { return resolveSourceWithStatus(key, requireVerified).source; }
+    SourceResolution resolveSourceWithStatus(String key, boolean requireVerified) throws IOException {
+        return resolveSourceWithStatus(key, requireVerified, false);
+    }
+    SourceResolution resolveSourceWithStatus(String key, boolean requireVerified, boolean bypassOffline) throws IOException {
+        return resolveSourceWithStatus(key, requireVerified, bypassOffline, false);
+    }
+    SourceResolution resolveSourceWithStatus(String key, boolean requireVerified, boolean bypassOffline, boolean optimistic) throws IOException {
+        if (!bypassOffline) {
+            File saved = DownloadStore.completedFile(context, key);
+            if (saved != null) {
+                Source source = new Source("", Uri.fromFile(saved).toString(), "", "offline", Collections.emptyMap());
+                lastSource = source; return new SourceResolution(source, false, false);
+            }
+        }
+        JSONObject track = tracks.get(key);
+        if (track == null) throw new AudioFailure("queue", "AUDIO_QUEUE", "La canción ya no está en la cola.");
+        SourceResolution result = resolveNetworkWithStatus(track, backend, requireVerified, optimistic); lastSource = result.source; return result;
+    }
+    Uri resolve(String key) throws IOException { return Uri.parse(resolveSource(key).url); }
+    static void forgetNetwork(JSONObject track, String backend) {
+        if (track == null) return;
+        String key = sourceKey(track, backend);
+        cache.forget(key); verifiedCache.forget(key);
+    }
+    void forget(String key) { forget(key, false); }
+    void forget(String key, boolean rematch) {
+        JSONObject track = tracks.get(key);
+        if (track == null) return;
+        forgetNetwork(track, backend);
+        if (rematch) { videoCache.forget(fingerprint(track)); if (matches != null) matches.forget(fingerprint(track)); }
+    }
+}

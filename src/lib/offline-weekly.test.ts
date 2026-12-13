@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SpArtist, Track } from "@/lib/types";
+
+const mocks = vi.hoisted(() => ({
+  cancelDownload: vi.fn(async (_key: string) => undefined),
+  dismissDownload: vi.fn(async (_key: string) => undefined),
+  getDownloadJobs: vi.fn(() => [] as any[]),
+  queueDownloads: vi.fn(async () => 0),
+  refreshDownloadSnapshot: vi.fn(async () => [] as any[]),
+  removeDownloadFromPlaylist: vi.fn(async (_key: string, _playlistId: string) => undefined),
+  getOfflineEntries: vi.fn(() => [] as any[]),
+  getOfflineTrack: vi.fn(() => undefined as any),
+  removeTrackOffline: vi.fn(async (_key: string) => undefined),
+  fetchSmartRecommendations: vi.fn(async () => [] as Track[]),
+  sp: vi.fn(async () => ({ tracks: [] as any[] })),
+  offlineKeys: new Set<string>(),
+}));
+
+vi.mock("@/lib/downloads", () => ({
+  cancelDownload: mocks.cancelDownload,
+  dismissDownload: mocks.dismissDownload,
+  getDownloadJobs: mocks.getDownloadJobs,
+  queueDownloads: mocks.queueDownloads,
+  refreshDownloadSnapshot: mocks.refreshDownloadSnapshot,
+  removeDownloadFromPlaylist: mocks.removeDownloadFromPlaylist,
+}));
+vi.mock("@/lib/offline", () => ({
+  getOfflineEntries: mocks.getOfflineEntries,
+  getOfflineTrack: (key: string) => mocks.offlineKeys.has(key) ? { key } : undefined,
+  removeTrackOffline: mocks.removeTrackOffline,
+}));
+vi.mock("@/lib/download-collections", () => ({
+  downloadPlaylistFor: (playlists: { id: string }[] | undefined, id: string) => playlists?.find((playlist) => playlist.id === id),
+  mergeDownloadPlaylists: (current: any[] | undefined, playlist: any) => {
+    if (!playlist) return current ?? [];
+    return [...(current ?? []).filter((item) => item.id !== playlist.id), playlist];
+  },
+}));
+vi.mock("@/lib/native", () => ({ isAndroid: () => false, Onda: {} }));
+vi.mock("@/lib/connectivity", () => ({ isOnline: () => true }));
+vi.mock("@/lib/api", () => ({ sp: mocks.sp }));
+vi.mock("@/lib/shuffle-modes", () => ({
+  fetchSmartRecommendations: mocks.fetchSmartRecommendations,
+  normTrackSignature: (track: Track) => `${track.title.toLowerCase()}|${track.artists.map((artist) => artist.name.toLowerCase()).join("|")}`,
+}));
+vi.mock("@/lib/types", () => ({ toTrack: (track: Track) => track }));
+
+const makeTrack = (key: string, title = key): Track => ({
+  key,
+  spotifyId: `spotify-${key}`,
+  uri: `spotify:track:${key}`,
+  title,
+  artists: [{ id: "artist-1", name: "Artista" }],
+  album: null,
+  image: null,
+  durationMs: 180_000,
+  explicit: false,
+});
+const weekly = { id: "onda:weekly-offline", name: "Sin conexión", image: null };
+
+beforeEach(() => {
+  vi.resetModules();
+  localStorage.clear();
+  mocks.cancelDownload.mockReset().mockResolvedValue(undefined);
+  mocks.dismissDownload.mockReset().mockResolvedValue(undefined);
+  mocks.getDownloadJobs.mockReset().mockReturnValue([]);
+  mocks.queueDownloads.mockReset().mockResolvedValue(0);
+  mocks.refreshDownloadSnapshot.mockReset().mockResolvedValue([]);
+  mocks.removeDownloadFromPlaylist.mockReset().mockResolvedValue(undefined);
+  mocks.getOfflineEntries.mockReset().mockReturnValue([]);
+  mocks.removeTrackOffline.mockReset().mockResolvedValue(undefined);
+  mocks.fetchSmartRecommendations.mockReset().mockResolvedValue([]);
+  mocks.sp.mockReset().mockResolvedValue({ tracks: [] });
+  mocks.offlineKeys.clear();
+});
+
+describe("weekly offline playlist", () => {
+  it("deduplicates by track identity, prioritizes recommendations, and annotates saved tracks", async () => {
+    const { selectWeeklyOfflineTracks } = await import("@/lib/offline-weekly");
+    const recommended = [makeTrack("one", "Same Song"), makeTrack("duplicate", "Same Song"), makeTrack("two", "Another")];
+    const fallback = [makeTrack("three", "Third")];
+
+    const selected = selectWeeklyOfflineTracks(recommended, fallback, 3);
+
+    expect(selected.map((track) => track.key)).toEqual(["one", "two", "three"]);
+    expect(selected.every((track) => track.isRecommended && track.recommendBadge === "Sin conexión")).toBe(true);
+    expect(selected[0].recommendationReason).toContain("artistas afines");
+    expect(selected.every((track) => track.themeTag === undefined)).toBe(true);
+  });
+
+  it("scopes the seven-day refresh marker to the user", async () => {
+    const { getWeeklyOfflineLastRefresh, isWeeklyOfflineRefreshDue, WEEKLY_OFFLINE_REFRESH_MS } = await import("@/lib/offline-weekly");
+    const now = 1_800_000_000_000;
+    localStorage.setItem("onda.weeklyOffline.v1:user%2Fone", String(now));
+
+    expect(getWeeklyOfflineLastRefresh("user/one")).toBe(now);
+    expect(isWeeklyOfflineRefreshDue("user/one", now + WEEKLY_OFFLINE_REFRESH_MS - 1)).toBe(false);
+    expect(isWeeklyOfflineRefreshDue("user/one", now + WEEKLY_OFFLINE_REFRESH_MS)).toBe(true);
+    expect(isWeeklyOfflineRefreshDue("user/two", now)).toBe(true);
+  });
+
+  it("keeps the previous week untouched when fewer than 30 unique tracks are available", async () => {
+    const { refreshWeeklyOfflinePlaylist } = await import("@/lib/offline-weekly");
+    mocks.fetchSmartRecommendations.mockResolvedValue([makeTrack("one"), makeTrack("two")]);
+
+    const result = await refreshWeeklyOfflinePlaylist({
+      userId: "listener",
+      seedTracks: [makeTrack("seed")],
+      topArtists: [],
+      online: true,
+      now: 123_000,
+    });
+
+    expect(result.status).toBe("insufficient");
+    expect(result.status === "insufficient" && result.available).toBe(3);
+    expect(mocks.refreshDownloadSnapshot).toHaveBeenCalledOnce();
+    expect(mocks.queueDownloads).not.toHaveBeenCalled();
+    expect(mocks.dismissDownload).not.toHaveBeenCalled();
+    expect(localStorage.getItem("onda.weeklyOffline.v1:listener")).toBeNull();
+  });
+
+  it("replaces stale automatic files but only removes weekly membership from manual and legacy downloads", async () => {
+    const { refreshWeeklyOfflinePlaylist, WEEKLY_OFFLINE_PLAYLIST } = await import("@/lib/offline-weekly");
+    const tracks = Array.from({ length: 30 }, (_, index) => makeTrack(`new-${index}`));
+    mocks.fetchSmartRecommendations.mockResolvedValue(tracks);
+    mocks.getOfflineEntries.mockReturnValue([
+      { key: "manual-old", origin: "manual", playlists: [{ ...weekly, position: 0 }] },
+      { key: "legacy-old", playlists: [{ ...weekly, position: 1 }] },
+      { key: "automatic-old", origin: "automatic", playlists: [{ ...weekly, position: 2 }] },
+    ]);
+    mocks.getDownloadJobs.mockReturnValue([
+      { key: "automatic-queued", origin: "automatic", status: "queued", playlists: [{ ...weekly, position: 3 }] },
+    ]);
+    mocks.offlineKeys.add("automatic-old");
+    mocks.queueDownloads.mockResolvedValue(30);
+
+    const result = await refreshWeeklyOfflinePlaylist({
+      userId: "listener",
+      seedTracks: [],
+      topArtists: [] as SpArtist[],
+      online: true,
+      now: 987_654,
+    });
+
+    expect(result.status).toBe("updated");
+    expect(mocks.removeDownloadFromPlaylist).toHaveBeenCalledWith("manual-old", WEEKLY_OFFLINE_PLAYLIST.id);
+    expect(mocks.removeDownloadFromPlaylist).toHaveBeenCalledWith("legacy-old", WEEKLY_OFFLINE_PLAYLIST.id);
+    expect(mocks.dismissDownload).toHaveBeenCalledWith("automatic-old");
+    expect(mocks.removeTrackOffline).toHaveBeenCalledWith("automatic-old");
+    expect(mocks.cancelDownload).toHaveBeenCalledWith("automatic-queued");
+    expect(mocks.dismissDownload).toHaveBeenCalledWith("automatic-queued");
+    expect(mocks.removeTrackOffline).not.toHaveBeenCalledWith("manual-old");
+    expect(mocks.removeTrackOffline).not.toHaveBeenCalledWith("legacy-old");
+    expect(mocks.queueDownloads).toHaveBeenCalledWith(
+      tracks.map((track) => expect.objectContaining({ key: track.key })),
+      expect.objectContaining({ id: WEEKLY_OFFLINE_PLAYLIST.id, name: WEEKLY_OFFLINE_PLAYLIST.name }),
+      { origin: "automatic" },
+    );
+    expect(localStorage.getItem("onda.weeklyOffline.v1:listener")).toBe("987654");
+  });
+});

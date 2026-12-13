@@ -1,0 +1,62 @@
+# dependencias
+/node_modules
+/.pnp
+.pnp.*
+
+# build de Next.js
+/.next/
+/out/
+
+# producción
+/build
+
+# misceláneos
+.DS_Store
+*.pem
+
+# depuración
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# entorno (nunca subir secretos)
+.env
+.env*.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# drizzle
+drizzle/
+
+# Android / Capacitor
+/dist-mobile/
+/android/.gradle/
+/android/**/build/
+/android/app/src/main/assets/public/
+/android/app/src/main/assets/capacitor.config.json
+/android/app/src/main/assets/capacitor.plugins.json
+/android/local.properties
+/android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Herramientas locales y resultados de pruebas
+/.cache/
+/coverage/
+/playwright-report/
+/test-results/
+
+# Artefactos descargados de CI (no subir binarios al repositorio)
+/artifacts/
+
+# Compilación nativa (CMake/NDK) y caché de Kotlin
+/android/app/.cxx/
+/android/.kotlin/

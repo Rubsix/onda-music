@@ -1,0 +1,115 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "app.onda.music"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.onda.music"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // CI publica cada build de main con un código creciente (ONDA_VERSION_CODE);
+        // así la app instalada detecta la Release nueva y se actualiza sola.
+        def ciCode = (System.getenv('ONDA_VERSION_CODE') ?: '').isInteger() ? System.getenv('ONDA_VERSION_CODE').toInteger() : 0
+        versionCode Math.max(85, ciCode)
+        versionName ciCode > 85 ? "1.1.${ciCode}" : "1.0.84"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Rubber Band (cambio de tono) compilado con el NDK; libc++ estática dentro del .so.
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+    }
+    ndkVersion = "27.3.13750724"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    signingConfigs {
+        debug {
+            def persistentDebug = System.getenv('ONDA_DEBUG_KEYSTORE')
+            if (persistentDebug) {
+                storeFile file(persistentDebug)
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+        release {
+            // La misma llave persistente firma debug y release: todas las builds
+            // comparten identidad y las actualizaciones instalan encima sin desinstalar.
+            def persistent = System.getenv('ONDA_DEBUG_KEYSTORE')
+            if (persistent) {
+                storeFile file(persistent)
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+    buildTypes {
+        // Copia de prueba instalable junto a la versión normal: otro applicationId,
+        // otro nombre y sus propios datos. Compilar con `gradlew assembleSide`.
+        side {
+            initWith debug
+            applicationIdSuffix ".test"
+            versionNameSuffix "-test"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['debug']
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation "androidx.media3:media3-exoplayer:1.11.1"
+    implementation "androidx.media3:media3-session:1.11.1"
+    implementation "androidx.media3:media3-datasource:1.11.1"
+    implementation "androidx.work:work-runtime:2.10.1"
+    implementation "com.github.TeamNewPipe:NewPipeExtractor:v0.26.5"
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs_nio:2.1.5"
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test:core:1.7.0"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

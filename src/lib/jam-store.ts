@@ -1,0 +1,322 @@
+import { randomBytes, randomInt } from "node:crypto";
+import type { Track } from "@/lib/types";
+import { createStoredJam, mutateStoredJam, readStoredJam } from "@/lib/jam-persistence";
+
+export interface JamGuestInfo { name: string; lastSeen: number }
+export interface JamSnapshot { track: Track | null; positionMs: number; paused: boolean; queue: Track[]; queueIndex: number }
+export interface JamRequestInfo { id: string; track: Track; byName: string; at: number; votes?: string[] }
+export interface JamRequestLite { id: string; title: string; artist: string; byName: string; image: string | null; votes: number; voted: boolean }
+export interface JamReactionInfo { id: string; emoji: string; byName: string; at: number }
+export interface JamSession extends JamSnapshot {
+  code: string; hostToken: string; hostName: string; createdAt: number; beatAt: number; guests: Record<string, JamGuestInfo>;
+  requests: JamRequestInfo[]; reactions: JamReactionInfo[];
+}
+export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[] }
+const HOST_TIMEOUT_MS = 60_000;
+const GUEST_TIMEOUT_MS = 30_000;
+const SESSION_MAX_AGE_MS = 6 * 3_600_000;
+const HOST_RECONNECT_GRACE_MS = SESSION_MAX_AGE_MS;
+const QUEUE_CAP = 60;
+const REQUEST_CAP = 12;
+const REACTION_CAP = 40;
+const REACTION_TTL_MS = 15_000;
+const REACTION_EMOJIS = new Set(["🔥", "❤️", "😂", "🎉", "👏", "🤩"]);
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+const cleanName = (raw: string, fallback: string) => String(raw).trim().slice(0, 40) || fallback;
+function randomCode(): string { return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join(""); }
+function pruneGuests(session: JamSession, now: number) {
+  for (const [token, guest] of Object.entries(session.guests)) {
+    if (now - guest.lastSeen <= GUEST_TIMEOUT_MS) continue;
+    delete session.guests[token];
+    for (const request of session.requests ?? []) {
+      request.votes = (request.votes ?? []).filter((voter) => voter !== token);
+    }
+  }
+}
+function requestLites(session: JamSession, voterToken?: string): JamRequestLite[] {
+  return [...(session.requests ?? [])]
+    .sort((a, b) => (b.votes?.length ?? 0) - (a.votes?.length ?? 0) || b.at - a.at)
+    .map((request) => {
+      const votes = Array.isArray(request.votes) ? request.votes : [];
+      return {
+        id: request.id,
+        title: request.track.title,
+        artist: request.track.artists[0]?.name ?? "",
+        byName: request.byName,
+        image: request.track.image,
+        votes: votes.length,
+        voted: voterToken ? votes.includes(voterToken) : false,
+      };
+    });
+}
+function publicState(session: JamSession, voterToken?: string): JamPublicState {
+  const now = Date.now();
+  return {
+    hostName: session.hostName,
+    beatAt: session.beatAt,
+    guestCount: Object.keys(session.guests).length,
+    hostOnline: isJamAlive(session),
+    track: session.track,
+    positionMs: session.positionMs,
+    paused: session.paused,
+    queue: session.queue,
+    queueIndex: session.queueIndex,
+    requests: requestLites(session, voterToken),
+    reactions: (session.reactions ?? []).filter((reaction) => now - reaction.at < REACTION_TTL_MS),
+  };
+}
+function cleanTrack(raw: unknown): Track | null {
+  if (!raw || typeof raw !== "object") return null;
+  const track = raw as Track;
+  if (typeof track.key !== "string" || !track.key || typeof track.title !== "string") return null;
+  return {
+    key: track.key.slice(0, 200), title: track.title.slice(0, 200),
+    spotifyId: typeof track.spotifyId === "string" ? track.spotifyId.slice(0, 200) : null,
+    uri: typeof track.uri === "string" ? track.uri.slice(0, 300) : null,
+    artists: Array.isArray(track.artists) ? track.artists.slice(0, 20).filter((artist) => typeof artist?.name === "string").map((artist) => ({ name: artist.name.slice(0, 100), id: typeof artist.id === "string" ? artist.id.slice(0, 200) : null })) : [],
+    album: track.album && typeof track.album.name === "string" ? { name: track.album.name.slice(0, 200), id: typeof track.album.id === "string" ? track.album.id.slice(0, 200) : null } : null,
+    image: typeof track.image === "string" && track.image.startsWith("https://") ? track.image.slice(0, 2048) : null,
+    durationMs: Math.max(0, Math.min(86_400_000, Number(track.durationMs) || 0)), explicit: Boolean(track.explicit),
+    videoId: typeof track.videoId === "string" && /^[\w-]{11}$/.test(track.videoId) ? track.videoId : undefined,
+  };
+}
+function sanitizeSnapshot(input: Partial<JamSnapshot>): JamSnapshot {
+  const queue = Array.isArray(input.queue) ? input.queue.slice(0, QUEUE_CAP).map(cleanTrack).filter((track): track is Track => Boolean(track)) : [];
+  return { track: cleanTrack(input.track), positionMs: Math.max(0, Math.min(86_400_000, Math.floor(Number(input.positionMs) || 0))),
+    paused: Boolean(input.paused), queue, queueIndex: Math.max(0, Math.min(Math.max(0, queue.length - 1), Math.floor(Number(input.queueIndex) || 0))) };
+}
+function decode(raw: string | null): JamSession | null {
+  try {
+    const session = raw ? JSON.parse(raw) as JamSession : null;
+    if (!session || Date.now() - session.createdAt > SESSION_MAX_AGE_MS) return null;
+    // Compatibilidad con Jams creados antes de añadir solicitudes y reacciones.
+    session.requests ??= [];
+    for (const request of session.requests) request.votes ??= [];
+    session.reactions ??= [];
+    return session;
+  } catch { return null; }
+}
+async function mutate<T>(code: string, operation: (session: JamSession | null) => { result: T; delete?: boolean }): Promise<T> {
+  return mutateStoredJam(normalizeCode(code), (raw) => {
+    const session = decode(raw);
+    const outcome = operation(session);
+    return { result: outcome.result, value: session && !outcome.delete ? JSON.stringify(session) : null,
+      ttl: session ? Math.ceil((SESSION_MAX_AGE_MS - (Date.now() - session.createdAt)) / 1000) : 1 };
+  });
+}
+export async function createJamSession(hostName: string, snapshot: Partial<JamSnapshot>): Promise<JamSession> {
+  const now = Date.now();
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const session: JamSession = {
+      ...sanitizeSnapshot(snapshot),
+      code: randomCode(),
+      hostToken: randomBytes(24).toString("base64url"),
+      hostName: cleanName(hostName, "Anfitrión"),
+      createdAt: now,
+      beatAt: now,
+      guests: {},
+      requests: [],
+      reactions: [],
+    };
+    if (await createStoredJam(session.code, JSON.stringify(session), Math.ceil(SESSION_MAX_AGE_MS / 1000))) return session;
+  }
+  throw new Error("No se pudo generar un código Jam.");
+}
+export async function getJamSession(code: string): Promise<JamSession | null> { return decode(await readStoredJam(normalizeCode(code))); }
+export function isJamAlive(session: JamSession): boolean { return Date.now() - session.beatAt <= HOST_TIMEOUT_MS; }
+
+export async function heartbeatJam(
+  code: string,
+  token: string,
+  snapshot: Partial<JamSnapshot>,
+): Promise<{
+  ok: boolean;
+  reason?: string;
+  guests?: { name: string }[];
+  requests?: JamRequestLite[];
+  reactions?: JamReactionInfo[];
+}> {
+  return mutate<{
+    ok: boolean;
+    reason?: string;
+    guests?: { name: string }[];
+    requests?: JamRequestLite[];
+    reactions?: JamReactionInfo[];
+  }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    if (session.hostToken !== token) return { result: { ok: false, reason: "host_changed" } };
+    Object.assign(session, sanitizeSnapshot(snapshot), { beatAt: Date.now() });
+    pruneGuests(session, session.beatAt);
+    session.requests ??= [];
+    session.reactions = (session.reactions ?? []).filter((reaction) => session.beatAt - reaction.at < REACTION_TTL_MS);
+    return {
+      result: {
+        ok: true,
+        guests: Object.values(session.guests).map((guest) => ({ name: guest.name })),
+        requests: requestLites(session, session.hostToken),
+        reactions: session.reactions,
+      },
+    };
+  });
+}
+export async function joinJam(code: string, name: string): Promise<{ ok: boolean; reason?: string; guestToken?: string; state?: JamPublicState }> {
+  return mutate<{ ok: boolean; reason?: string; guestToken?: string; state?: JamPublicState }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    // La sesión sigue siendo válida mientras exista; hostOnline permite que el
+    // invitado distinga una pausa/background de un Jam terminado explícitamente.
+    pruneGuests(session, now);
+    if (Object.keys(session.guests).length >= 80) return { result: { ok: false, reason: "full" } };
+    const token = randomBytes(24).toString("base64url");
+    session.guests[token] = { name: cleanName(name, "Invitado"), lastSeen: now };
+    return { result: { ok: true, guestToken: token, state: publicState(session, token) } };
+  });
+}
+export async function touchJam(
+  code: string,
+  token: string,
+): Promise<{ ok: boolean; reason?: string; state?: JamPublicState }> {
+  return mutate<{ ok: boolean; reason?: string; state?: JamPublicState }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    // Una app Android en segundo plano puede suspender el WebView y sus latidos.
+    // Conserva a los invitados durante una ventana de reconexión y deja que el
+    // anfitrión original recupere el control con su token persistido.
+    if (now - session.beatAt > HOST_RECONNECT_GRACE_MS) return { result: { ok: false, reason: "ended" } };
+    pruneGuests(session, now);
+    const guest = session.guests[token];
+    if (!guest) return { result: { ok: false, reason: "unknown_guest" } };
+    guest.lastSeen = now;
+    return { result: { ok: true, state: publicState(session, token) } };
+  });
+}
+export async function addJamRequest(
+  code: string,
+  guestToken: string,
+  rawTrack: unknown,
+): Promise<{ ok: boolean; reason?: string; count?: number }> {
+  return mutate<{ ok: boolean; reason?: string; count?: number }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    pruneGuests(session, now);
+    const guest = session.guests[guestToken];
+    if (!guest) return { result: { ok: false, reason: "unknown_guest" } };
+    guest.lastSeen = now;
+    const track = cleanTrack(rawTrack);
+    if (!track) return { result: { ok: false, reason: "bad_track" } };
+    session.requests ??= [];
+    const existing = session.requests.find((request) => request.track.key === track.key);
+    if (existing) {
+      existing.votes ??= [];
+      if (!existing.votes.includes(guestToken)) existing.votes.push(guestToken);
+    } else {
+      session.requests.unshift({
+        id: randomBytes(10).toString("base64url"),
+        track,
+        byName: guest.name,
+        at: now,
+        votes: [guestToken],
+      });
+      if (session.requests.length > REQUEST_CAP) session.requests.length = REQUEST_CAP;
+    }
+    return { result: { ok: true, count: session.requests.length } };
+  });
+}
+
+export async function voteJamRequest(
+  code: string,
+  requestId: string,
+  guestToken?: string,
+  hostToken?: string,
+): Promise<{ ok: boolean; reason?: string; votes?: number; voted?: boolean }> {
+  return mutate<{ ok: boolean; reason?: string; votes?: number; voted?: boolean }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    pruneGuests(session, Date.now());
+    const voterToken = guestToken && session.guests[guestToken]
+      ? guestToken
+      : hostToken && session.hostToken === hostToken
+        ? hostToken
+        : null;
+    if (!voterToken) return { result: { ok: false, reason: "unknown_guest" } };
+    const request = session.requests.find((item) => item.id === requestId);
+    if (!request) return { result: { ok: false, reason: "request_not_found" } };
+    request.votes ??= [];
+    const index = request.votes.indexOf(voterToken);
+    const voted = index < 0;
+    if (voted) request.votes.push(voterToken);
+    else request.votes.splice(index, 1);
+    return { result: { ok: true, votes: request.votes.length, voted } };
+  });
+}
+
+export async function dismissJamRequest(code: string, hostToken: string, requestId: string): Promise<boolean> {
+  return mutate(code, (session) => {
+    if (!session || session.hostToken !== hostToken) return { result: false };
+    session.requests ??= [];
+    const before = session.requests.length;
+    session.requests = session.requests.filter((request) => request.id !== requestId);
+    return { result: session.requests.length !== before };
+  });
+}
+
+export async function getJamRequest(code: string, hostToken: string, requestId: string): Promise<{ ok: boolean; track?: Track }> {
+  return mutate(code, (session) => {
+    if (!session || session.hostToken !== hostToken) return { result: { ok: false } };
+    const request = (session.requests ?? []).find((item) => item.id === requestId);
+    return { result: request ? { ok: true, track: request.track } : { ok: false } };
+  });
+}
+
+export async function reactJam(
+  code: string,
+  guestToken: string | undefined,
+  hostToken: string | undefined,
+  rawEmoji: string,
+): Promise<{ ok: boolean; reason?: string; count?: number; reaction?: JamReactionInfo }> {
+  if (!REACTION_EMOJIS.has(rawEmoji)) return { ok: false, reason: "bad_emoji" };
+  return mutate<{ ok: boolean; reason?: string; count?: number; reaction?: JamReactionInfo }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    pruneGuests(session, now);
+    let byName: string | null = null;
+    if (guestToken && session.guests[guestToken]) {
+      byName = session.guests[guestToken].name;
+      session.guests[guestToken].lastSeen = now;
+    } else if (hostToken && session.hostToken === hostToken) byName = session.hostName;
+    if (!byName) return { result: { ok: false, reason: "unknown_guest" } };
+    session.reactions = (session.reactions ?? []).filter((reaction) => now - reaction.at < REACTION_TTL_MS);
+    const reaction: JamReactionInfo = { id: randomBytes(10).toString("base64url"), emoji: rawEmoji, byName, at: now };
+    session.reactions.push(reaction);
+    if (session.reactions.length > REACTION_CAP) session.reactions.splice(0, session.reactions.length - REACTION_CAP);
+    return { result: { ok: true, count: session.reactions.length, reaction } };
+  });
+}
+
+export async function leaveJam(code: string, token: string): Promise<void> {
+  await mutate(code, (session) => {
+    if (session) {
+      delete session.guests[token];
+      for (const request of session.requests) request.votes = (request.votes ?? []).filter((voter) => voter !== token);
+    }
+    return { result: undefined };
+  });
+}
+export async function endJam(code: string, token: string): Promise<boolean> {
+  return mutate(code, (session) => {
+    const authorized = Boolean(session && session.hostToken === token);
+    return { result: authorized, delete: authorized };
+  });
+}
+export async function previewJam(code: string): Promise<{ hostName: string; trackTitle: string; trackArtist: string; guestCount: number; hostOnline: boolean } | null> {
+  const session = await getJamSession(code);
+  if (!session) return null;
+  pruneGuests(session, Date.now());
+  return {
+    hostName: session.hostName,
+    trackTitle: session.track?.title || "",
+    trackArtist: session.track?.artists[0]?.name || "",
+    guestCount: Object.keys(session.guests).length,
+    hostOnline: isJamAlive(session),
+  };
+}

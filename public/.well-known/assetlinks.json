@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.onda.music",
+      "sha256_cert_fingerprints": [
+        "D3:CB:BB:BC:42:E1:13:04:8B:CA:96:63:42:EF:01:12:2A:BE:A0:41:1E:4C:D0:3D:8E:CE:9B:B6:6A:C9:63:37"
+      ]
+    }
+  }
+]

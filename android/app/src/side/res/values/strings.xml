@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Solo para la build de prueba (assembleSide): nombre distinto en el launcher y el widget. -->
+<resources>
+    <string name="app_name">ONDA Test</string>
+    <string name="title_activity_main">ONDA Test</string>
+</resources>
