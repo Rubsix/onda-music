@@ -1,5 +1,6 @@
 "use client";
 
+import { applySyncedExtras, getExtrasSync } from "@/lib/extras-sync";
 import { useSyncExternalStore } from "react";
 import { sessionHeaders } from "@/lib/api";
 import { getArtistNotificationState, mergeArtistNotificationState } from "@/lib/artist-notification-state";
@@ -157,6 +158,7 @@ function buildLocalState(): MusicSyncState {
     libraryOrganization: getLibraryOrganizationSync(),
     mixConfig: getMixConfigSync(),
     localPlaylists: fitPlaylistsInBudget(getLocalPlaylistsSync()),
+    extras: getExtrasSync(),
   };
 }
 
@@ -177,6 +179,7 @@ function applyRemoteState(remote: MusicSyncState): void {
     applySyncedLibraryOrganization(remote.libraryOrganization);
     applySyncedMixConfig(remote.mixConfig);
     applySyncedLocalPlaylists(remote.localPlaylists);
+    applySyncedExtras(remote.extras);
   } finally {
     applyingRemoteState = false;
   }

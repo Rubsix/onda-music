@@ -17,7 +17,7 @@ export function LyricsLangToggle({
 }) {
   const busy = lang === "es" && transProgress < 1;
   return (
-    <div className="flex items-center overflow-hidden rounded-full border border-white/15 bg-white/5 text-[10px] font-bold">
+    <div className="flex items-center overflow-hidden rounded-full border border-white/15 bg-white/5 text-[11px] font-bold">
       <button
         type="button"
         onClick={() => {

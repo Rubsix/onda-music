@@ -14,6 +14,35 @@ import { downloadAlbumCollection } from "@/lib/download-collections";
 import { artistLine, pickImage, toTrack, type Paging, type SpAlbumLite, type SpTrack, type View } from "@/lib/types";
 import { Cover, DetailHeader, ErrorState, HeaderSkeleton, HeartBtn, PlayButton, PlaylistModeBar, TableSkeleton, TrackTable } from "@/components/ui";
 import { DownloadButton } from "@/components/DownloadButton";
+import { countdownLabel, isPresaved, releaseMoment, togglePresave, usePresavesVersion, type Presave } from "@/lib/release-countdown";
+import { toast } from "@/lib/toast";
+
+/** Álbum anunciado: cuenta regresiva y «Guardar al salir». */
+function AlbumCountdown(release: Presave) {
+  usePresavesVersion();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const saved = isPresaved(release.albumId);
+  return (
+    <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-violet-300/30 bg-violet-500/15 px-4 py-3 md:mx-6">
+      <span className="min-w-0 flex-1 text-sm">
+        <b>Sale en {countdownLabel(releaseMoment(release.releaseDate), now)}</b>
+        <span className="block text-xs text-sub">Estreno el {new Date(releaseMoment(release.releaseDate)).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })}</span>
+      </span>
+      <button
+        type="button"
+        aria-pressed={saved}
+        onClick={() => toast(togglePresave(release) ? "Lo guardaremos en tu biblioteca el día del estreno" : "Ya no se guardará al salir")}
+        className={`rounded-full px-4 py-2 text-sm font-bold ${saved ? "bg-violet-300 text-black" : "border border-white/25 hover:border-white/50"}`}
+      >
+        {saved ? "✓ Se guardará al salir" : "Guardar al salir"}
+      </button>
+    </div>
+  );
+}
 
 interface FullAlbum extends SpAlbumLite {
   uri: string;
@@ -111,6 +140,17 @@ export default function AlbumView({ id, navigate }: { id: string; navigate: (v: 
         />
       )}
 
+      {data?.album.id && data.album.release_date && /^\d{4}-\d{2}-\d{2}$/.test(data.album.release_date) && releaseMoment(data.album.release_date) > Date.now() && (
+        <AlbumCountdown
+          albumId={data.album.id}
+          uri={data.album.uri ?? `spotify:album:${data.album.id}`}
+          name={data.album.name}
+          artist={(data.album.artists ?? [])[0]?.name ?? ""}
+          image={image}
+          releaseDate={data.album.release_date}
+        />
+      )}
+
       {tracks.length > 0 && (
         <div className="flex flex-wrap items-center gap-4 px-4 py-5 md:px-6">
           <PlayButton className="h-14 w-14 shrink-0" playing={isCtx && !player.paused} onClick={() => (isCtx ? player.toggle() : player.play(tracks, 0, id))} />
@@ -128,7 +168,7 @@ export default function AlbumView({ id, navigate }: { id: string; navigate: (v: 
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl" style={{ backgroundColor: color ?? undefined }} />
           <div className="relative grid grid-cols-1 gap-6 p-5 md:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] md:gap-8 md:p-7">
             <div className="flex min-w-0 flex-col justify-center">
-              <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-green/25 bg-green/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-green-hi">
+              <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-green/25 bg-green/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-green-hi">
                 <Headphones className="h-3.5 w-3.5" /> Sesión de álbum
               </div>
               <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">Dale play al disco completo.</h2>
@@ -292,7 +332,7 @@ function AlbumImmersiveExperience({
         <header className="flex w-full items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-black/25 text-green-hi"><Disc3 className="h-5 w-5" /></span>
-            <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.24em] text-green-hi">ONDA · escucha inmersiva</p><p className="mt-0.5 truncate text-xs text-white/55">{title}</p></div>
+            <div className="min-w-0"><p className="text-[11px] font-black uppercase tracking-[0.24em] text-green-hi">ONDA · escucha inmersiva</p><p className="mt-0.5 truncate text-xs text-white/55">{title}</p></div>
           </div>
           <button type="button" aria-label="Cerrar experiencia inmersiva" title="Cerrar y salir de pantalla completa" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/15 bg-black/25 text-white/80 transition hover:bg-white/10 hover:text-white"><ChevronDown className="h-5 w-5" /></button>
         </header>
@@ -338,14 +378,14 @@ function AlbumImmersiveExperience({
           </motion.div>
 
           <div className="mt-5 w-full max-w-xl text-center">
-            <p className="text-[9px] font-black uppercase tracking-[0.24em] text-white/40">{playing ? "Reproduciendo ahora" : "Sesión de álbum"} · Pista {Math.min(currentIndex + 1, Math.max(1, player.queue.length || tracks.length))} de {player.queue.length || tracks.length}</p>
+            <p className="text-[11px] font-black uppercase tracking-[0.24em] text-white/40">{playing ? "Reproduciendo ahora" : "Sesión de álbum"} · Pista {Math.min(currentIndex + 1, Math.max(1, player.queue.length || tracks.length))} de {player.queue.length || tracks.length}</p>
             <h2 className="mt-2 line-clamp-2 text-2xl font-black tracking-tight sm:text-3xl">{currentTrack?.title ?? title}</h2>
             <p className="mt-1 truncate text-sm text-white/55">{currentTrack ? artistLine(currentTrack) : artists}</p>
           </div>
         </div>
 
         <div className="w-full max-w-xl">
-          <div className="flex items-center gap-3 text-[10px] tabular-nums text-white/40">
+          <div className="flex items-center gap-3 text-[11px] tabular-nums text-white/40">
             <span>{msToTime(progress)}</span>
             <input type="range" aria-label="Posición de la canción" min={0} max={duration} step={1000} value={progress} onChange={(event) => player.seek(Number(event.target.value))} className="h-1.5 min-w-0 flex-1 cursor-pointer accent-green" />
             <span>{msToTime(duration)}</span>
@@ -356,7 +396,7 @@ function AlbumImmersiveExperience({
             <button type="button" aria-label="Canción siguiente" onClick={() => player.next()} className="grid h-12 w-12 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white"><SkipForward className="h-5 w-5 fill-current" /></button>
           </div>
           <div className="mt-5 flex items-center justify-center gap-3">
-            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/40">Volumen</span>
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/40">Volumen</span>
             <input type="range" aria-label="Volumen" min={0} max={1} step={0.01} value={player.volume} onChange={(event) => player.setVolume(Number(event.target.value))} className="h-1 w-24 cursor-pointer accent-white" />
           </div>
         </div>

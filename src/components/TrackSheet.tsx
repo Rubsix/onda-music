@@ -7,6 +7,7 @@
  * jam, descarga, dedicatoria, apagado automático y radio de la canción.
  */
 
+import { openCredits } from "@/components/CreditsSheet";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import {
@@ -30,6 +31,7 @@ import {
   Timer,
   Trash2,
   Users,
+  Info,
 } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import { canLike, useLikes } from "@/hooks/useLikes";
@@ -174,6 +176,9 @@ export default function TrackSheet({
           </button>
           <button type="button" className={row} onClick={() => close(() => void shareTrackCard(track))}>
             <ImageIcon className={icon} /> Compartir tarjeta
+          </button>
+          <button type="button" className={row} onClick={() => close(() => openCredits(track))}>
+            <Info className={icon} /> Ver créditos
           </button>
 
           <button

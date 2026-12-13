@@ -5,6 +5,7 @@
  */
 
 import { cleanAiTracks } from "@/lib/ai-playlist";
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 import { isBlocked, type ListeningControls } from "@/lib/listening-controls";
 import { songIdentity } from "@/lib/radio-sources";
 import type { Track } from "@/lib/types";
@@ -28,6 +29,12 @@ export function rememberDjSongs(tracks: readonly Track[]): void {
   const next = [...tracks.map(songIdentity), ...readRecentDjSongs()];
   const unique = Array.from(new Set(next)).slice(0, RECENT_MAX);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(unique)); } catch { /* sin espacio */ }
+  announceMusicDataChanged();
+}
+
+/** Sustituye el historial reciente de DJ Livi (al aplicar la copia de la nube). */
+export function replaceRecentDjSongs(songs: readonly string[]): void {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(songs.slice(0, RECENT_MAX))); } catch { /* sin espacio */ }
 }
 
 export function cleanDjTracks(
@@ -43,23 +50,21 @@ export function cleanDjTracks(
   return [...fresh, ...base.filter((track) => recent.has(songIdentity(track)))].slice(0, Math.max(MIN_FRESH, fresh.length));
 }
 
+/** Ajustes que el servidor aplica sobre la selección (la petición no se reescribe). */
 export const DJ_REFINEMENTS = [
-  { id: "calmer", label: "Más tranquilo", text: "pero más tranquilo y suave" },
-  { id: "upbeat", label: "Más movido", text: "pero con más energía y ritmo" },
-  { id: "new", label: "Solo descubrimientos", text: "solo canciones que probablemente no conozco, nada de mis favoritas" },
-  { id: "older", label: "Más clásicas", text: "con canciones más antiguas, clásicos" },
-  { id: "recent", label: "Más recientes", text: "solo lanzamientos recientes" },
+  { id: "calmer", label: "Más tranquilo" },
+  { id: "upbeat", label: "Más movido" },
+  { id: "new", label: "Solo descubrimientos" },
+  { id: "older", label: "Más clásicas" },
+  { id: "recent", label: "Más recientes" },
 ] as const;
 
 export type DjRefinementId = (typeof DJ_REFINEMENTS)[number]["id"] | "artist";
 
-/** Rehace la petición original con el ajuste, sin acumular ajustes contradictorios. */
-export function refineDjPrompt(basePrompt: string, refinement: DjRefinementId, artist?: string): string {
-  const base = basePrompt.replace(/\s*\(ajuste: [^)]*\)\s*$/i, "").trim();
-  const text = refinement === "artist"
-    ? `con más canciones de ${artist ?? "este artista"} y artistas parecidos`
-    : DJ_REFINEMENTS.find((item) => item.id === refinement)?.text ?? "";
-  return `${base} (ajuste: ${text})`;
+/** Texto del mensaje del usuario en el chat para un ajuste. */
+export function refinementMessage(refinement: DjRefinementId, artist?: string): string {
+  if (refinement === "artist") return `Ajuste: más de ${artist ?? "este artista"}`;
+  return `Ajuste: ${DJ_REFINEMENTS.find((item) => item.id === refinement)?.label.toLowerCase() ?? refinement}`;
 }
 
 /** Artista que más aparece en la selección (para «Más de …»). */

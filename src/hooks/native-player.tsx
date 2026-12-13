@@ -1,5 +1,6 @@
 "use client";
 
+import { useDataSaver } from "@/lib/data-saver";
 import { registerMixConfigSink } from "@/lib/transitions";
 import { registerListeningControlsSink } from "@/lib/listening-controls";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -211,6 +212,11 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     // Plugin anterior (o simulado) sin el método: el autoplay nativo queda en solo Spotify.
     if (ready) void Promise.resolve().then(() => Onda.setYouTubeMode({ enabled: youtubeMode })).catch(() => undefined);
   }, [ready, youtubeMode]);
+  // Ahorro de datos: el resolvedor nativo baja el bitrate según la red.
+  const dataSaver = useDataSaver();
+  useEffect(() => {
+    if (ready) void Promise.resolve().then(() => Onda.setDataSaver({ mode: dataSaver })).catch(() => undefined);
+  }, [ready, dataSaver]);
 
   /** Radio de la sección Videos: videos similares al que suena (mix RD de YouTube). */
   const fetchVideoRadio = useCallback(async (seed: Track): Promise<Track[]> => {

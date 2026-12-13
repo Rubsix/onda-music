@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { applyRefinement, isDjRefinement, REFINEMENT_LABELS, refinementQueries, type DjRefinement } from "@/lib/dj-refine";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   resolveSpotuiSession,
@@ -852,9 +853,43 @@ async function handleArtistRequest(
 export async function POST(req: NextRequest) {
   const decision = await checkRateLimit(req, { name: "dj-generation", limit: 30, windowSeconds: 60 });
   if (!decision.allowed) return rateLimitResponse(decision);
+  const rawBody = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (isDjRefinement(rawBody.refinement)) return refineDjResponse(req, rawBody, rawBody.refinement);
+  return generateDjResponse(req, rawBody);
+}
 
+/** Ajuste de una selección: genera la petición original y la adapta. */
+async function refineDjResponse(req: NextRequest, rawBody: Record<string, unknown>, refinement: DjRefinement): Promise<NextResponse> {
+  const focusArtist = typeof rawBody.refinementArtist === "string" ? rawBody.refinementArtist.slice(0, 120) : undefined;
+  const { refinement: _drop, refinementArtist: _dropArtist, ...baseBody } = rawBody;
+  void _drop; void _dropArtist;
+  const baseResponse = await generateDjResponse(req, baseBody);
+  if (!baseResponse.ok) return baseResponse;
+  const data = (await baseResponse.json()) as Record<string, unknown> & { tracks?: Track[]; sessionArtists?: string[]; sessionTitle?: string };
+  const base = Array.isArray(data.tracks) ? data.tracks : [];
+  if (base.length === 0) return NextResponse.json(data);
   try {
-    const body = (await req.json().catch(() => ({}))) as {
+    const session = await resolveSpotuiSession(req.headers);
+    const artists = (data.sessionArtists?.length ? data.sessionArtists : Array.from(new Set(base.map((track) => track.artists[0]?.name).filter((name): name is string => Boolean(name)))));
+    const queries = refinementQueries(refinement, artists, focusArtist);
+    const extra = (await Promise.all(queries.map((query) => searchTracks(session.token, query, 12)))).flat();
+    const favorites = Array.isArray(rawBody.favoriteTracks) ? (rawBody.favoriteTracks as Track[]).slice(0, 200) : [];
+    const tracks = applyRefinement(refinement, base, extra, favorites, base.length, focusArtist);
+    const label = REFINEMENT_LABELS[refinement];
+    return NextResponse.json({
+      ...data,
+      tracks: tracks.length >= Math.min(8, base.length) ? tracks : base,
+      reply: `Listo, la misma selección pero ${label}.`,
+      speech: `Ajusté la selección: ${label}.`,
+    });
+  } catch {
+    return NextResponse.json(data);
+  }
+}
+
+async function generateDjResponse(req: NextRequest, rawBody: Record<string, unknown>): Promise<NextResponse> {
+  try {
+    const body = rawBody as {
       prompt?: string;
       userName?: string;
       favoriteArtists?: string[];

@@ -1,5 +1,6 @@
 import type { Track } from "@/lib/types";
 import { isTasteExcluded } from "@/lib/listening-controls";
+import { isPrivateSession } from "@/lib/private-session";
 
 export type QueueEndPolicy = "youtube-radio" | "spotify-continuation" | "finite-list" | "autoplay";
 
@@ -21,6 +22,8 @@ export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
 /** Contextos efímeros (duelo a ciegas, banda sonora del Wrapped) cuya
  *  reproducción NO debe registrarse en historial ni perfil de gustos. */
 export function isUntrackedPlaybackContext(contextId: string | null | undefined): boolean {
+  // Sesión privada: nada cuenta, sea cual sea el contexto.
+  if (isPrivateSession()) return true;
   return Boolean(contextId && (contextId.startsWith("home-blind-duel:") || contextId.startsWith("wrapped:") || contextId === "mix-preview"
     // Vistas previas de Explorar (deslizar no es escuchar; «Escuchar completa» sí cuenta).
     || contextId === "explore"

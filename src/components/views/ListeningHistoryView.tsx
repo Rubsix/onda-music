@@ -1,5 +1,6 @@
 "use client";
 
+import { suggestedCapsule, timeCapsules, type TimeCapsule } from "@/lib/time-capsule";
 import { Bookmark, CalendarDays, Clock3, Cloud, Download, History, Loader2, Play, RefreshCw, Sparkles, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { usePlayer } from "@/hooks/player";
@@ -72,7 +73,7 @@ function SavedMomentsSection({ onPlay }: { onPlay: (moment: SavedMoment) => void
           <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.17em] text-cyan-100"><Bookmark className="h-4 w-4" /> Momentos guardados</p>
           <h2 className="mt-1 text-lg font-extrabold">Vuelve a una parte exacta de una canción</h2>
         </div>
-        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[10px] font-bold text-white/55">{moments.length} guardados</span>
+        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-white/55">{moments.length} guardados</span>
       </div>
       {moments.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -81,13 +82,13 @@ function SavedMomentsSection({ onPlay }: { onPlay: (moment: SavedMoment) => void
               <button type="button" onClick={() => onPlay(moment)} aria-label={`Reproducir ${moment.track.title} desde ${msToTime(moment.positionMs)}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <Cover src={moment.track.image} alt="" className="h-12 w-12 shrink-0" rounded="rounded-lg" />
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2"><span className="truncate text-xs font-extrabold">{moment.track.title}</span><span className="shrink-0 rounded-full bg-cyan-100/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-cyan-100">{msToTime(moment.positionMs)}</span></span>
-                  <span className="block truncate text-[10px] text-sub">{artistLine(moment.track)}</span>
-                  <span className="mt-1 block line-clamp-2 text-[10px] leading-relaxed text-white/65">“{moment.note}”</span>
+                  <span className="flex items-center gap-2"><span className="truncate text-xs font-extrabold">{moment.track.title}</span><span className="shrink-0 rounded-full bg-cyan-100/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-cyan-100">{msToTime(moment.positionMs)}</span></span>
+                  <span className="block truncate text-[11px] text-sub">{artistLine(moment.track)}</span>
+                  <span className="mt-1 block line-clamp-2 text-[11px] leading-relaxed text-white/65">“{moment.note}”</span>
                 </span>
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <time className="text-[9px] text-white/35">{dateLabel(moment.createdAt)}</time>
+                <time className="text-[11px] text-white/35">{dateLabel(moment.createdAt)}</time>
                 <button type="button" onClick={() => { deleteSavedMoment(moment.id); toast("Momento eliminado"); }} aria-label={`Eliminar momento de ${moment.track.title}`} title="Eliminar momento" className="grid h-7 w-7 place-items-center rounded-full text-white/35 transition-colors hover:bg-red-300/10 hover:text-red-200"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             </article>
@@ -96,6 +97,45 @@ function SavedMomentsSection({ onPlay }: { onPlay: (moment: SavedMoment) => void
       ) : (
         <p className="rounded-2xl border border-dashed border-white/10 px-4 py-5 text-center text-xs leading-relaxed text-sub">Abre el panel de la canción que suena y toca el marcador para guardar el minuto y una nota. Tus momentos son privados y se quedan en este dispositivo.</p>
       )}
+    </section>
+  );
+}
+
+function TimeCapsuleSection({ months, onPlay, onSave }: {
+  months: ReturnType<typeof useListeningArchive>["months"] | undefined;
+  onPlay: (capsule: TimeCapsule) => void;
+  onSave: (capsule: TimeCapsule) => void;
+}) {
+  const capsules = useMemo(() => timeCapsules(months, new Date()), [months]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const capsule = capsules.find((item) => item.month === picked) ?? suggestedCapsule(capsules, new Date());
+  if (!capsule) return null;
+  return (
+    <section className="mb-5 rounded-3xl border border-amber-200/20 bg-gradient-to-br from-amber-300/[0.10] via-white/[0.025] to-transparent p-4 sm:p-5">
+      <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.17em] text-amber-100"><Clock3 className="h-4 w-4" /> Cápsula del tiempo</p>
+      <h2 className="mt-1 text-lg font-extrabold">{capsule.label}</h2>
+      <p className="mt-1 text-xs text-sub">Las {capsule.tracks.length} canciones que más sonaron ese mes ({capsule.plays} reproducciones).</p>
+      {capsules.length > 1 && (
+        <label className="mt-3 flex items-center gap-2 text-xs text-sub">
+          Viajar a
+          <select
+            value={capsule.month}
+            onChange={(event) => setPicked(event.target.value)}
+            className="rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-sm font-bold text-white outline-none [&>option]:bg-[#232323]"
+          >
+            {capsules.map((item) => <option key={item.month} value={item.month}>{item.label}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {capsule.tracks.slice(0, 10).map((track) => (
+          <Cover key={track.key} src={track.image} alt={track.title} className="h-14 w-14 shrink-0" rounded="rounded-lg" />
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => onPlay(capsule)} className="inline-flex items-center gap-2 rounded-full bg-green px-4 py-2 text-sm font-extrabold text-black hover:bg-green-hi"><Play className="h-4 w-4 fill-current" /> Reproducir</button>
+        <button type="button" onClick={() => onSave(capsule)} className="rounded-full border border-white/20 px-4 py-2 text-sm font-bold hover:border-white/40">Guardar como playlist</button>
+      </div>
     </section>
   );
 }
@@ -358,10 +398,10 @@ export default function ListeningHistoryView() {
               <Sparkles className={`h-4 w-4 ${annualCanPlay ? "text-violet-900" : "text-white/65"}`} />
             </span>
             <span className="min-w-0">
-              <span className={`block text-[8px] font-black uppercase tracking-[0.2em] ${annualCanPlay ? "text-violet-950/70" : "text-white/45"}`}>LA GRAN HISTORIA · {annualYear ?? "AÑO"}</span>
+              <span className={`block text-[10px] font-black uppercase tracking-[0.2em] ${annualCanPlay ? "text-violet-950/70" : "text-white/45"}`}>LA GRAN HISTORIA · {annualYear ?? "AÑO"}</span>
               <span className="block text-xs font-black">Wrapped anual</span>
             </span>
-            <span className={`ml-1 shrink-0 rounded-full px-2 py-1 text-[8px] font-black uppercase tracking-wide ${annualCanPlay ? "bg-black/10" : "bg-white/[0.07] text-white/55"}`}>
+            <span className={`ml-1 shrink-0 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide ${annualCanPlay ? "bg-black/10" : "bg-white/[0.07] text-white/55"}`}>
               {annualCanPlay ? "Revivir" : annualDate.available ? "Sin datos" : "31 dic"}
             </span>
           </button>
@@ -420,6 +460,19 @@ export default function ListeningHistoryView() {
         </div>
       </div>
 
+      <TimeCapsuleSection
+        months={archive.months}
+        onPlay={(capsule) => player.play(capsule.tracks, 0, `time-capsule:${capsule.month}`)}
+        onSave={async (capsule) => {
+          try {
+            const id = await createPlaylist(`Cápsula · ${capsule.label.split(" · ")[1] ?? capsule.month}`, `Lo que más escuchabas en ${capsule.label.toLowerCase()}. Creada por ONDA.`);
+            await addTracksToPlaylist(id, capsule.tracks);
+            toast("Cápsula guardada en tu biblioteca");
+          } catch (error) {
+            toast(`No se pudo guardar: ${(error as Error).message}`);
+          }
+        }}
+      />
       <SavedMomentsSection onPlay={playSavedMoment} />
 
       <section className="mb-5 rounded-2xl border border-white/10 bg-gradient-to-br from-cyan-500/[0.07] to-transparent p-4 sm:p-5">
@@ -437,17 +490,17 @@ export default function ListeningHistoryView() {
             {checkingCloud ? (
               <span className="inline-flex items-center gap-2 px-2 text-xs text-sub"><Loader2 className="h-4 w-4 animate-spin" />Comprobando…</span>
             ) : !cloudAvailability?.available ? (
-              <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold text-sub">Requiere una base de datos configurada</span>
+              <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-sub">Requiere una base de datos configurada</span>
             ) : !cloudAvailability.authenticated ? (
-              <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold text-sub">Conecta una cuenta completa de Spotify</span>
+              <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-sub">Conecta una cuenta completa de Spotify</span>
             ) : cloudSyncEnabled ? (
               <>
-                <span role="status" className={`text-[10px] font-semibold ${cloudSyncStatus.state === "error" ? "text-red-200" : "text-green-hi"}`}>
+                <span role="status" className={`text-[11px] font-semibold ${cloudSyncStatus.state === "error" ? "text-red-200" : "text-green-hi"}`}>
                   {cloudSyncStatus.state === "syncing" ? "Sincronizando…" : cloudSyncStatus.message || "Sincronización activa"}
                 </span>
-                <button type="button" disabled={cloudActionBusy || cloudSyncStatus.state === "syncing"} onClick={() => void syncMusicCloudNow().catch((error) => toast((error as Error).message))} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold hover:border-green/40 disabled:opacity-40"><RefreshCw className={`h-3.5 w-3.5 ${cloudSyncStatus.state === "syncing" ? "animate-spin" : ""}`} />Sincronizar ahora</button>
-                <button type="button" disabled={cloudActionBusy} onClick={disableCloudSync} className="rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold text-white/70 hover:text-white disabled:opacity-40">Desactivar</button>
-                <button type="button" disabled={cloudActionBusy} onClick={() => void deleteCloudCopy()} className="rounded-full border border-red-300/20 px-3 py-1.5 text-[10px] font-bold text-red-200 hover:bg-red-300/10 disabled:opacity-40">Borrar copia remota</button>
+                <button type="button" disabled={cloudActionBusy || cloudSyncStatus.state === "syncing"} onClick={() => void syncMusicCloudNow().catch((error) => toast((error as Error).message))} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-bold hover:border-green/40 disabled:opacity-40"><RefreshCw className={`h-3.5 w-3.5 ${cloudSyncStatus.state === "syncing" ? "animate-spin" : ""}`} />Sincronizar ahora</button>
+                <button type="button" disabled={cloudActionBusy} onClick={disableCloudSync} className="rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-bold text-white/70 hover:text-white disabled:opacity-40">Desactivar</button>
+                <button type="button" disabled={cloudActionBusy} onClick={() => void deleteCloudCopy()} className="rounded-full border border-red-300/20 px-3 py-1.5 text-[11px] font-bold text-red-200 hover:bg-red-300/10 disabled:opacity-40">Borrar copia remota</button>
               </>
             ) : (
               <button type="button" disabled={cloudActionBusy} onClick={() => void enableCloudSync()} className="inline-flex items-center gap-2 rounded-full bg-cyan-200 px-4 py-2 text-[11px] font-extrabold text-black transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-50">
@@ -458,7 +511,7 @@ export default function ListeningHistoryView() {
           </div>
         </div>
         {cloudAvailability?.available && cloudAvailability.authenticated && cloudSyncEnabled && (
-          <p className="mt-3 border-t border-white/[0.07] pt-3 text-[10px] leading-relaxed text-white/45">Los cambios se suben automáticamente cuando hay conexión. Desactivar detiene nuevas sincronizaciones; para eliminar la copia guardada usa «Borrar copia remota».</p>
+          <p className="mt-3 border-t border-white/[0.07] pt-3 text-[11px] leading-relaxed text-white/45">Los cambios se suben automáticamente cuando hay conexión. Desactivar detiene nuevas sincronizaciones; para eliminar la copia guardada usa «Borrar copia remota».</p>
         )}
       </section>
 
@@ -477,7 +530,7 @@ export default function ListeningHistoryView() {
                 [`Fuera del límite de ${LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")}`, backupPreview.preview.droppedByLimit],
               ].map(([label, count]) => (
                 <div key={label} className="rounded-xl border border-white/[0.07] bg-black/20 p-3">
-                  <dt className="text-[10px] font-semibold text-sub">{label}</dt>
+                  <dt className="text-[11px] font-semibold text-sub">{label}</dt>
                   <dd className="mt-1 text-xl font-black tabular-nums">{count}</dd>
                 </div>
               ))}
@@ -569,14 +622,14 @@ export default function ListeningHistoryView() {
                   <Cover src={track.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-lg" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-bold">{track.title}</span>
-                    <span className="block truncate text-[10px] text-sub">{artistLine(track)}</span>
+                    <span className="block truncate text-[11px] text-sub">{artistLine(track)}</span>
                   </span>
-                  <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold text-white/60">{count}×</span>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-[11px] font-bold text-white/60">{count}×</span>
                 </button>
               ))}
               {mostPlayed.length === 0 && <p className="py-4 text-sm text-sub">Cuando escuches música, aparecerán recuerdos aquí.</p>}
             </div>
-            <p className="mt-4 border-t border-white/10 pt-3 text-[10px] leading-relaxed text-white/40">Tu historial se guarda solo en este dispositivo. Borrarlo no afecta el historial de Spotify.</p>
+            <p className="mt-4 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-white/40">Tu historial se guarda solo en este dispositivo. Borrarlo no afecta el historial de Spotify.</p>
           </aside>
         </div>
       )}

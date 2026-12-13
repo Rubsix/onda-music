@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Music2, Sparkles, X } from "lucide-react";
 import { setAnimatedBackdrop, useAnimatedBackdrop } from "@/lib/np-backdrop";
+import { DATA_SAVER_OPTIONS, setDataSaver, useDataSaver } from "@/lib/data-saver";
+import { privateSessionEndsAt, setPrivateSession, usePrivateSession } from "@/lib/private-session";
 import { allowsExplicit, setAllowExplicit, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
 import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
 import { isAndroid } from "@/lib/native";
@@ -21,6 +23,8 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
   const controls = useListeningControls();
   const animatedBackdrop = useAnimatedBackdrop();
+  const privateSession = usePrivateSession();
+  const dataSaver = useDataSaver();
   const [now] = useState(() => Date.now());
   const snoozed = Object.entries(controls.snoozed).filter(([, entry]) => entry.until > now).sort((a, b) => a[1].until - b[1].until);
 
@@ -134,6 +138,47 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
           </button>
         </section>
       )}
+
+      {isAndroid() && (
+        <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="data-saver-heading">
+          <h2 id="data-saver-heading" className="text-lg font-bold">Ahorro de datos</h2>
+          <p className="mt-1 text-sm leading-6 text-sub">Reproduce con el audio más ligero disponible. Las descargas mantienen su propia calidad.</p>
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {DATA_SAVER_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={dataSaver === option.value}
+                onClick={() => setDataSaver(option.value)}
+                className={`min-h-12 rounded-xl border px-3 py-2 text-left text-sm font-bold ${dataSaver === option.value ? "border-green/50 bg-green/10 text-green" : "border-white/10 bg-black/20 text-white hover:bg-white/[0.06]"}`}
+              >
+                {option.label}
+                <span className="mt-0.5 block text-xs font-normal text-sub">{option.description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="private-heading">
+        <h2 id="private-heading" className="text-lg font-bold">Sesión privada</h2>
+        <p className="mt-1 text-sm leading-6 text-sub">Lo que escuches no entra a tu historial, tus gustos, tus recomendaciones ni tu Wrapped. Se apaga sola a las 6 horas.</p>
+        <button
+          type="button"
+          aria-pressed={privateSession}
+          onClick={() => setPrivateSession(!privateSession)}
+          className={`mt-4 flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors ${
+            privateSession ? "border-sky-300/50 bg-sky-400/10 hover:bg-sky-400/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          }`}
+        >
+          <span className="font-bold">Escuchar en privado</span>
+          <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${privateSession ? "bg-sky-400/15 text-sky-200" : "bg-white/10 text-sub"}`}>
+            {privateSession
+              ? `Hasta las ${new Date(privateSessionEndsAt() ?? Date.now()).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}`
+              : "Desactivada"}
+          </span>
+        </button>
+      </section>
 
       <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="backdrop-heading">
         <h2 id="backdrop-heading" className="text-lg font-bold">Fondo animado</h2>

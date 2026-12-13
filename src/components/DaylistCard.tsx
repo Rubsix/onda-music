@@ -63,7 +63,7 @@ export default function DaylistCard() {
             : <span className="col-span-2 grid place-items-center"><Sun className="h-9 w-9 text-white" /></span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-white/80">daylist</span>
+          <span className="block text-[11px] font-black uppercase tracking-[0.2em] text-white/80">daylist</span>
           <span className="mt-0.5 line-clamp-2 block text-lg font-black leading-tight text-white">{title}</span>
           <span className="mt-1 block text-[11px] font-bold text-white/75">Cambia a las {changeAt}</span>
         </span>

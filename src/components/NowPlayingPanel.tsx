@@ -551,13 +551,13 @@ export default function NowPlayingPanel({
               {(current.isRecommended || current.themeTag) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {current.isRecommended && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-200">
                       <Sparkles className="h-2.5 w-2.5" />
                       {current.recommendBadge || "Recomendada"}
                     </span>
                   )}
                   {current.themeTag && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-bold text-cyan-200">
                       <Layers className="h-2.5 w-2.5" />
                       {current.themeTag}
                     </span>
@@ -571,7 +571,7 @@ export default function NowPlayingPanel({
                     aria-expanded={explanationForKey === current.key}
                     aria-controls={`recommendation-reason-${encodeURIComponent(current.key)}`}
                     onClick={() => setExplanationForKey((key) => key === current.key ? null : current.key)}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold text-emerald-200/80 transition-colors hover:bg-emerald-300/10 hover:text-emerald-100"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold text-emerald-200/80 transition-colors hover:bg-emerald-300/10 hover:text-emerald-100"
                   >
                     <CircleHelp className="h-3 w-3" /> ¿Por qué esta recomendación?
                   </button>
@@ -584,7 +584,7 @@ export default function NowPlayingPanel({
               )}
               {current.isRecommended && !blindDuel && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[10px] text-white/50">¿Te gusta esta recomendación?</span>
+                  <span className="mr-1 text-[11px] text-white/50">¿Te gusta esta recomendación?</span>
                   <button
                     type="button"
                     aria-label="Quiero más recomendaciones como esta"
@@ -593,7 +593,7 @@ export default function NowPlayingPanel({
                       const next = recordRecommendationFeedback(current, "more");
                       toast(next ? "Buscaremos más canciones de esta vibra." : "Preferencia quitada.");
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold transition-colors ${recommendationFeedback === "more" ? "border-green/50 bg-green/15 text-green-hi" : "border-white/10 text-white/65 hover:text-white"}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold transition-colors ${recommendationFeedback === "more" ? "border-green/50 bg-green/15 text-green-hi" : "border-white/10 text-white/65 hover:text-white"}`}
                   >
                     <ThumbsUp className="h-3 w-3" /> Más de esto
                   </button>
@@ -605,7 +605,7 @@ export default function NowPlayingPanel({
                       const next = recordRecommendationFeedback(current, "less");
                       toast(next ? "Entendido: ajustaremos tus próximas recomendaciones." : "Preferencia quitada.");
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold transition-colors ${recommendationFeedback === "less" ? "border-rose-300/40 bg-rose-400/10 text-rose-200" : "border-white/10 text-white/65 hover:text-white"}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold transition-colors ${recommendationFeedback === "less" ? "border-rose-300/40 bg-rose-400/10 text-rose-200" : "border-white/10 text-white/65 hover:text-white"}`}
                   >
                     <ThumbsDown className="h-3 w-3" /> No para mí
                   </button>
@@ -655,7 +655,7 @@ export default function NowPlayingPanel({
             >
               <div className="mb-2 flex items-center justify-between gap-2">
                 <label htmlFor="saved-moment-note" className="text-xs font-extrabold">Guardar el instante {msToTime(positionMs)}</label>
-                <span className="text-[10px] text-white/40">Solo en este navegador</span>
+                <span className="text-[11px] text-white/40">Solo en este navegador</span>
               </div>
               <textarea
                 id="saved-moment-note"
@@ -668,10 +668,10 @@ export default function NowPlayingPanel({
                 autoFocus
               />
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[10px] text-white/40">{momentNote.length}/180</span>
+                <span className="text-[11px] text-white/40">{momentNote.length}/180</span>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setMomentForm(null)} className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/65 hover:text-white">Cancelar</button>
-                  <button type="submit" disabled={!momentNote.trim()} className="inline-flex items-center gap-1.5 rounded-full bg-cyan-100 px-3.5 py-1.5 text-[10px] font-extrabold text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"><BookmarkPlus className="h-3 w-3" />Guardar</button>
+                  <button type="button" onClick={() => setMomentForm(null)} className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white/65 hover:text-white">Cancelar</button>
+                  <button type="submit" disabled={!momentNote.trim()} className="inline-flex items-center gap-1.5 rounded-full bg-cyan-100 px-3.5 py-1.5 text-[11px] font-extrabold text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"><BookmarkPlus className="h-3 w-3" />Guardar</button>
                 </div>
               </div>
             </form>
@@ -694,7 +694,7 @@ export default function NowPlayingPanel({
                     className="min-h-14 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-left transition-colors hover:border-green/30 hover:bg-green/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
                   >
                     <span className="block text-xs font-extrabold text-white">{preset.label}</span>
-                    <span className="mt-0.5 block text-[10px] leading-snug text-sub">{preset.description}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-sub">{preset.description}</span>
                   </button>
                 ))}
               </div>
@@ -709,7 +709,7 @@ export default function NowPlayingPanel({
                   <SlidersHorizontal className="h-4 w-4 text-green" />
                   Ajustes avanzados · ecualizador, reverb y 8D
                 </span>
-                <span className="text-[10px] font-bold text-green">{showEq ? "Ocultar" : "Abrir"}</span>
+                <span className="text-[11px] font-bold text-green">{showEq ? "Ocultar" : "Abrir"}</span>
               </button>
               {showEq && <div id="advanced-audio-controls" className="mb-4 rounded-xl border border-white/10 bg-card p-3 sm:p-4">
                 <EqualizerPanel />
@@ -724,7 +724,7 @@ export default function NowPlayingPanel({
                 onPointerUp={applyTuningDraft} onPointerCancel={applyTuningDraft} onKeyUp={applyTuningDraft} onBlur={applyTuningDraft}
                 className="onda-range w-full" aria-label="Velocidad de reproducción"
               />
-              <div className="mb-4 mt-1 flex justify-between text-[10px] text-sub"><span>0.5×</span><span>1×</span><span>2×</span></div>
+              <div className="mb-4 mt-1 flex justify-between text-[11px] text-sub"><span>0.5×</span><span>1×</span><span>2×</span></div>
               <div className="mb-1 flex items-center justify-between gap-3">
                 <div><p className="text-sm font-bold">Tono</p><p className="text-[11px] text-sub">Independiente de la velocidad</p></div>
                 <span className="text-sm font-extrabold tabular-nums text-green">{tuningDraft.pitch === 0 ? "Natural" : `${tuningDraft.pitch > 0 ? "+" : ""}${tuningDraft.pitch} st`}</span>
@@ -735,9 +735,9 @@ export default function NowPlayingPanel({
                 onPointerUp={applyTuningDraft} onPointerCancel={applyTuningDraft} onKeyUp={applyTuningDraft} onBlur={applyTuningDraft}
                 className="onda-range w-full" aria-label="Tono en semitonos"
               />
-              <div className="mt-1 flex justify-between text-[10px] text-sub"><span>−12 st</span><span>Natural</span><span>+12 st</span></div>
+              <div className="mt-1 flex justify-between text-[11px] text-sub"><span>−12 st</span><span>Natural</span><span>+12 st</span></div>
               <div className="mt-3 flex items-center justify-between gap-3">
-                <p className="text-[10px] leading-relaxed text-sub">El ajuste se aplica al soltar el control para evitar reajustes repetidos del audio durante el arrastre.</p>
+                <p className="text-[11px] leading-relaxed text-sub">El ajuste se aplica al soltar el control para evitar reajustes repetidos del audio durante el arrastre.</p>
                 <button
                   type="button"
                   onClick={() => { updateTuningDraft({ speed: 1, pitch: 0 }); applyTuningDraft(); }}
@@ -943,11 +943,11 @@ export default function NowPlayingPanel({
                 onChange={(e) => p.setCrossfade(Number(e.target.value))}
                 className="onda-range mt-1.5 w-full" aria-label="Segundos de crossfade"
               />
-              <div className="mt-1 flex justify-between text-[10px] font-bold text-sub">
+              <div className="mt-1 flex justify-between text-[11px] font-bold text-sub">
                 <span>0s (apagado)</span><span>6s</span><span>12s</span>
               </div>
               <div className="mt-3">
-                  <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sub/80">
+                  <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sub/80">
                     Curva del fundido
                   </p>
                   <div className="flex gap-1.5">
@@ -967,7 +967,7 @@ export default function NowPlayingPanel({
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1 text-[10px] leading-snug text-sub/60">
+                  <p className="mt-1 text-[11px] leading-snug text-sub/60">
                     Potencia mantiene el volumen parejo durante todo el cruce.
                   </p>
                 </div>

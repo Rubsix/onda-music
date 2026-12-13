@@ -323,6 +323,13 @@ final class SongResolver {
         String searchPath = takeLastSearchPath();
         long searched = elapsed(start);
         AudioFailure failed = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio directa disponible.");
+        // Ahorro de datos: primero el stream de menor bitrate; si falla, la ruta normal.
+        if (DataSaver.active()) {
+            try { return timed(maintainedAudio(videoId, DownloadQuality.LOW), start, searched, "data-saver", searchPath); }
+            catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            try { return timed(NativeYoutube.audio(videoId, DownloadQuality.LOW), start, searched, "data-saver-fallback", searchPath); }
+            catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        }
         if (optimistic) {
             try {
                 Source result = sourceRace.resolve(() -> NativeYoutube.fastAudio(videoId), () -> firstMaintainedAudio(videoId), 150, 60000);

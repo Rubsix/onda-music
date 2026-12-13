@@ -247,7 +247,7 @@ export default function DjVoiceInputButton({
         <span
           role={error ? "alert" : "status"}
           aria-live="polite"
-          className={`absolute bottom-full right-0 z-20 mb-2 w-max max-w-[calc(100vw_-_2rem)] rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold shadow-lg ${error
+          className={`absolute bottom-full right-0 z-20 mb-2 w-max max-w-[calc(100vw_-_2rem)] rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold shadow-lg ${error
             ? "border-amber-300/25 bg-[#201b12] text-amber-100"
             : "border-cyan-300/25 bg-[#101b22] text-cyan-100"
           }`}

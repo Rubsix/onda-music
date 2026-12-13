@@ -552,7 +552,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green/15 text-[11px] font-extrabold text-green-hi">{index + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold">{selected.title}</p>
-                        <p className="truncate text-[10px] text-sub">{selected.artist}</p>
+                        <p className="truncate text-[11px] text-sub">{selected.artist}</p>
                         <textarea
                           value={selected.message ?? ""}
                           onChange={(event) => {
@@ -580,7 +580,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                       </button>
                     </div>
                   ))}
-                  <p className="text-right text-[10px] text-white/40">{selectedTracks.length}/{MAIL_MAX_TRACKS} canciones</p>
+                  <p className="text-right text-[11px] text-white/40">{selectedTracks.length}/{MAIL_MAX_TRACKS} canciones</p>
                 </div>
                 <label htmlFor="dedicate-mix-search" className="mb-2 block text-xs font-bold text-sub">Añade canciones desde Spotify</label>
                 <div className="relative">
@@ -619,9 +619,9 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-bold">{result.title}</span>
-                            <span className="block truncate text-[10px] text-sub">{artistLine(result)}</span>
+                            <span className="block truncate text-[11px] text-sub">{artistLine(result)}</span>
                           </span>
-                          <span className="text-[10px] font-bold text-white/40">{exists ? "Añadida" : "Añadir"}</span>
+                          <span className="text-[11px] font-bold text-white/40">{exists ? "Añadida" : "Añadir"}</span>
                         </button>
                       );
                     })}
@@ -730,7 +730,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                     {recording ? `Detener · ${formatTime(recordingMs)}` : voiceNoteFile ? "Grabar otra" : "Grabar"}
                   </button>
                 </div>
-                <p className="mb-3 text-[10px] leading-relaxed text-white/40">
+                <p className="mb-3 text-[11px] leading-relaxed text-white/40">
                   El audio se guarda como parte de la dedicatoria. Límite: 512 KiB; el navegador pedirá permiso para usar el micrófono.
                 </p>
                 {voiceNoteFile && voiceNotePreviewUrl && (
@@ -746,7 +746,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                     </button>
                   </div>
                 )}
-                {recording && <p className="mt-2 text-[10px] font-semibold text-red-200" role="status">Grabando… {formatTime(recordingMs)} / {formatTime(VOICE_NOTE_MAX_MS)}</p>}
+                {recording && <p className="mt-2 text-[11px] font-semibold text-red-200" role="status">Grabando… {formatTime(recordingMs)} / {formatTime(VOICE_NOTE_MAX_MS)}</p>}
                 {voiceNoteError && <p className="mt-2 text-[11px] leading-relaxed text-amber-200" role="alert">{voiceNoteError}</p>}
               </section>
             )}
@@ -811,7 +811,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                     className="onda-range mt-2 block w-full"
                   />
                 </label>
-                <p className="text-[10px] leading-relaxed text-sub">
+                <p className="text-[11px] leading-relaxed text-sub">
                   Duración permitida: de 5 segundos a 2 minutos.
                 </p>
               </div>
@@ -866,7 +866,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                   placeholder="«La escuchamos en aquel viaje por carretera…»"
                   className="w-full resize-none rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm outline-none placeholder:text-sub focus:border-green/60"
                 />
-                <p className="mt-2 text-[10px] leading-relaxed text-sub">La respuesta puede ser el título o artista de la primera canción.</p>
+                <p className="mt-2 text-[11px] leading-relaxed text-sub">La respuesta puede ser el título o artista de la primera canción.</p>
               </div>
             )}
 
@@ -881,7 +881,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
                 disabled={step === "sending"}
                 className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-green/60"
               />
-              <p className="mt-2 text-[10px] leading-relaxed text-sub">Déjalo vacío para abrirlo ahora. Puedes programarlo entre 1 minuto y 90 días; se usa tu hora local.</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-sub">Déjalo vacío para abrirlo ahora. Puedes programarlo entre 1 minuto y 90 días; se usa tu hora local.</p>
             </section>
 
             <label className="mb-1 block text-xs font-bold text-sub" htmlFor="dedicate-msg">
@@ -951,7 +951,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
               <div className="min-w-0">
                 <p className="mb-2 text-xs font-bold text-white">Escanea para abrir</p>
                 <p className="mb-3 break-all text-xs leading-relaxed text-sub">{link}</p>
-                <p className="text-[10px] leading-relaxed text-white/40">El QR solo contiene el enlace privado de la dedicatoria.</p>
+                <p className="text-[11px] leading-relaxed text-white/40">El QR solo contiene el enlace privado de la dedicatoria.</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2">

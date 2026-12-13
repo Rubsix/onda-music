@@ -36,7 +36,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
   const localPlaylists = useMemo(
     () =>
       allLocalPlaylists.filter(
-        (playlist) => playlist.managed !== "daily-discoveries" || playlist.ownerUserId === accountScope,
+        (playlist) => !playlist.managed || playlist.ownerUserId === accountScope,
       ),
     [allLocalPlaylists, accountScope],
   );
@@ -67,7 +67,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
   const libraryItems = useMemo<LibraryItem[]>(() => [
     ...filteredLocalPlaylists.map((p) => ({
       id: `lp:${p.id}`, kind: "playlist" as const, name: p.name, image: p.image,
-      subtitle: p.managed === "daily-discoveries"
+      subtitle: p.managed
         ? `Selección automática de ONDA · ${p.tracks.length} ${p.tracks.length === 1 ? "canción" : "canciones"}`
         : `Playlist creada por ti · ${p.tracks.length} ${p.tracks.length === 1 ? "canción" : "canciones"}`,
       open: () => navigate({ type: "playlist", id: p.id }),
@@ -136,7 +136,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
           <span className="block text-sm font-extrabold text-white">Mezclador DJ</span>
           <span className="block text-[11px] text-sub">Transición en vivo entre dos canciones</span>
         </span>
-        <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Abrir</span>
+        <span className="text-[11px] font-black uppercase tracking-wider text-cyan-300">Abrir</span>
       </button>
       <div className="mb-4 flex items-center justify-between px-3">
         <h1 className="text-2xl font-extrabold">Tu biblioteca</h1>
@@ -238,7 +238,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
           </span>
         </span>
         {trash.length > 0 && (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-black">
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[11px] font-extrabold text-black">
             {trash.length}
           </span>
         )}

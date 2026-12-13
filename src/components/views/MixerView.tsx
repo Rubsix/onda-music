@@ -35,14 +35,14 @@ function TrackPicker({ label, track, onPick }: { label: string; track: Track | n
 
   return (
     <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-3.5">
-      <p className="mb-2 text-[10px] font-extrabold uppercase tracking-widest text-sub">{label}</p>
+      <p className="mb-2 text-[11px] font-extrabold uppercase tracking-widest text-sub">{label}</p>
       {track ? (
         <div className="flex items-center gap-3">
           <Cover src={track.image} alt="" className="h-14 w-14 rounded-lg" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold text-white">{track.title}</p>
             <p className="truncate text-xs text-sub">{track.artists.map((a) => a.name).join(", ")}</p>
-            <p className="mt-0.5 text-[10px] font-bold tabular-nums text-sub/70">{MINUTOS(track.durationMs)}</p>
+            <p className="mt-0.5 text-[11px] font-bold tabular-nums text-sub/70">{MINUTOS(track.durationMs)}</p>
           </div>
           <button
             type="button"
@@ -65,7 +65,7 @@ function TrackPicker({ label, track, onPick }: { label: string; track: Track | n
           className="w-full bg-transparent text-sm text-white placeholder:text-sub/70 focus:outline-none"
         />
       </div>
-      {busy && <p className="mt-1.5 text-[10px] text-sub/70">Buscando…</p>}
+      {busy && <p className="mt-1.5 text-[11px] text-sub/70">Buscando…</p>}
       {results.length > 0 && (
         <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto pr-1" role="listbox" aria-label={`Resultados para ${label}`}>
           {results.map((item) => (
@@ -82,7 +82,7 @@ function TrackPicker({ label, track, onPick }: { label: string; track: Track | n
                   <span className="block truncate text-xs font-bold text-white">{item.title}</span>
                   <span className="block truncate text-[11px] text-sub">{item.artists.map((a) => a.name).join(", ")}</span>
                 </span>
-                <span className="text-[10px] font-bold tabular-nums text-sub/70">{MINUTOS(item.durationMs)}</span>
+                <span className="text-[11px] font-bold tabular-nums text-sub/70">{MINUTOS(item.durationMs)}</span>
               </button>
             </li>
           ))}
@@ -154,7 +154,7 @@ export default function MixerView({ navigate }: { navigate: (v: View) => void })
         >
           <RotateCcw className="h-3.5 w-3.5" /> Usar actual y siguiente
         </button>
-        <p className="text-[10px] text-sub/70">A suena · B sigue en tu cola</p>
+        <p className="text-[11px] text-sub/70">A suena · B sigue en tu cola</p>
       </section>
 
       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -167,7 +167,7 @@ export default function MixerView({ navigate }: { navigate: (v: View) => void })
           <div className="grid grid-cols-2 gap-3 text-center">
             {[analysisA, analysisB].map((analysis, i) => (
               <div key={i} className="rounded-2xl bg-white/[0.05] p-3">
-                <p className="text-[10px] font-extrabold uppercase tracking-widest text-sub">{i ? "Entra" : "Sale"}</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-widest text-sub">{i ? "Entra" : "Sale"}</p>
                 <p className="mt-1 text-lg font-black tabular-nums text-white">
                   {analysis.data ? `${Math.round(analysis.data.bpm)} bpm` : analysis.loading ? "Analizando…" : "—"}
                 </p>

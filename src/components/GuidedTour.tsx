@@ -311,7 +311,7 @@ export default function GuidedTour({
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-green-hi"><CircleHelp className="h-4 w-4" /> Tutorial guiado · {stepIndex + 1}/{TOUR_STEPS.length}</p>
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-green-hi"><CircleHelp className="h-4 w-4" /> Tutorial guiado · {stepIndex + 1}/{TOUR_STEPS.length}</p>
             <h2 id="onda-tour-title" className="mt-2 text-xl font-black tracking-tight sm:text-2xl">{step.title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar tutorial" title="Cerrar tutorial" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white">

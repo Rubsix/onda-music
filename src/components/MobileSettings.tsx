@@ -97,7 +97,7 @@ export default function MobileSettings({ required = false, onClose, onSaved }: {
           </div>}
           {diagnostic.cacheHit && <p className="mt-1">El cacheHit de arriba corresponde a la comprobación rápida: su timing puede ser el de la resolución original guardada; no mide el altavoz ni ese arranque. La URL de playback y sus tiempos aparecen por separado.</p>}
           <p className="mt-2">{diagnostic.stage} · {diagnostic.code || diagnostic.provider} · {Math.round(diagnostic.elapsedMs / 1000)} s</p>
-          <details className="mt-2"><summary className="cursor-pointer">Informe sin claves ni enlaces firmados</summary><pre className="mt-2 whitespace-pre-wrap break-words text-[10px]">{JSON.stringify(diagnostic, null, 2)}</pre></details>
+          <details className="mt-2"><summary className="cursor-pointer">Informe sin claves ni enlaces firmados</summary><pre className="mt-2 whitespace-pre-wrap break-words text-[11px]">{JSON.stringify(diagnostic, null, 2)}</pre></details>
         </div>}
       </div>}
       <button type="button" onClick={() => { void showLegal(); }} className="mx-auto mt-3 block text-[11px] font-semibold text-sub underline hover:text-white">Licencias y créditos</button>

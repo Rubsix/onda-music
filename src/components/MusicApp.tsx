@@ -1,5 +1,11 @@
 "use client";
 
+import { onCellular, useAutoDownloads } from "@/lib/auto-download";
+import { queueDownloads } from "@/lib/downloads";
+import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
+import { processDuePresaves } from "@/lib/release-countdown";
+import { toast } from "@/lib/toast";
+import { useWeeklyPlaylists } from "@/hooks/useWeeklyPlaylists";
 import PullToRefresh from "@/components/PullToRefresh";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Download, Gift, Home, Library, LogOut, Play, Search, Settings, Settings2, Sparkles, X } from "lucide-react";
@@ -38,6 +44,7 @@ import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { SpotifyLogo } from "@/components/Login";
 import dynamic from "@/lib/lazy-view"; // shell Vite: sin runtime Next
 import JamManager from "@/components/Jam";
+import { CreditsHost } from "@/components/CreditsSheet";
 import PlayerBar from "@/components/PlayerBar";
 import Sidebar from "@/components/Sidebar";
 import GuidedTour, { GUIDED_TOUR_STORAGE_KEY } from "@/components/GuidedTour";
@@ -518,6 +525,44 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       topTracks !== undefined &&
       (!clientSession?.userId || clientSession.userId === me.id),
   });
+  // Cuenta regresiva: guarda en la biblioteca los lanzamientos que ya salieron.
+  useEffect(() => {
+    if (!online) return;
+    void processDuePresaves((uri) => sp(`me/library?uris=${encodeURIComponent(uri)}`, { method: "PUT" })).then((saved) => {
+      for (const item of saved) toast(`Ya salió «${item.name}» de ${item.artist}: está en tu biblioteca`);
+    });
+  }, [online]);
+
+  // Descarga automática: mantiene descargadas las playlists marcadas (solo Wi-Fi, solo Android).
+  const autoDownloadIds = useAutoDownloads();
+  const { playlists: autoDownloadSource } = useLocalPlaylists();
+  const autoDownloadSignature = autoDownloadSource
+    .filter((playlist) => autoDownloadIds.includes(playlist.id))
+    .map((playlist) => `${playlist.id}:${playlist.tracks.map((track) => track.key).join(",")}`)
+    .join("|");
+  useEffect(() => {
+    if (!online || !isAndroid() || !autoDownloadSignature || onCellular()) return;
+    const timer = window.setTimeout(() => {
+      for (const playlist of autoDownloadSource) {
+        if (!autoDownloadIds.includes(playlist.id) || playlist.tracks.length === 0) continue;
+        void queueDownloads(playlist.tracks, { id: playlist.id, name: playlist.name, image: playlist.image }, { origin: "automatic" }).catch(() => undefined);
+      }
+    }, 4_000);
+    return () => window.clearTimeout(timer);
+    // La firma resume qué playlists y canciones hay que tener descargadas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, autoDownloadSignature]);
+
+  // Radar de novedades y Descubrimiento semanal (se renuevan cada lunes).
+  useWeeklyPlaylists({
+    userId: accountScope,
+    seedTracks: dailySeedTracks,
+    topArtists: dailySeedArtists,
+    dailyTracks: daily.tracks,
+    ready:
+      daily.status !== "waiting" && daily.status !== "loading" &&
+      (!clientSession?.userId || clientSession.userId === me.id),
+  });
   const offlineRecommendationsReady = topArtists !== undefined && topTracks !== undefined &&
     (!clientSession?.userId || clientSession.userId === me.id);
   useEffect(() => {
@@ -832,6 +877,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
               </button>
               <MailHistoryButton />
               <JamManager me={me} />
+              <CreditsHost navigate={navigate} />
               <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
             </div>
           </div>
@@ -929,12 +975,12 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                 <span className="relative">
                   <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 1.8} />
                   {type === "offline" && offlineCount > 0 && (
-                    <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+                    <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[11px] font-extrabold text-black">
                       {offlineCount > 99 ? "99+" : offlineCount}
                     </span>
                   )}
                   {type === "notifications" && unreadNotifications > 0 && (
-                    <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+                    <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[11px] font-extrabold text-black">
                       {unreadNotifications > 99 ? "99+" : unreadNotifications}
                     </span>
                   )}

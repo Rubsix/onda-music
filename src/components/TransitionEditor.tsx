@@ -248,7 +248,7 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
         <button type="button" onClick={onCancel} className="min-h-[40px] text-sm font-bold text-white/90">Cancelar</button>
         <div className="text-center">
           <p className="text-base font-black">Editar transición</p>
-          <span className="mt-0.5 inline-block rounded bg-green px-1.5 text-[10px] font-black uppercase text-black">Beta</span>
+          <span className="mt-0.5 inline-block rounded bg-green px-1.5 text-[11px] font-black uppercase text-black">Beta</span>
         </div>
         {onSave ? (
           <button type="button" onClick={() => onSave(program)} className="min-h-[40px] text-sm font-black text-green">Guardar</button>
@@ -361,14 +361,14 @@ function TrackRow({ track, analysis, loading, badgeTone, extra }: {
         </p>
         <p className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-sub tabular-nums">
           {analysis?.camelot && (
-            <span className={`rounded px-1 text-[10px] font-black ${badgeTone === "good" ? "bg-[#3a4bd8] text-white" : "bg-white/15 text-white"}`}
+            <span className={`rounded px-1 text-[11px] font-black ${badgeTone === "good" ? "bg-[#3a4bd8] text-white" : "bg-white/15 text-white"}`}
               title={`Tonalidad ${analysis.key}`}>
               {analysis.camelot}
             </span>
           )}
           {clock(track.durationMs)}
         </p>
-        {extra && <p className="text-[10px] text-cyan-300">{extra}</p>}
+        {extra && <p className="text-[11px] text-cyan-300">{extra}</p>}
       </div>
     </div>
   );

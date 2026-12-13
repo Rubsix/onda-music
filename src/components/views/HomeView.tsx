@@ -1,8 +1,9 @@
 "use client";
 
+import { setPrivateSession, usePrivateSession } from "@/lib/private-session";
 import DaylistCard from "@/components/DaylistCard";
 import HomeMixes from "@/components/HomeMixes";
-import { BarChart3, Link2, ListMusic, Sparkles } from "lucide-react";
+import { BarChart3, Link2, ListMusic, Play, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { primeVideoIds, usePlayer } from "@/hooks/player";
@@ -79,6 +80,7 @@ export default function HomeView({
   dailyStatus: DailyDiscoveriesStatus;
 }) {
   const player = usePlayer();
+  const privateSession = usePrivateSession();
   const blindDuelActive = player.contextId?.startsWith("home-blind-duel:") ?? false;
   const taste = useTasteProfile();
   const [linkInput, setLinkInput] = useState("");
@@ -92,7 +94,7 @@ export default function HomeView({
   const accountScope = getTasteScopeId();
   const { playlists: allLocalPlaylists } = useLocalPlaylists();
   const localPlaylists = useMemo(
-    () => allLocalPlaylists.filter((playlist) => playlist.managed !== "daily-discoveries"),
+    () => allLocalPlaylists.filter((playlist) => !playlist.managed),
     [allLocalPlaylists],
   );
   const dailyPlaylist = useMemo(
@@ -103,6 +105,12 @@ export default function HomeView({
     [allLocalPlaylists, accountScope],
   );
   const dailyPlaylistId = dailyDiscoveriesPlaylistId(accountScope);
+  const weeklyPlaylists = useMemo(
+    () => (["weekly-discovery", "release-radar"] as const)
+      .map((kind) => allLocalPlaylists.find((playlist) => playlist.managed === kind && playlist.ownerUserId === accountScope))
+      .filter((playlist): playlist is NonNullable<typeof playlist> => Boolean(playlist && playlist.tracks.length > 0)),
+    [allLocalPlaylists, accountScope],
+  );
   const { data: homeFeed } = useSWR<{ greeting: string; sections: HomeSection[] }>("home");
   const { data: playlists } = useSWR(`my-playlists:${uk}`, myPlaylistsFetcher);
   const { data: topArtists } = useSWR(`top-artists:${uk}`, () => top<SpArtist>("artists"));
@@ -367,6 +375,14 @@ export default function HomeView({
         </form>
       </div>
 
+      {privateSession && (
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-sky-300/30 bg-sky-400/10 px-4 py-3 text-sm" role="status">
+          <span aria-hidden>🔒</span>
+          <span className="min-w-0 flex-1"><b>Sesión privada.</b> Lo que escuches no cuenta para tus gustos ni tu historial.</span>
+          <button type="button" onClick={() => setPrivateSession(false)} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20">Terminar</button>
+        </div>
+      )}
+
       <div className="stagger mb-10 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <QuickTile
           image={null}
@@ -506,18 +522,36 @@ export default function HomeView({
           <span className="block text-sm font-extrabold">Explorar</span>
           <span className="block text-xs text-sub">Desliza y escucha el gancho de canciones nuevas para ti</span>
         </span>
-        <span className="text-[10px] font-black uppercase tracking-wider text-fuchsia-200">Abrir</span>
+        <span className="text-[11px] font-black uppercase tracking-wider text-fuchsia-200">Abrir</span>
       </button>
 
-      <HomeMixes />
+      {weeklyPlaylists.length > 0 && (
+        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {weeklyPlaylists.map((playlist) => (
+            <div key={playlist.id} className={`flex items-center gap-3 rounded-2xl border border-white/10 p-3 ${playlist.managed === "release-radar" ? "bg-gradient-to-r from-amber-500/20 to-rose-500/10" : "bg-gradient-to-r from-emerald-500/20 to-sky-500/10"}`}>
+              <button type="button" onClick={() => navigate({ type: "playlist", id: playlist.id })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <Cover src={playlist.image} alt="" className="h-16 w-16 shrink-0" rounded="rounded-lg" />
+                <span className="min-w-0">
+                  <span className="block truncate text-base font-extrabold">{playlist.name}</span>
+                  <span className="block truncate text-xs text-sub">
+                    {playlist.managed === "release-radar" ? "Lo nuevo de tus artistas" : "Nuevas para ti"} · {playlist.tracks.length} canciones · se renueva el lunes
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Reproducir ${playlist.name}`}
+                onClick={() => player.play(playlist.tracks, 0, playlist.id)}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green text-black hover:scale-105"
+              >
+                <Play className="h-5 w-5 fill-current" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <HomeExperiences
-        seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}
-        spotifyPlaylists={playlists ?? []}
-        localPlaylists={localPlaylists}
-        onRecognized={onRecognized}
-        onOpenHistory={() => navigate({ type: "history" })}
-      />
+      <HomeMixes />
 
       {/* DJ Livi · IA Musical personalizada según gustos y clima/tema + Chat */}
       <DjLiviHomeSection
@@ -800,6 +834,15 @@ export default function HomeView({
           </CardGrid>
         </section>
       )}
+
+      {/* Experiencias de ONDA al final: primero tu música. */}
+      <HomeExperiences
+        seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}
+        spotifyPlaylists={playlists ?? []}
+        localPlaylists={localPlaylists}
+        onRecognized={onRecognized}
+        onOpenHistory={() => navigate({ type: "history" })}
+      />
     </div>
   );
 }

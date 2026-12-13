@@ -20,6 +20,7 @@ import {
   spotuiGetRecentlyPlayed,
   spotuiGetTopArtists,
   spotuiGetTopTracks,
+  spotuiGetTrackCredits,
   spotuiGetTrackRadio,
   spotuiModifyLibrary,
   spotuiSearch,
@@ -340,6 +341,11 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     if (req.method === "GET" && path[0] === "track-radio" && path[1]) {
       const tracks = await spotuiGetTrackRadio(session.token, path[1]);
       return jsonRes({ tracks });
+    }
+
+    // 9b. Créditos de la canción (spclient track-credits-view)
+    if (req.method === "GET" && path[0] === "track-credits" && path[1]) {
+      return jsonRes(await spotuiGetTrackCredits(session.token, path[1]));
     }
 
     // 10. Letras sincronizadas oficiales de Spotify (spclient color-lyrics)

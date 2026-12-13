@@ -5,7 +5,8 @@ import {
   createTournament, currentMatch, duelLeaders, duelPool, getBlindDuelClipWindow, pickDuelPair,
   readDuelStats, recordDuelVote, tournamentChampion, voteInTournament,
 } from "@/lib/blind-duel";
-import { cleanDjTracks, dominantArtist, readRecentDjSongs, refineDjPrompt, rememberDjSongs } from "@/lib/dj-session";
+import { cleanDjTracks, dominantArtist, readRecentDjSongs, refinementMessage, rememberDjSongs } from "@/lib/dj-session";
+import { applyRefinement, isDjRefinement, refinementQueries } from "@/lib/dj-refine";
 import { readListeningControls, setAllowExplicit } from "@/lib/listening-controls";
 import type { Track } from "@/lib/types";
 
@@ -82,17 +83,32 @@ describe("DJ Livi", () => {
     expect(out.map((x) => x.key)).toEqual(["c", "a", "b"]);
   });
 
-  it("los ajustes rehacen la petición sin acumularse", () => {
-    const once = refineDjPrompt("reguetón para entrenar", "calmer");
-    expect(once).toBe("reguetón para entrenar (ajuste: pero más tranquilo y suave)");
-    expect(refineDjPrompt(once, "artist", "Karol G")).toBe("reguetón para entrenar (ajuste: con más canciones de Karol G y artistas parecidos)");
+  it("los ajustes viajan como opción aparte (la petición no se reescribe)", () => {
+    expect(refinementMessage("calmer")).toBe("Ajuste: más tranquilo");
+    expect(refinementMessage("artist", "Karol G")).toBe("Ajuste: más de Karol G");
     expect(dominantArtist([t("1", "X"), t("2", "Y"), t("3", "X")])).toBe("X");
     expect(dominantArtist([t("1"), t("2")])).toBeNull();
+    const source = readFileSync("src/components/DjLivi.tsx", "utf8");
+    expect(source).toContain("refinement: refinement.id, refinementArtist: refinement.artist");
+    expect(source).not.toContain("(ajuste:");
+  });
+
+  it("el servidor adapta la selección: intercala lo del ajuste y «solo descubrimientos» quita favoritas", () => {
+    expect(isDjRefinement("calmer")).toBe(true);
+    expect(isDjRefinement("clasica")).toBe(false);
+    expect(refinementQueries("calmer", ["Bad Bunny"])).toContain("Bad Bunny acoustic");
+    expect(refinementQueries("artist", [], "Feid")[0]).toBe("Feid");
+    const base = [t("b1"), t("b2"), t("b3")];
+    const extra = [t("e1"), t("e2"), t("b1")];
+    expect(applyRefinement("calmer", base, extra, [], 5).map((x) => x.key)).toEqual(["e1", "e2", "b1", "b2", "b3"]);
+    expect(applyRefinement("new", base, [], [t("b2")], 5).map((x) => x.key)).toEqual(["b1", "b3"]);
+    const focus = applyRefinement("artist", [t("x", "Otro"), t("y", "Feid")], [t("z", "Feid")], [], 3, "Feid");
+    expect(focus.map((x) => x.key)).toEqual(["z", "y", "x"]);
   });
 
   it("la vista previa ofrece los ajustes y las selecciones pasan por la limpieza", () => {
     const source = readFileSync("src/components/DjLivi.tsx", "utf8");
-    expect(source).toContain('aria-label="Ajustar la selección"');
+    expect(readFileSync("src/components/DjSelectionPreview.tsx", "utf8")).toContain('aria-label="Ajustar la selección"');
     expect(source).toContain("data.tracks = cleanDjSelection(data.tracks, personalTop);");
     expect(source.match(/rememberDjSongs\(/g)?.length).toBeGreaterThanOrEqual(3);
   });

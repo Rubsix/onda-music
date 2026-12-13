@@ -438,6 +438,11 @@ public final class OndaPlugin extends Plugin {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         service(call, current -> { current.setYouTubeMode(enabled); call.resolve(); });
     }
+    /** Ahorro de datos: off | cellular | always. */
+    @PluginMethod public void setDataSaver(PluginCall call) {
+        DataSaver.setMode(getContext(), call.getString("mode", DataSaver.OFF));
+        call.resolve();
+    }
     @PluginMethod public void setListeningControls(PluginCall call) {
         JSObject controls = call.getObject("controls");
         service(call, current -> { current.setListeningControls(controls); call.resolve(); });

@@ -205,7 +205,7 @@ function TasteRadarPanel({
           ["Días activos", radar.activeDays],
         ].map(([label, count]) => (
           <div key={label} className="rounded-2xl border border-white/[0.07] bg-black/20 p-3">
-            <p className="text-[10px] font-semibold text-sub">{label}</p>
+            <p className="text-[11px] font-semibold text-sub">{label}</p>
             <p className="mt-1 text-2xl font-black tabular-nums">{Number(count).toLocaleString("es-CO")}</p>
           </div>
         ))}
@@ -224,17 +224,17 @@ function TasteRadarPanel({
                 <div className="space-y-3">
                   {radar.topArtists.slice(0, 10).map((artist, index) => (
                     <div key={artist.id} className="grid grid-cols-[22px_minmax(0,1fr)_32px] items-center gap-2">
-                      <span className="text-[10px] font-black text-green-hi">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="text-[11px] font-black text-green-hi">{String(index + 1).padStart(2, "0")}</span>
                       <div className="min-w-0">
                         <div className="mb-1 flex items-center justify-between gap-2">
                           <span className="truncate text-xs font-bold">{artist.name}</span>
-                          <span className="shrink-0 text-[10px] tabular-nums text-sub">{artist.plays}×</span>
+                          <span className="shrink-0 text-[11px] tabular-nums text-sub">{artist.plays}×</span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                           <div className="h-full rounded-full bg-gradient-to-r from-cyan-300/70 to-green-hi transition-[width]" style={{ width: `${Math.max(8, Math.round((artist.plays / maxArtistPlays) * 100))}%` }} />
                         </div>
                       </div>
-                      <span className="text-right text-[9px] text-white/35">{dateLabel(artist.lastPlayedAt)}</span>
+                      <span className="text-right text-[11px] text-white/35">{dateLabel(artist.lastPlayedAt)}</span>
                     </div>
                   ))}
                 </div>
@@ -248,8 +248,8 @@ function TasteRadarPanel({
                   {radar.topTracks.slice(0, 10).map(({ track, plays }) => (
                     <div key={track.key} className="flex min-w-0 items-center gap-2.5">
                       <Cover src={track.image} alt="" className="h-9 w-9 shrink-0 rounded-md" />
-                      <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{track.title}</p><p className="truncate text-[10px] text-sub">{artistLine(track)}</p></div>
-                      <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-1 text-[9px] font-bold text-white/65">{plays}×</span>
+                      <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{track.title}</p><p className="truncate text-[11px] text-sub">{artistLine(track)}</p></div>
+                      <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-1 text-[11px] font-bold text-white/65">{plays}×</span>
                     </div>
                   ))}
                 </div>
@@ -260,15 +260,15 @@ function TasteRadarPanel({
           <div className="mt-4 rounded-2xl border border-green-hi/15 bg-green-hi/[0.045] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-green-hi"><Sparkles className="h-3.5 w-3.5" /> Artistas nuevos en tu historial</h3>
-              <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[10px] font-bold text-white/65">{radar.newArtists.length} {radar.newArtists.length === 1 ? "descubrimiento" : "descubrimientos"}</span>
+              <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-bold text-white/65">{radar.newArtists.length} {radar.newArtists.length === 1 ? "descubrimiento" : "descubrimientos"}</span>
             </div>
             {radar.newArtists.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 {radar.newArtists.slice(0, 8).map((artist) => (
                   <span key={`${artist.id ?? artist.name}-${artist.firstListenedAt}`} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-2 text-xs font-semibold">
-                    <span className="grid h-6 w-6 place-items-center rounded-full bg-cyan-200/10 text-[10px] font-black text-cyan-100">{artist.name.slice(0, 1).toLocaleUpperCase("es-CO")}</span>
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-cyan-200/10 text-[11px] font-black text-cyan-100">{artist.name.slice(0, 1).toLocaleUpperCase("es-CO")}</span>
                     <span>{artist.name}</span>
-                    <span className="text-[9px] font-medium text-white/40">{dateLabel(artist.firstListenedAt)}</span>
+                    <span className="text-[11px] font-medium text-white/40">{dateLabel(artist.firstListenedAt)}</span>
                   </span>
                 ))}
               </div>
@@ -276,7 +276,7 @@ function TasteRadarPanel({
           </div>
         </>
       )}
-      <p className="mt-4 border-t border-white/[0.07] pt-3 text-[10px] leading-relaxed text-white/40">Este radar usa las escuchas registradas por ONDA en este navegador y marca la primera escucha que quedó registrada para cada artista. No modifica tus playlists de Spotify.</p>
+      <p className="mt-4 border-t border-white/[0.07] pt-3 text-[11px] leading-relaxed text-white/40">Este radar usa las escuchas registradas por ONDA en este navegador y marca la primera escucha que quedó registrada para cada artista. No modifica tus playlists de Spotify.</p>
     </section>
   );
 }
@@ -299,7 +299,7 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
           <h2 className="mt-1 text-xl font-extrabold">Estadísticas personales</h2>
           <p className="mt-1 text-xs text-sub">Cálculos privados a partir de las reproducciones registradas en este navegador.</p>
         </div>
-        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[10px] font-bold text-sub">Hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes</span>
+        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">Hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes</span>
       </div>
 
       {entries.length === 0 ? (
@@ -316,7 +316,7 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
               ["Días activos", stats.activeDays],
             ].map(([label, count]) => (
               <div key={label} className="rounded-2xl border border-white/[0.07] bg-black/20 p-3">
-                <p className="text-[10px] font-semibold text-sub">{label}</p>
+                <p className="text-[11px] font-semibold text-sub">{label}</p>
                 <p className="mt-1 text-2xl font-black tabular-nums">{Number(count).toLocaleString("es-CO")}</p>
               </div>
             ))}
@@ -328,7 +328,7 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
                 {stats.weekdayCounts.map((count, index) => (
                   <div key={weekdayNames[index]} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${count} ${count === 1 ? "reproducción" : "reproducciones"}`}>
                     <span className="w-full max-w-8 rounded-t-md bg-gradient-to-t from-green/45 to-green-hi/90 transition-[height]" style={{ height: `${Math.max(5, (count / maxWeekday) * 100)}%` }} />
-                    <span className="text-[9px] text-sub">{weekdayNames[index]}</span>
+                    <span className="text-[11px] text-sub">{weekdayNames[index]}</span>
                   </div>
                 ))}
               </div>
@@ -336,18 +336,18 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {stats.topTracks[0] && (
                 <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-black/15 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-sub">Canción más repetida</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-sub">Canción más repetida</p>
                   <div className="mt-2 flex min-w-0 items-center gap-2">
                     <Cover src={stats.topTracks[0].track.image} alt="" className="h-10 w-10 shrink-0 rounded-md" />
-                    <div className="min-w-0"><p className="truncate text-xs font-bold">{stats.topTracks[0].track.title}</p><p className="text-[10px] text-green-hi">{stats.topTracks[0].plays} escuchas</p></div>
+                    <div className="min-w-0"><p className="truncate text-xs font-bold">{stats.topTracks[0].track.title}</p><p className="text-[11px] text-green-hi">{stats.topTracks[0].plays} escuchas</p></div>
                   </div>
                 </div>
               )}
               {stats.topArtists[0] && (
                 <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-black/15 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-sub">Artista más escuchado</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-sub">Artista más escuchado</p>
                   <p className="mt-3 truncate text-sm font-extrabold">{stats.topArtists[0].name}</p>
-                  <p className="mt-1 text-[10px] text-green-hi">{stats.topArtists[0].plays} reproducciones registradas</p>
+                  <p className="mt-1 text-[11px] text-green-hi">{stats.topArtists[0].plays} reproducciones registradas</p>
                 </div>
               )}
             </div>
@@ -410,8 +410,8 @@ function ListeningCalendarPanel({ archive }: { archive: ListeningArchiveSnapshot
           <p className="mt-1 text-xs text-sub">Resumen local de hasta cinco años; la lista detallada conserva las {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas más recientes.</p>
         </div>
         <div className="flex gap-2">
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[10px] font-bold text-sub">{activity.totalPlays.toLocaleString("es-CO")} reproducciones</span>
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[10px] font-bold text-sub">{activity.activeDays} días activos</span>
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">{activity.totalPlays.toLocaleString("es-CO")} reproducciones</span>
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">{activity.activeDays} días activos</span>
         </div>
       </div>
 
@@ -419,7 +419,7 @@ function ListeningCalendarPanel({ archive }: { archive: ListeningArchiveSnapshot
         <div className="min-w-0 rounded-2xl border border-white/[0.07] bg-black/15 p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-white/80"><Flame className="h-4 w-4 text-orange-300" />Racha actual {activity.currentStreak} {activity.currentStreak === 1 ? "día" : "días"}</div>
-            <span className="text-[10px] text-sub">Récord: {activity.longestStreak} días</span>
+            <span className="text-[11px] text-sub">Récord: {activity.longestStreak} días</span>
           </div>
           <div className="no-scrollbar overflow-x-auto pb-2">
             <div className="grid w-max grid-flow-col grid-rows-7 gap-1" aria-label="Actividad de escucha diaria">
@@ -428,17 +428,17 @@ function ListeningCalendarPanel({ archive }: { archive: ListeningArchiveSnapshot
               ))}
             </div>
           </div>
-          <div className="mt-2 flex items-center justify-between text-[9px] text-sub"><span>Hace un año</span><span>Más actividad</span><span>Última escucha registrada</span></div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-sub"><span>Hace un año</span><span>Más actividad</span><span>Última escucha registrada</span></div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.07] bg-black/15 p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold text-white/80">Resumen mensual</p>
-              <p className="mt-1 text-[10px] text-sub">{selected ? `${selected.plays} escuchas · ${monthActiveDays} días activos` : "Todavía sin datos mensuales"}</p>
+              <p className="mt-1 text-[11px] text-sub">{selected ? `${selected.plays} escuchas · ${monthActiveDays} días activos` : "Todavía sin datos mensuales"}</p>
             </div>
             {archive.months.length > 1 && (
-              <select value={monthKey} onChange={(event) => setSelectedMonth(event.target.value)} aria-label="Elegir mes del resumen" className="max-w-36 rounded-lg border border-white/10 bg-panel px-2 py-1.5 text-[10px] text-white outline-none">
+              <select value={monthKey} onChange={(event) => setSelectedMonth(event.target.value)} aria-label="Elegir mes del resumen" className="max-w-36 rounded-lg border border-white/10 bg-panel px-2 py-1.5 text-[11px] text-white outline-none">
                 {archive.months.map((month) => <option key={month.month} value={month.month} className="bg-panel">{monthLabel(month.month)}</option>)}
               </select>
             )}
@@ -448,8 +448,8 @@ function ListeningCalendarPanel({ archive }: { archive: ListeningArchiveSnapshot
               {selected.tracks.slice(0, 10).map(({ track, plays }) => (
                 <button key={track.key} type="button" onClick={() => player.play([track], 0, "listening-archive")} className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-white/[0.06]">
                   <Cover src={track.image} alt="" className="h-8 w-8 shrink-0 rounded-md" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{track.title}</span><span className="block truncate text-[9px] text-sub">{artistLine(track)}</span></span>
-                  <span className="text-[10px] font-bold text-green-hi">{plays}×</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(track)}</span></span>
+                  <span className="text-[11px] font-bold text-green-hi">{plays}×</span>
                 </button>
               ))}
             </div>
@@ -481,11 +481,11 @@ function SmartPlaylistsSection({
           <article key={idea.id} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-card/70 p-4 text-white">
             <div className="flex items-start justify-between gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green/15 text-green-hi"><ListMusic className="h-5 w-5" /></div>
-              <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold text-sub">{idea.tracks.length} canciones</span>
+              <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-sub">{idea.tracks.length} canciones</span>
             </div>
             <h3 className="mt-4 text-base font-extrabold text-white">{idea.name}</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-sub">{idea.description}</p>
-            <p className="mt-3 truncate text-[10px] text-white/50">
+            <p className="mt-3 truncate text-[11px] text-white/50">
               {idea.tracks.slice(0, 3).map((track) => track.title).join(" · ")}
             </p>
             <button
@@ -648,7 +648,7 @@ export default function TasteView({
                         <Cover src={a.image} alt={a.name} className="h-24 w-24" rounded="rounded-none" />
                       </div>
                       {i === 0 && (
-                        <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-full bg-green px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-black">
+                        <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-full bg-green px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-black">
                           #1
                         </span>
                       )}
@@ -660,7 +660,7 @@ export default function TasteView({
                         style={{ width: `${Math.max(8, Math.round((a.score / maxScore) * 100))}%` }}
                       />
                     </div>
-                    <p className="mt-1.5 text-center text-[10px] font-semibold uppercase tracking-wide text-sub/70">
+                    <p className="mt-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-sub/70">
                       {SOURCE_LABEL[a.source]}
                     </p>
                   </button>

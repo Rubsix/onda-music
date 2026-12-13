@@ -205,6 +205,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        DataSaver.init(this); // el ahorro de datos se lee de preferencias aunque la UI no esté abierta
         prefs = getSharedPreferences("onda-player", MODE_PRIVATE);
         // La cola (hasta 10.000 canciones en JSON) vive en su propio archivo: SharedPreferences
         // reescribe el archivo completo en cada apply(), y el guardado de posición cada 5 s

@@ -152,7 +152,7 @@ export default function QueueView() {
             <div className="min-w-0 flex-1"><p className="font-bold">Pista {label}</p><p className="text-sm text-sub">La identidad se revela después de votar.</p></div>
             <button type="button" onClick={p.toggle} aria-label={p.paused ? "Reproducir" : "Pausar"} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green text-black">{p.paused ? <Play className="h-5 w-5 fill-current" /> : <span className="flex gap-1"><span className="h-4 w-1.5 rounded-sm bg-current" /><span className="h-4 w-1.5 rounded-sm bg-current" /></span>}</button>
           </div>
-          <div className="mt-5 flex items-center gap-3 text-[10px] tabular-nums text-sub"><span>{msToTime(positionMs)}</span><div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-green" style={{ width: `${seekRatio * 100}%` }} /></div><span>{msToTime(durationMs)}</span></div>
+          <div className="mt-5 flex items-center gap-3 text-[11px] tabular-nums text-sub"><span>{msToTime(positionMs)}</span><div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-green" style={{ width: `${seekRatio * 100}%` }} /></div><span>{msToTime(durationMs)}</span></div>
         </section>
       </div>
     );
@@ -256,11 +256,11 @@ export default function QueueView() {
                 </p>
                 <p className="truncate text-sm text-sub">{artistLine(current)}</p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span className="text-[10px] tabular-nums text-sub">{msToTime(positionMs)}</span>
+                  <span className="text-[11px] tabular-nums text-sub">{msToTime(positionMs)}</span>
                   <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
                     <div className="h-full rounded-full bg-green" style={{ width: `${seekRatio * 100}%` }} />
                   </div>
-                  <span className="text-[10px] tabular-nums text-sub">{msToTime(durationMs)}</span>
+                  <span className="text-[11px] tabular-nums text-sub">{msToTime(durationMs)}</span>
                 </div>
               </div>
               <button

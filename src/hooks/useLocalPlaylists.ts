@@ -36,7 +36,7 @@ export interface CustomPlaylist {
   /** Playlist remota de Spotify habilitada para edición por otras personas. */
   collaborative?: boolean;
   /** Playlists administradas por ONDA (no editables ni sincronizables). */
-  managed?: "daily-discoveries";
+  managed?: ManagedPlaylistKind;
   /** Perfil local propietario; se usa para separar listas entre cuentas del navegador. */
   ownerUserId?: string;
   /** Día local en que se generó por última vez una selección diaria. */
@@ -113,7 +113,7 @@ function hydratePlaylists() {
         // temáticos, insignias de recomendación) no son parte de la playlist
         // guardada; limpiarlas aquí repara también los datos ya contaminados.
         // La insignia «Descubrimiento diario» sí es parte de esa lista gestionada.
-        const tracks = pl.managed === "daily-discoveries" ? (pl.tracks ?? []) : (pl.tracks ?? []).map(stripPlaybackTags);
+        const tracks = pl.managed ? (pl.tracks ?? []) : (pl.tracks ?? []).map(stripPlaybackTags);
         playlistsMap.set(pl.id, { ...pl, tracks });
       }
     }
@@ -264,7 +264,7 @@ async function refreshDuePlaylists(): Promise<void> {
     hydrate();
     const due = Array.from(playlistsMap.values()).filter(
       (playlist) =>
-        playlist.managed !== "daily-discoveries" &&
+        !playlist.managed &&
         Boolean(playlist.autoRefresh) &&
         isPlaylistRefreshDue(playlist.autoRefresh, now),
     );
@@ -362,6 +362,63 @@ async function refreshDuePlaylists(): Promise<void> {
     refreshCheckPromise = null;
   });
   return refreshCheckPromise;
+}
+
+/** Playlists que arma ONDA sola (no editables ni sincronizables). */
+export type ManagedPlaylistKind = "daily-discoveries" | "release-radar" | "weekly-discovery";
+
+const MANAGED_COPY: Record<Exclude<ManagedPlaylistKind, "daily-discoveries">, { name: string; slug: string; size: number; describe: (on: string) => string }> = {
+  "release-radar": {
+    name: "Radar de novedades",
+    slug: "release_radar",
+    size: 40,
+    describe: (on) => `Lo nuevo de los artistas que sigues y escuchas. Semana del ${on}; se renueva cada lunes al abrir ONDA.`,
+  },
+  "weekly-discovery": {
+    name: "Descubrimiento semanal",
+    slug: "weekly_discovery",
+    size: 30,
+    describe: (on) => `30 canciones nuevas para ti, sin nada de Tus me gusta. Semana del ${on}; se renueva cada lunes.`,
+  },
+};
+
+export function managedPlaylistId(kind: Exclude<ManagedPlaylistKind, "daily-discoveries">, userId: string): string {
+  return `local_pl_${MANAGED_COPY[kind].slug}_${encodeURIComponent(userId || "anonymous")}`;
+}
+
+export function getManagedPlaylist(kind: Exclude<ManagedPlaylistKind, "daily-discoveries">, userId: string): CustomPlaylist | null {
+  const playlist = getLocalPlaylistById(managedPlaylistId(kind, userId));
+  return playlist?.managed === kind && playlist.ownerUserId === userId ? playlist : null;
+}
+
+/** Crea o reemplaza una selección semanal (Radar / Descubrimiento) sin escribir en Spotify. */
+export function saveManagedPlaylist(
+  kind: Exclude<ManagedPlaylistKind, "daily-discoveries">,
+  userId: string,
+  refreshedOn: string,
+  tracks: Track[],
+): CustomPlaylist | null {
+  hydrate();
+  if (tracks.length === 0) return getManagedPlaylist(kind, userId);
+  const copy = MANAGED_COPY[kind];
+  const id = managedPlaylistId(kind, userId);
+  const previous = playlistsMap.get(id);
+  const next: CustomPlaylist = {
+    id,
+    managed: kind,
+    ownerUserId: userId,
+    refreshedOn,
+    spotifySync: "local-only",
+    name: copy.name,
+    description: copy.describe(refreshedOn),
+    image: tracks.find((track) => track.image)?.image ?? null,
+    tracks: tracks.slice(0, copy.size),
+    createdAt: previous?.createdAt ?? new Date().toISOString(),
+  };
+  playlistsMap.set(id, next);
+  persist();
+  emit();
+  return next;
 }
 
 /** Crea o reemplaza la selección local diaria sin escribir en Spotify. */

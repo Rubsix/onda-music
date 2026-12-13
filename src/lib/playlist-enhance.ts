@@ -7,6 +7,7 @@
  * El estado (encendido/apagado) se recuerda por playlist en este dispositivo.
  */
 
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 import { useEffect, useState } from "react";
 import type { Track } from "@/lib/types";
 
@@ -50,12 +51,25 @@ export function isEnhanced(playlistId: string): boolean {
   return readAll()[playlistId] === true;
 }
 
+/** Playlists con «Mejorar» encendido (para la nube). */
+export function getEnhancedIds(): string[] {
+  return Object.keys(readAll()).filter((id) => readAll()[id] === true);
+}
+
+/** Sustituye la lista entera (al aplicar la copia de la nube). */
+export function replaceEnhancedIds(ids: readonly string[]): void {
+  const all = Object.fromEntries(ids.map((id) => [id, true]));
+  try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch { /* almacenamiento lleno */ }
+  listeners.forEach((listener) => listener());
+}
+
 export function setEnhanced(playlistId: string, on: boolean): void {
   const all = readAll();
   if (on) all[playlistId] = true;
   else delete all[playlistId];
   try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch { /* almacenamiento lleno */ }
   listeners.forEach((listener) => listener());
+  announceMusicDataChanged();
 }
 
 export function useEnhanced(playlistId: string): boolean {

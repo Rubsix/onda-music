@@ -70,13 +70,22 @@ export default function ExploreView({ navigate }: { navigate: (v: View) => void 
     if (!track || muted) return;
     const p = playerRef.current;
     p.play([track], 0, EXPLORE_CONTEXT);
+    // Precarga las 2 siguientes: al deslizar el audio ya está resuelto.
+    for (const next of feed.slice(active + 1, active + 3)) p.prefetch(next);
     const target = exploreHookMs(track.durationMs);
-    const timer = window.setTimeout(() => {
-      if (playerRef.current.current?.key === track.key && target > 0) playerRef.current.seek(target);
-    }, 900);
+    // Salta al gancho en cuanto empieza a sonar (no con una espera fija).
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const now = playerRef.current;
+      if (now.current?.key !== track.key || Date.now() - started > 8_000) { window.clearInterval(timer); return; }
+      if (!now.paused && target > 0) {
+        now.seek(target);
+        window.clearInterval(timer);
+      }
+    }, 150);
     // Cerca del final del feed: traer más.
     if (active >= feed.length - 3 && !loading) void load(true);
-    return () => window.clearTimeout(timer);
+    return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, feed[active]?.key, muted]);
 

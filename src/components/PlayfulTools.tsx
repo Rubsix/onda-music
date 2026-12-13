@@ -62,7 +62,7 @@ export default function PlayfulTools({
         <h2 className="mt-1 text-xl font-extrabold">Descubre, compara y juega</h2>
       </div>
       <div role="tablist" aria-label="Experiencias musicales" className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {options.map((option) => <button key={option.id} type="button" role="tab" aria-selected={tab === option.id} onClick={() => setTab(option.id)} className={`shrink-0 rounded-2xl border px-3 py-2 text-left transition-colors ${tab === option.id ? "border-cyan-100/35 bg-cyan-100/[0.09]" : "border-white/[0.07] bg-black/15 hover:bg-white/[0.05]"}`}><span className="block text-xs font-extrabold">{option.title}</span><span className="mt-0.5 block text-[9px] text-sub">{option.description}</span></button>)}
+        {options.map((option) => <button key={option.id} type="button" role="tab" aria-selected={tab === option.id} onClick={() => setTab(option.id)} className={`shrink-0 rounded-2xl border px-3 py-2 text-left transition-colors ${tab === option.id ? "border-cyan-100/35 bg-cyan-100/[0.09]" : "border-white/[0.07] bg-black/15 hover:bg-white/[0.05]"}`}><span className="block text-xs font-extrabold">{option.title}</span><span className="mt-0.5 block text-[11px] text-sub">{option.description}</span></button>)}
       </div>
       {tab === "swipe" && <SwipeDiscovery tracks={tracks} />}
       {tab === "match" && <TasteMatch />}
@@ -147,11 +147,11 @@ function SwipeDiscovery({ tracks }: { tracks: Track[] }) {
             className="mx-auto w-40 cursor-grab select-none transition-transform active:cursor-grabbing md:w-44"
           >
             <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-xl" rounded="rounded-2xl" />
-            <p className="mt-2 text-center text-[10px] font-bold text-white/50">{index + 1} / {batch.length}</p>
+            <p className="mt-2 text-center text-[11px] font-bold text-white/50">{index + 1} / {batch.length}</p>
           </div>
           <div className="min-w-0">
             <p className="text-lg font-extrabold">{current.title}</p><p className="mt-1 text-sm text-sub">{artistLine(current)}</p>
-            <p className="mt-3 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.04] px-3 py-2 text-[10px] leading-relaxed text-cyan-50/75">La selección aprende de tus respuestas. Si te interesa, se guarda como señal en tu perfil local y se añade a la cola de ONDA; no publica nada en Spotify.</p>
+            <p className="mt-3 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.04] px-3 py-2 text-[11px] leading-relaxed text-cyan-50/75">La selección aprende de tus respuestas. Si te interesa, se guarda como señal en tu perfil local y se añade a la cola de ONDA; no publica nada en Spotify.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => vote("less")} className={smallButton}><ArrowLeft className="h-3.5 w-3.5" /> Pasar</button>
               <button type="button" onClick={() => vote("more")} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-green px-3 py-2 text-[11px] font-extrabold text-black"><ThumbsUp className="h-3.5 w-3.5" /> Me interesa</button>
@@ -164,7 +164,7 @@ function SwipeDiscovery({ tracks }: { tracks: Track[] }) {
           <p className="text-xs text-sub">{batch.length && index >= batch.length ? "¡Terminaste la tanda! Carga otra para seguir explorando." : "Carga una tanda personalizada y descubre canciones sin salir de ONDA."}</p>
           {error && <p role="alert" className="mt-2 text-xs text-amber-200">{error}</p>}
           {!loading && <button type="button" onClick={() => void loadBatch()} disabled={candidates.length === 0} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cyan-100 px-4 py-2 text-xs font-extrabold text-black disabled:opacity-50"><Sparkles className="h-3.5 w-3.5" /> Probar descubrimientos</button>}
-          {candidates.length === 0 && <p className="mt-2 text-[10px] text-white/40">Escucha algunas canciones primero para que ONDA pueda recomendarte algo.</p>}
+          {candidates.length === 0 && <p className="mt-2 text-[11px] text-white/40">Escucha algunas canciones primero para que ONDA pueda recomendarte algo.</p>}
         </div>
       )}
     </div>
@@ -221,22 +221,22 @@ function TasteMatch() {
           <h3 className="flex items-center gap-2 text-sm font-extrabold"><Users className="h-4 w-4 text-fuchsia-200" /> Tu match musical</h3>
           <p className="mt-1 text-[11px] leading-relaxed text-sub">Comparen artistas y canciones favoritas. El código solo contiene nombres de música —sin correo, usuario ni datos de Spotify— y se comparte cuando tú lo copias.</p>
           <button type="button" onClick={() => void copyCode()} disabled={!ownProfile.artists.length && !ownProfile.tracks.length} className={`${smallButton} mt-3`}><Clipboard className="h-3.5 w-3.5" />{copied ? "Código copiado" : "Copiar mi código"}</button>
-          {(ownProfile.artists.length > 0 || ownProfile.tracks.length > 0) && <details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-white/50 hover:text-white/75">Ver o copiar el código manualmente</summary><textarea readOnly value={code} aria-label="Mi código de match musical" rows={3} className="mt-2 w-full rounded-xl border border-white/10 bg-black/25 p-2 font-mono text-[9px] text-white/70" /></details>}
-          {error && <p role="alert" className="mt-2 text-[10px] text-amber-200">{error}</p>}
+          {(ownProfile.artists.length > 0 || ownProfile.tracks.length > 0) && <details className="mt-2"><summary className="cursor-pointer text-[11px] font-semibold text-white/50 hover:text-white/75">Ver o copiar el código manualmente</summary><textarea readOnly value={code} aria-label="Mi código de match musical" rows={3} className="mt-2 w-full rounded-xl border border-white/10 bg-black/25 p-2 font-mono text-[11px] text-white/70" /></details>}
+          {error && <p role="alert" className="mt-2 text-[11px] text-amber-200">{error}</p>}
         </div>
         <div>
           <label htmlFor="onda-match-code" className="text-[11px] font-bold text-white/80">Pega el código de otra persona</label>
-          <textarea id="onda-match-code" value={friendCode} onChange={(event) => setFriendCode(event.target.value.slice(0, 12_000))} rows={3} placeholder="ONDA-MATCH1:…" className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-black/25 p-3 font-mono text-[10px] text-white outline-none placeholder:text-white/30 focus:border-fuchsia-200/40" />
+          <textarea id="onda-match-code" value={friendCode} onChange={(event) => setFriendCode(event.target.value.slice(0, 12_000))} rows={3} placeholder="ONDA-MATCH1:…" className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-black/25 p-3 font-mono text-[11px] text-white outline-none placeholder:text-white/30 focus:border-fuchsia-200/40" />
           <button type="button" onClick={compare} disabled={!friendCode.trim()} className="mt-2 rounded-full bg-fuchsia-200 px-4 py-2 text-[11px] font-extrabold text-black disabled:opacity-45">Ver nuestro match</button>
         </div>
       </div>
       {result && <div role="status" className="mt-4 rounded-2xl border border-fuchsia-200/15 bg-fuchsia-200/[0.05] p-4">
-        <div className="flex flex-wrap items-center gap-3"><span className="text-3xl font-black text-fuchsia-100">{result.score}%</span><div><p className="text-xs font-extrabold">Compatibilidad musical (por diversión)</p><p className="mt-0.5 text-[10px] text-sub">{result.sharedArtists.length} artistas y {result.sharedTracks.length} canciones en común</p></div></div>
-        {result.sharedArtists.length > 0 && <p className="mt-3 text-[10px] text-white/75"><b>Artistas en común:</b> {result.sharedArtists.join(", ")}</p>}
-        {result.sharedTracks.length > 0 && <p className="mt-1 text-[10px] text-white/65"><b>Canciones:</b> {result.sharedTracks.map((track) => `${track.title} · ${track.artist}`).join("; ")}</p>}
-        {!result.sharedArtists.length && !result.sharedTracks.length && <p className="mt-2 text-[10px] text-white/60">Todavía no tienen coincidencias. ¡Buen pretexto para pasarse música!</p>}
+        <div className="flex flex-wrap items-center gap-3"><span className="text-3xl font-black text-fuchsia-100">{result.score}%</span><div><p className="text-xs font-extrabold">Compatibilidad musical (por diversión)</p><p className="mt-0.5 text-[11px] text-sub">{result.sharedArtists.length} artistas y {result.sharedTracks.length} canciones en común</p></div></div>
+        {result.sharedArtists.length > 0 && <p className="mt-3 text-[11px] text-white/75"><b>Artistas en común:</b> {result.sharedArtists.join(", ")}</p>}
+        {result.sharedTracks.length > 0 && <p className="mt-1 text-[11px] text-white/65"><b>Canciones:</b> {result.sharedTracks.map((track) => `${track.title} · ${track.artist}`).join("; ")}</p>}
+        {!result.sharedArtists.length && !result.sharedTracks.length && <p className="mt-2 text-[11px] text-white/60">Todavía no tienen coincidencias. ¡Buen pretexto para pasarse música!</p>}
       </div>}
-      {!ownProfile.artists.length && !ownProfile.tracks.length && <p className="mt-3 text-[10px] text-white/45">Tu código se habilita cuando ONDA tenga algo de historial o gustos.</p>}
+      {!ownProfile.artists.length && !ownProfile.tracks.length && <p className="mt-3 text-[11px] text-white/45">Tu código se habilita cuando ONDA tenga algo de historial o gustos.</p>}
     </div>
   );
 }
@@ -292,12 +292,12 @@ function CoverMemory({ tracks }: { tracks: Track[] }) {
         <button type="button" onClick={startGame} disabled={pool.length < 4} className={smallButton}><RefreshCw className="h-3.5 w-3.5" />{cards.length ? "Nueva ronda" : "Empezar"}</button>
       </div>
       {cards.length ? <>
-        <p className="mt-3 text-[10px] text-white/55">Intentos: {moves} · Parejas: {matched.length / 2}/4</p>
+        <p className="mt-3 text-[11px] text-white/55">Intentos: {moves} · Parejas: {matched.length / 2}/4</p>
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {cards.map((card, index) => {
             const revealed = flipped.includes(index) || matched.includes(index);
             return <button key={card.id} type="button" onClick={() => flipCard(index)} aria-label={revealed ? `${card.face === "cover" ? "Portada" : card.track.title}, ${artistLine(card.track)}` : `Revelar carta ${index + 1}`} aria-pressed={revealed} className={`aspect-square overflow-hidden rounded-xl border transition-all ${matched.includes(index) ? "border-green/40 bg-green/10" : revealed ? "border-amber-100/35 bg-white/[0.06]" : "border-white/10 bg-black/25 hover:border-white/25"}`}>
-              {revealed ? card.face === "cover" ? <Cover src={card.track.image} alt="" className="h-full w-full" rounded="rounded-xl" /> : <span className="flex h-full flex-col items-center justify-center gap-1 p-2"><Music2 className="h-4 w-4 text-amber-100" /><span className="line-clamp-2 text-[10px] font-extrabold">{card.track.title}</span><span className="line-clamp-1 text-[8px] text-sub">{artistLine(card.track)}</span></span> : <span className="grid h-full place-items-center text-xl font-black text-white/35">♪</span>}
+              {revealed ? card.face === "cover" ? <Cover src={card.track.image} alt="" className="h-full w-full" rounded="rounded-xl" /> : <span className="flex h-full flex-col items-center justify-center gap-1 p-2"><Music2 className="h-4 w-4 text-amber-100" /><span className="line-clamp-2 text-[11px] font-extrabold">{card.track.title}</span><span className="line-clamp-1 text-[10px] text-sub">{artistLine(card.track)}</span></span> : <span className="grid h-full place-items-center text-xl font-black text-white/35">♪</span>}
             </button>;
           })}
         </div>
@@ -334,11 +334,11 @@ function ForgottenSongs() {
     <div className={`${shell} border-amber-100/10`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h3 className="flex items-center gap-2 text-sm font-extrabold"><RefreshCw className="h-4 w-4 text-amber-100" /> Rescata canciones olvidadas</h3><p className="mt-1 text-[11px] text-sub">Encuentra temas que no has vuelto a escuchar y dales otra oportunidad.</p></div>
-        <div className="flex items-center gap-1.5">{[30, 90, 365].map((days) => <button key={days} type="button" aria-pressed={minimumDays === days} onClick={() => setMinimumDays(days)} className={`rounded-full px-2.5 py-1.5 text-[10px] font-bold ${minimumDays === days ? "bg-amber-100 text-black" : "border border-white/10 text-white/65"}`}>{days === 365 ? "1 año" : `${days} días`}</button>)}</div>
+        <div className="flex items-center gap-1.5">{[30, 90, 365].map((days) => <button key={days} type="button" aria-pressed={minimumDays === days} onClick={() => setMinimumDays(days)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-bold ${minimumDays === days ? "bg-amber-100 text-black" : "border border-white/10 text-white/65"}`}>{days === 365 ? "1 año" : `${days} días`}</button>)}</div>
       </div>
       {oldestByTrack.length ? <>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {oldestByTrack.slice(0, 6).map((item) => <button key={item.track.key} type="button" onClick={() => player.play([item.track], 0, "forgotten-track") } className="flex min-w-0 items-center gap-3 rounded-xl bg-black/15 p-2 text-left transition-colors hover:bg-white/[0.06]"><Cover src={item.track.image} alt="" className="h-11 w-11 shrink-0" rounded="rounded-lg" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(item.track)}</span></span><span className="shrink-0 rounded-full bg-amber-100/10 px-2 py-1 text-[9px] font-bold text-amber-100">hace {item.daysAgo} d</span></button>)}
+          {oldestByTrack.slice(0, 6).map((item) => <button key={item.track.key} type="button" onClick={() => player.play([item.track], 0, "forgotten-track") } className="flex min-w-0 items-center gap-3 rounded-xl bg-black/15 p-2 text-left transition-colors hover:bg-white/[0.06]"><Cover src={item.track.image} alt="" className="h-11 w-11 shrink-0" rounded="rounded-lg" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(item.track)}</span></span><span className="shrink-0 rounded-full bg-amber-100/10 px-2 py-1 text-[11px] font-bold text-amber-100">hace {item.daysAgo} d</span></button>)}
         </div>
         <button type="button" onClick={() => { player.play(oldestByTrack.map((item) => item.track), 0, `forgotten-mix:${minimumDays}`); player.flash(`⏳ Volviendo a ${allForgotten} canciones olvidadas`); }} className="mt-3 rounded-full bg-amber-100 px-4 py-2 text-[11px] font-extrabold text-black">Reproducir las {Math.min(allForgotten, 12)} más olvidadas</button>
       </> : <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-sub">Aún no hay canciones con tanta antigüedad en el historial de ONDA. Puedes importar tu archivo musical desde Historial.</p>}
@@ -395,11 +395,11 @@ function PersonalFestival({ tracks }: { tracks: Track[] }) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto] md:items-end"><div><h3 className="flex items-center gap-2 text-sm font-extrabold"><Ticket className="h-4 w-4 text-fuchsia-200" /> Tu festival imaginario</h3><p className="mt-1 text-[11px] text-sub">Elige el artista principal. ONDA busca teloneros relacionados, arma el set y lo reproduce como una sola sesión.</p></div><div className="flex gap-2"><select aria-label="Artista principal del festival" value={selectedId} onChange={(event) => setHeadlinerId(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-[#141815] px-3 py-2 text-xs font-bold text-white outline-none">{artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.name}</option>)}</select><button type="button" onClick={() => void makeFestival()} disabled={busy || !selectedId} className="rounded-full bg-fuchsia-200 px-4 py-2 text-[11px] font-extrabold text-black disabled:opacity-50">{busy ? "Armando…" : "Armar festival"}</button></div></div>
       {error && <p role="alert" className="mt-3 text-xs text-amber-200">{error}</p>}
       {festival && <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {festival.openers.map((act) => <div key={act.name} className="rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-[9px] font-extrabold uppercase tracking-wide text-fuchsia-100">Telonero</p><p className="mt-1 text-xs font-bold">{act.name}</p><p className="mt-2 text-[10px] text-sub">{act.tracks.map((track) => track.title).join(" · ")}</p></div>)}
-        <div className="rounded-xl border border-fuchsia-200/20 bg-fuchsia-200/[0.06] p-3"><p className="text-[9px] font-extrabold uppercase tracking-wide text-fuchsia-100">Artista principal</p><p className="mt-1 text-xs font-bold">{festival.title}</p><p className="mt-2 text-[10px] text-sub">{festival.headliner.map((track) => track.title).join(" · ")}</p></div>
-        {festival.encore.length > 0 && <div className="rounded-xl border border-white/[0.07] bg-black/15 p-3 sm:col-span-3"><p className="text-[9px] font-extrabold uppercase tracking-wide text-amber-100">Bis</p><p className="mt-1 text-[10px] text-sub">{festival.encore.map((track) => track.title).join(" · ")}</p></div>}
+        {festival.openers.map((act) => <div key={act.name} className="rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-100">Telonero</p><p className="mt-1 text-xs font-bold">{act.name}</p><p className="mt-2 text-[11px] text-sub">{act.tracks.map((track) => track.title).join(" · ")}</p></div>)}
+        <div className="rounded-xl border border-fuchsia-200/20 bg-fuchsia-200/[0.06] p-3"><p className="text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-100">Artista principal</p><p className="mt-1 text-xs font-bold">{festival.title}</p><p className="mt-2 text-[11px] text-sub">{festival.headliner.map((track) => track.title).join(" · ")}</p></div>
+        {festival.encore.length > 0 && <div className="rounded-xl border border-white/[0.07] bg-black/15 p-3 sm:col-span-3"><p className="text-[11px] font-extrabold uppercase tracking-wide text-amber-100">Bis</p><p className="mt-1 text-[11px] text-sub">{festival.encore.map((track) => track.title).join(" · ")}</p></div>}
       </div>}
-      {!artists.length && <p className="mt-4 text-[10px] text-sub">Necesitas artistas de Spotify en tu perfil o en las canciones recientes para armar el festival.</p>}
+      {!artists.length && <p className="mt-4 text-[11px] text-sub">Necesitas artistas de Spotify en tu perfil o en las canciones recientes para armar el festival.</p>}
     </div>
   );
 }
@@ -514,35 +514,35 @@ function LyricsGuess({ tracks }: { tracks: Track[] }) {
           <p className="mt-1 text-[11px] text-sub">Adivina una canción de tu historial o tus descubrimientos. Tienes tres intentos por ronda.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-violet-200/15 bg-violet-200/[0.06] px-3 py-2 text-[10px] font-extrabold text-violet-100">{score} pts</span>
+          <span className="rounded-full border border-violet-200/15 bg-violet-200/[0.06] px-3 py-2 text-[11px] font-extrabold text-violet-100">{score} pts</span>
           <button type="button" onClick={() => void newRound()} disabled={busy || !eligible.length} className={smallButton}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             {busy ? "Buscando letra…" : round ? "Otra canción" : "Empezar"}
           </button>
         </div>
       </div>
-      {busy && <p role="status" className="mt-3 text-[10px] text-violet-100/70">Buscando una canción con letra disponible…</p>}
+      {busy && <p role="status" className="mt-3 text-[11px] text-violet-100/70">Buscando una canción con letra disponible…</p>}
       {round && <>
         <blockquote className="mt-4 rounded-2xl border border-violet-200/10 bg-violet-200/[0.045] p-4 text-sm font-semibold leading-relaxed text-white/90">“{round.line}”</blockquote>
-        <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-white/45"><span>{result ? "Ronda terminada" : `Intento ${Math.min(attempts + 1, 3)} de 3`}</span><span>{attempts > 0 && !result ? feedback : "Escribe el título o el nombre de un artista"}</span></div>
+        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-white/45"><span>{result ? "Ronda terminada" : `Intento ${Math.min(attempts + 1, 3)} de 3`}</span><span>{attempts > 0 && !result ? feedback : "Escribe el título o el nombre de un artista"}</span></div>
         {result ? (
           <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 p-3">
             <p className={`text-xs font-extrabold ${result === "correct" ? "text-green-hi" : "text-white/70"}`}>{result === "correct" ? "¡Correcto!" : "Respuesta"} · {round.track.title} — {artistLine(round.track)}</p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <button type="button" onClick={() => player.play([round.track], 0, "lyrics-guess-answer")} className="text-[10px] font-bold text-green-hi hover:text-white">Escuchar la respuesta →</button>
-              <button type="button" onClick={() => void newRound()} className="text-[10px] font-bold text-violet-100 hover:text-white">Siguiente ronda →</button>
+              <button type="button" onClick={() => player.play([round.track], 0, "lyrics-guess-answer")} className="text-[11px] font-bold text-green-hi hover:text-white">Escuchar la respuesta →</button>
+              <button type="button" onClick={() => void newRound()} className="text-[11px] font-bold text-violet-100 hover:text-white">Siguiente ronda →</button>
             </div>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-3 flex flex-wrap gap-2">
             <input autoComplete="off" value={answer} onChange={(event) => setAnswer(event.target.value)} aria-label="Adivina título o artista" placeholder="Título o artista…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-white outline-none placeholder:text-white/35 focus:border-violet-200/40" />
             <button type="submit" disabled={!answer.trim()} className="rounded-full bg-violet-200 px-4 py-2 text-[11px] font-extrabold text-black disabled:opacity-50">Adivinar</button>
-            <button type="button" onClick={() => { setResult("revealed"); setFeedback("Respuesta revelada"); }} className="rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-white/65">Revelar</button>
+            <button type="button" onClick={() => { setResult("revealed"); setFeedback("Respuesta revelada"); }} className="rounded-full border border-white/10 px-3 py-2 text-[11px] font-bold text-white/65">Revelar</button>
           </form>
         )}
       </>}
-      {error && <p role="alert" className="mt-3 rounded-xl border border-amber-200/10 bg-amber-100/[0.04] px-3 py-2 text-[10px] text-amber-100">{error}</p>}
-      {!eligible.length && <p className="mt-4 text-[10px] text-sub">Aún no hay canciones de Spotify para buscar. Escucha o guarda algunos temas y vuelve a probar.</p>}
+      {error && <p role="alert" className="mt-3 rounded-xl border border-amber-200/10 bg-amber-100/[0.04] px-3 py-2 text-[11px] text-amber-100">{error}</p>}
+      {!eligible.length && <p className="mt-4 text-[11px] text-sub">Aún no hay canciones de Spotify para buscar. Escucha o guarda algunos temas y vuelve a probar.</p>}
     </div>
   );
 }
@@ -567,8 +567,8 @@ function ListeningTimeTravel() {
     <div className={`${shell} border-sky-100/10`}>
       <div className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-sky-100" /><div><h3 className="text-sm font-extrabold">Máquina del tiempo musical</h3><p className="mt-1 text-[11px] text-sub">Vuelve a una sesión de otro día y mira qué escuchabas alrededor de esa canción.</p></div></div>
       {selected ? <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="max-h-64 space-y-1 overflow-y-auto pr-1">{datedEntries.slice(0, 16).map((entry) => <button key={entry.id} type="button" onClick={() => setSelectedId(entry.id)} className={`flex w-full min-w-0 items-center gap-2 rounded-xl p-2 text-left ${selected.id === entry.id ? "bg-sky-100/10" : "hover:bg-white/[0.05]"}`}><Cover src={entry.track.image} alt="" className="h-9 w-9 shrink-0" rounded="rounded-md" /><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-bold">{entry.track.title}</span><span className="block truncate text-[9px] text-sub">{artistLine(entry.track)}</span></span><span className="shrink-0 text-[8px] text-white/40">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(entry.playedAt)}</span></button>)}</div>
-        <div className="rounded-2xl border border-sky-100/10 bg-black/15 p-4"><p className="text-[9px] font-extrabold uppercase tracking-wide text-sky-100">Tu recuerdo · {dateLabel}</p><h4 className="mt-2 text-sm font-extrabold">{selected.track.title}</h4><p className="mt-1 text-[10px] text-sub">{nearby.length} canciones registradas en una ventana de tres horas.</p><div className="mt-3 max-h-28 space-y-1 overflow-y-auto">{nearby.slice(0, 8).map((entry) => <p key={entry.id} className={`truncate text-[10px] ${entry.id === selected.id ? "font-bold text-sky-100" : "text-white/60"}`}>{new Intl.DateTimeFormat("es-CO", { timeStyle: "short" }).format(entry.playedAt)} · {entry.track.title}</p>)}</div><button type="button" onClick={replaySession} className="mt-3 rounded-full bg-sky-100 px-3 py-2 text-[10px] font-extrabold text-black">Revivir esta sesión</button></div>
+        <div className="max-h-64 space-y-1 overflow-y-auto pr-1">{datedEntries.slice(0, 16).map((entry) => <button key={entry.id} type="button" onClick={() => setSelectedId(entry.id)} className={`flex w-full min-w-0 items-center gap-2 rounded-xl p-2 text-left ${selected.id === entry.id ? "bg-sky-100/10" : "hover:bg-white/[0.05]"}`}><Cover src={entry.track.image} alt="" className="h-9 w-9 shrink-0" rounded="rounded-md" /><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{entry.track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(entry.track)}</span></span><span className="shrink-0 text-[10px] text-white/40">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(entry.playedAt)}</span></button>)}</div>
+        <div className="rounded-2xl border border-sky-100/10 bg-black/15 p-4"><p className="text-[11px] font-extrabold uppercase tracking-wide text-sky-100">Tu recuerdo · {dateLabel}</p><h4 className="mt-2 text-sm font-extrabold">{selected.track.title}</h4><p className="mt-1 text-[11px] text-sub">{nearby.length} canciones registradas en una ventana de tres horas.</p><div className="mt-3 max-h-28 space-y-1 overflow-y-auto">{nearby.slice(0, 8).map((entry) => <p key={entry.id} className={`truncate text-[11px] ${entry.id === selected.id ? "font-bold text-sky-100" : "text-white/60"}`}>{new Intl.DateTimeFormat("es-CO", { timeStyle: "short" }).format(entry.playedAt)} · {entry.track.title}</p>)}</div><button type="button" onClick={replaySession} className="mt-3 rounded-full bg-sky-100 px-3 py-2 text-[11px] font-extrabold text-black">Revivir esta sesión</button></div>
       </div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-sub">Necesitas escuchas antiguas guardadas en ONDA. El historial local se queda en este dispositivo.</p>}
     </div>
   );
@@ -627,7 +627,7 @@ function PlaylistDoctor({ spotifyPlaylists, localPlaylists }: { spotifyPlaylists
   const [coverStatus, setCoverStatus] = useState("");
   const requestId = useRef(0);
   const options = useMemo(() => [
-    ...localPlaylists.filter((playlist) => playlist.managed !== "daily-discoveries").map((playlist) => ({ id: `local:${playlist.id}`, name: `${playlist.name} · ONDA` })),
+    ...localPlaylists.filter((playlist) => !playlist.managed).map((playlist) => ({ id: `local:${playlist.id}`, name: `${playlist.name} · ONDA` })),
     ...spotifyPlaylists.map((playlist) => ({ id: `spotify:${playlist.id}`, name: `${playlist.name} · Spotify` })),
   ], [localPlaylists, spotifyPlaylists]);
   const tracks = selection === "queue" ? player.queue : loadedTracks;
@@ -718,17 +718,17 @@ function PlaylistDoctor({ spotifyPlaylists, localPlaylists }: { spotifyPlaylists
       </div>
       {loading ? <p className="mt-4 flex items-center gap-2 text-xs text-sub"><Loader2 className="h-4 w-4 animate-spin" />Leyendo canciones…</p> : unique.length ? <>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{score}</p><p className="text-[9px] text-sub">índice de variedad</p></div>
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{unique.length}</p><p className="text-[9px] text-sub">canciones únicas</p></div>
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{artistCounts.size}</p><p className="text-[9px] text-sub">artistas distintos</p></div>
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{durationMinutes} min</p><p className="text-[9px] text-sub">duración aproximada</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{score}</p><p className="text-[11px] text-sub">índice de variedad</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{unique.length}</p><p className="text-[11px] text-sub">canciones únicas</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{artistCounts.size}</p><p className="text-[11px] text-sub">artistas distintos</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-lg font-black">{durationMinutes} min</p><p className="text-[11px] text-sub">duración aproximada</p></div>
         </div>
-        <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-[10px] font-extrabold uppercase tracking-wide text-white/70">Diagnóstico</p><ul className="mt-2 space-y-1">{suggestions.map((suggestion) => <li key={suggestion} className="text-[10px] leading-relaxed text-sub">• {suggestion}</li>)}</ul></div>
-        <div className="mt-3 flex flex-wrap items-center gap-2"><button type="button" onClick={playSelection} className="inline-flex items-center gap-1.5 rounded-full bg-green px-3 py-2 text-[11px] font-extrabold text-black"><Music2 className="h-3.5 w-3.5" />Reproducir en ONDA</button><span className="text-[9px] text-white/40">{loadedName || "La cola que está cargada"} · solo analiza y reproduce, no escribe en Spotify.</span></div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.07] bg-black/10 p-3"><input value={coverTitle} onChange={(event) => setCoverTitle(event.target.value.slice(0, 48))} placeholder={`Título de portada · ${loadedName || "Mi playlist"}`} aria-label="Texto de la portada" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-[10px] text-white outline-none placeholder:text-white/35 focus:border-green/35" /><button type="button" onClick={() => void createCover()} disabled={coverBusy} className={smallButton}>{coverBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Disc3 className="h-3.5 w-3.5" />}{coverBusy ? "Creando…" : "Crear portada PNG"}</button></div>
-        {coverStatus && <p role="status" className="mt-2 text-[10px] text-green-hi">{coverStatus}</p>}
+        <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-[11px] font-extrabold uppercase tracking-wide text-white/70">Diagnóstico</p><ul className="mt-2 space-y-1">{suggestions.map((suggestion) => <li key={suggestion} className="text-[11px] leading-relaxed text-sub">• {suggestion}</li>)}</ul></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><button type="button" onClick={playSelection} className="inline-flex items-center gap-1.5 rounded-full bg-green px-3 py-2 text-[11px] font-extrabold text-black"><Music2 className="h-3.5 w-3.5" />Reproducir en ONDA</button><span className="text-[11px] text-white/40">{loadedName || "La cola que está cargada"} · solo analiza y reproduce, no escribe en Spotify.</span></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.07] bg-black/10 p-3"><input value={coverTitle} onChange={(event) => setCoverTitle(event.target.value.slice(0, 48))} placeholder={`Título de portada · ${loadedName || "Mi playlist"}`} aria-label="Texto de la portada" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/35 focus:border-green/35" /><button type="button" onClick={() => void createCover()} disabled={coverBusy} className={smallButton}>{coverBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Disc3 className="h-3.5 w-3.5" />}{coverBusy ? "Creando…" : "Crear portada PNG"}</button></div>
+        {coverStatus && <p role="status" className="mt-2 text-[11px] text-green-hi">{coverStatus}</p>}
       </> : <div className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-7 text-center text-xs text-sub">{error || "Pon una cola o elige una playlist para ver su diagnóstico."}</div>}
-      {error && unique.length > 0 && <p role="alert" className="mt-2 text-[10px] text-amber-200">{error}</p>}
+      {error && unique.length > 0 && <p role="alert" className="mt-2 text-[11px] text-amber-200">{error}</p>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { parseSpotifyCredits } from "@/lib/track-credits";
 import { cookies } from "next/headers";
 import { isTrustedNativeRequest } from "@/lib/request-security";
 import {
@@ -1645,6 +1646,14 @@ export async function spotuiGetAlbum(token: string, albumId: string, offset = 0,
     },
     copyrights,
   };
+}
+
+/** Créditos reales de Spotify (compositores, productores, intérpretes). */
+export async function spotuiGetTrackCredits(token: string, trackId: string) {
+  const cleanId = trackId.replace(/^spotify:track:/, "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cleanId)) throw new Error("ID de canción no válido");
+  const raw = await spclientGet(token, `https://spclient.wg.spotify.com/track-credits-view/v0/experimental/${cleanId}/credits`);
+  return parseSpotifyCredits(raw);
 }
 
 export async function spotuiGetArtistOverview(token: string, artistId: string) {

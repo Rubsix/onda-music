@@ -925,7 +925,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
       )}
       {phase.k === "opening" && (
         <div key={openingSequence} className="relative z-10 flex w-full max-w-lg flex-col items-center text-center">
-          <p className="buzon-cinema-copy flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.32em] text-green-hi">
+          <p className="buzon-cinema-copy flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.32em] text-green-hi">
             <Sparkles className="h-3.5 w-3.5" /> Una canción para ti
           </p>
 
@@ -940,7 +940,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
               <div className="buzon-letter grid place-items-center p-4">
                 <div className="flex items-center gap-2 text-green">
                   <Heart className="h-5 w-5 fill-current" />
-                  <span className="text-[9px] font-extrabold uppercase tracking-[0.18em]">solo para ti</span>
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.18em]">solo para ti</span>
                 </div>
                 <span className="mt-2 block h-1 w-24 rounded-full bg-green/20" />
                 <span className="mt-2 block h-1 w-16 rounded-full bg-green/15" />
@@ -961,7 +961,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
           <div className="mt-8 h-px w-48 overflow-hidden rounded-full bg-white/10">
             <div className="h-full w-2/5 animate-pulse rounded-full bg-gradient-to-r from-transparent via-green-hi to-transparent" />
           </div>
-          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/35">
             Preparando tu sorpresa
           </p>
         </div>
@@ -972,13 +972,13 @@ export default function BuzonPlayer({ code }: { code: string }) {
           <span className="buzon-theme-icon mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full border border-white/10 bg-white/5">
             <CalendarClock className="h-7 w-7" />
           </span>
-          <p className="mb-2 flex items-center justify-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.24em] buzon-theme-text">
+          <p className="mb-2 flex items-center justify-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.24em] buzon-theme-text">
             <LockKeyhole className="h-3.5 w-3.5" /> Guardado para más adelante
           </p>
           <h1 className="text-2xl font-extrabold">Tu regalo aún está cerrado</h1>
           <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-white/65">Podrás abrirlo el {formatGiftDate(phase.availableAt)}.</p>
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.055] px-5 py-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">Cuenta regresiva</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/40">Cuenta regresiva</p>
             <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-white" aria-label={scheduledRemaining === null ? "Calculando tiempo restante" : `Faltan ${scheduledCountdown}`}>
               {scheduledCountdown}
             </p>
@@ -993,7 +993,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
             <span className="buzon-theme-icon mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/[0.05]">
               <Sparkles className="h-7 w-7" />
             </span>
-            <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.24em] buzon-theme-text">Una pista para ti</p>
+            <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.24em] buzon-theme-text">Una pista para ti</p>
             <h1 className="text-2xl font-extrabold">¿Adivinas qué canción es?</h1>
             <p className="mx-auto mt-3 max-w-xs rounded-2xl border border-white/10 bg-white/[0.055] px-4 py-3 text-sm italic leading-relaxed text-white/85">“{phase.clue}”</p>
             <form
@@ -1037,7 +1037,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
             >
               No lo sé, revelar de todas formas
             </button>
-            <p className="mt-3 text-[10px] text-white/35">La respuesta se verifica sin mostrar la canción antes de abrirla.</p>
+            <p className="mt-3 text-[11px] text-white/35">La respuesta se verifica sin mostrar la canción antes de abrirla.</p>
           </div>
         </div>
       )}
@@ -1078,7 +1078,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
               </span>
             </span>
 
-            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.22em] buzon-theme-text">
+            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.22em] buzon-theme-text">
               {phase.tracks ? "Una mini-mixtape para ti" : "Una canción para ti"}
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight">Alguien pensó en ti</h1>
@@ -1101,8 +1101,8 @@ export default function BuzonPlayer({ code }: { code: string }) {
               <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.045] p-3 text-left">
                 <div className="mb-2 flex items-center gap-2 px-1">
                   <Music2 className="h-4 w-4 buzon-theme-text" />
-                  <p className="flex-1 text-[10px] font-extrabold uppercase tracking-[0.17em] text-white/45">Tu lista</p>
-                  <span className="text-[10px] font-bold text-white/40">{phase.tracks.length} pistas</span>
+                  <p className="flex-1 text-[11px] font-extrabold uppercase tracking-[0.17em] text-white/45">Tu lista</p>
+                  <span className="text-[11px] font-bold text-white/40">{phase.tracks.length} pistas</span>
                 </div>
                 <ol className="space-y-1">
                   {phase.tracks.map((track, index) => {
@@ -1121,9 +1121,9 @@ export default function BuzonPlayer({ code }: { code: string }) {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className={`block truncate text-xs font-bold ${active ? "text-white" : "text-white/75"}`}>{track.title}</span>
-                            <span className="block truncate text-[10px] text-white/45">{track.artist}</span>
+                            <span className="block truncate text-[11px] text-white/45">{track.artist}</span>
                           </span>
-                          <span className={`shrink-0 text-[9px] font-extrabold uppercase tracking-wider ${active ? "buzon-theme-text" : "text-white/35"}`}>
+                          <span className={`shrink-0 text-[11px] font-extrabold uppercase tracking-wider ${active ? "buzon-theme-text" : "text-white/35"}`}>
                             {!track.available ? "No disponible" : resolvingTrackIndex === index ? "Cargando…" : trackResolutionFailedIndex === index ? "Reintentar" : active ? play === "playing" ? "Reproduciendo" : "Seleccionada" : "Escuchar"}
                           </span>
                         </button>
@@ -1157,7 +1157,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
                     <span className="block text-[11px] text-white/50">Puedes escucharla junto a la dedicatoria.</span>
                   </span>
                   {phase.voiceNoteDurationMs !== null && (
-                    <span className="text-[10px] tabular-nums text-white/45">{fmt(phase.voiceNoteDurationMs / 1_000)}</span>
+                    <span className="text-[11px] tabular-nums text-white/45">{fmt(phase.voiceNoteDurationMs / 1_000)}</span>
                   )}
                 </div>
                 <audio
@@ -1250,7 +1250,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
                       className="absolute inset-0 h-full w-full"
                     />
                   </div>
-                  <p className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                  <p className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-white/45">
                     Reproductor de YouTube
                   </p>
                 </div>
@@ -1263,7 +1263,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
               </p>
             )}
             {phase.k === "ready" && phase.lyrics && !phase.lyrics.synced && (
-              <p className="mt-3 text-center text-[10px] text-white/35">
+              <p className="mt-3 text-center text-[11px] text-white/35">
                 Letra sin marcas de tiempo · avance aproximado
               </p>
             )}

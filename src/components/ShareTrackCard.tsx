@@ -158,7 +158,7 @@ export default function ShareTrackCard({ track }: { track: Track }) {
         <div className="fixed inset-0 z-[90] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="share-track-heading" className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-green-hi">Tarjeta musical</p><h2 id="share-track-heading" className="mt-1 text-lg font-extrabold">Comparte esta canción</h2></div>
+              <div><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-green-hi">Tarjeta musical</p><h2 id="share-track-heading" className="mt-1 text-lg font-extrabold">Comparte esta canción</h2></div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar tarjeta" className="grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-black/20 p-3">
@@ -167,12 +167,12 @@ export default function ShareTrackCard({ track }: { track: Track }) {
             </div>
             <label htmlFor="share-track-phrase" className="mt-4 block text-xs font-bold text-white/80">Añade una frase (opcional)</label>
             <input id="share-track-phrase" value={phrase} onChange={(event) => setPhrase(event.target.value.slice(0, 100))} maxLength={100} placeholder="Esta canción me hace pensar en…" className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-green/50" />
-            <p className="mt-1 text-right text-[10px] text-white/35">{phrase.length}/100</p>
+            <p className="mt-1 text-right text-[11px] text-white/35">{phrase.length}/100</p>
             <button type="button" onClick={() => void share()} disabled={busy} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green font-extrabold text-black transition-transform hover:scale-[1.01] disabled:opacity-55">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{busy ? "Preparando tarjeta…" : "Compartir o descargar PNG"}
             </button>
             {status && <p role="status" className="mt-3 text-center text-xs text-green-hi">{status}</p>}
-            <p className="mt-3 text-center text-[10px] leading-relaxed text-sub">La tarjeta incluye la portada si está disponible y no publica tu historial.</p>
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-sub">La tarjeta incluye la portada si está disponible y no publica tu historial.</p>
           </section>
         </div>,
         document.body,

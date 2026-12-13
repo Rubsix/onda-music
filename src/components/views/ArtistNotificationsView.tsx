@@ -1,7 +1,8 @@
 "use client";
 
+import { countdownLabel, isPresaved, togglePresave, upcomingReleases, usePresavesVersion, type UpcomingRelease } from "@/lib/release-countdown";
 import { Bell, CalendarDays, Check, Disc3, Eye, EyeOff, Filter, Loader2, RefreshCw, Search, Sparkles } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Cover } from "@/components/ui";
 import { sp } from "@/lib/api";
@@ -26,7 +27,8 @@ import {
   setArtistNotificationPreferences,
   useArtistNotificationPreferences,
 } from "@/lib/artist-notification-preferences";
-import type { Paging, SpAlbumLite, SpArtist, View } from "@/lib/types";
+import { pickImage, type Paging, type SpAlbumLite, type SpArtist, type View } from "@/lib/types";
+import { toast } from "@/lib/toast";
 
 const ARTISTS_PER_BATCH = 12;
 const RELEASE_FETCH_CONCURRENCY = 4;
@@ -36,6 +38,8 @@ type ReleaseTypeFilter = "all" | "album" | "ep" | "single";
 
 interface ArtistBatchData {
   updates: ArtistReleaseUpdate[];
+  /** Lanzamientos anunciados con fecha futura (cuenta regresiva). */
+  upcoming?: UpcomingRelease[];
   failedArtistCount: number;
   fetchedAt: number;
 }
@@ -88,6 +92,7 @@ async function fetchArtistUpdates(artists: SpArtist[]): Promise<ArtistBatchData>
 
   return {
     updates: filterRecentArtistUpdates(candidates),
+    upcoming: upcomingReleases(candidates, Date.now()),
     failedArtistCount,
     fetchedAt: Date.now(),
   };
@@ -128,6 +133,49 @@ function formatReleaseDate(releaseDate: string | undefined, timestamp: number): 
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(timestamp));
+}
+
+function UpcomingReleasesCard({ releases, navigate }: { releases: UpcomingRelease[]; navigate: (view: View) => void }) {
+  usePresavesVersion();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (releases.length === 0) return null;
+  return (
+    <section className="mb-6 rounded-2xl border border-violet-300/25 bg-gradient-to-br from-violet-500/15 to-transparent p-4 sm:p-5" aria-labelledby="upcoming-heading">
+      <h2 id="upcoming-heading" className="text-lg font-extrabold">Próximos lanzamientos</h2>
+      <p className="mt-1 text-xs text-sub">Marca «Guardar al salir» y ONDA lo guarda en tu biblioteca el día del estreno.</p>
+      <ul className="mt-3 space-y-2">
+        {releases.slice(0, 12).map(({ artist, album, releaseAt }) => {
+          const saved = isPresaved(album.id!);
+          return (
+            <li key={album.id} className="flex items-center gap-3 rounded-xl bg-black/20 p-2.5">
+              <button type="button" onClick={() => album.id && navigate({ type: "album", id: album.id })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <Cover src={pickImage(album.images, "sm")} alt="" className="h-12 w-12 shrink-0" rounded="rounded-md" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold">{album.name}</span>
+                  <span className="block truncate text-xs text-sub">{artist.name} · sale en <b className="text-violet-200">{countdownLabel(releaseAt, now)}</b></span>
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={saved}
+                onClick={() => {
+                  const on = togglePresave({ albumId: album.id!, uri: album.uri ?? `spotify:album:${album.id}`, name: album.name, artist: artist.name, image: pickImage(album.images, "md"), releaseDate: album.release_date! });
+                  toast(on ? `Guardaremos «${album.name}» cuando salga` : "Ya no se guardará al salir");
+                }}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${saved ? "bg-violet-300 text-black" : "border border-white/20 hover:border-white/40"}`}
+              >
+                {saved ? "✓ Se guardará" : "Guardar al salir"}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 function WeeklySummaryCard({
@@ -179,9 +227,9 @@ function WeeklySummaryCard({
             >
               <Cover src={album.images?.[0]?.url} alt="" className="h-11 w-11 shrink-0 rounded-lg" />
               <span className="min-w-0">
-                <span className="block truncate text-[10px] font-semibold text-green-hi">{artist.name}</span>
+                <span className="block truncate text-[11px] font-semibold text-green-hi">{artist.name}</span>
                 <span className="mt-0.5 block truncate text-xs font-bold">{album.name}</span>
-                <span className="mt-0.5 block text-[10px] text-sub">{formatReleaseDate(album.release_date, releaseTimestamp)}</span>
+                <span className="mt-0.5 block text-[11px] text-sub">{formatReleaseDate(album.release_date, releaseTimestamp)}</span>
               </span>
             </button>
           ))}
@@ -295,7 +343,7 @@ function ArtistUpdatesBatch({
                           {releaseTypeLabel(getArtistReleaseType(album))} <span aria-hidden="true">·</span> {formatReleaseDate(album.release_date, releaseTimestamp)}
                         </span>
                       </span>
-                      {unread && <span className="rounded-full bg-green/15 px-2 py-1 text-[9px] font-extrabold uppercase tracking-wide text-green-hi">Nueva</span>}
+                      {unread && <span className="rounded-full bg-green/15 px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-green-hi">Nueva</span>}
                     </button>
                     {unread && (
                       <button
@@ -387,6 +435,12 @@ export default function ArtistNotificationsView({
     const unique = new Map(updates.map((update) => [`${update.artist.id}:${update.album.id}`, update]));
     return Array.from(unique.values()).sort((a, b) => b.releaseTimestamp - a.releaseTimestamp);
   }, [accountScope, artistBatches, batchDataByKey, releaseTypeFilter]);
+  const upcoming = useMemo(() => {
+    const all: UpcomingRelease[] = [];
+    for (const artists of artistBatches) all.push(...(batchDataByKey[artistBatchKey(accountScope, artists)]?.upcoming ?? []));
+    const unique = new Map(all.map((item) => [item.album.id, item]));
+    return Array.from(unique.values()).sort((a, b) => a.releaseAt - b.releaseAt);
+  }, [accountScope, artistBatches, batchDataByKey]);
   const reviewedArtistCount = artistBatches.reduce((total, artists) =>
     total + (batchDataByKey[artistBatchKey(accountScope, artists)] ? artists.length : 0), 0);
   const isCheckingWeeklySummary = artistBatches.length > 0 && reviewedArtistCount === 0;
@@ -528,7 +582,7 @@ export default function ArtistNotificationsView({
               className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors ${unreadOnly ? "border-green/35 bg-green/10 text-green-hi" : "border-white/10 bg-black/20 text-white/75 hover:border-green/40 hover:text-white"}`}
             >
               {unreadOnly ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              {unreadOnly ? "Solo sin leer" : "Filtrar no leídas"} {unreadCount > 0 && <span className="rounded-full bg-green px-1.5 py-0.5 text-[10px] font-extrabold text-black">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+              {unreadOnly ? "Solo sin leer" : "Filtrar no leídas"} {unreadCount > 0 && <span className="rounded-full bg-green px-1.5 py-0.5 text-[11px] font-extrabold text-black">{unreadCount > 99 ? "99+" : unreadCount}</span>}
             </button>
           </div>
           {normalizedArtistQuery && filteredArtists.length === 0 ? (
@@ -540,6 +594,7 @@ export default function ArtistNotificationsView({
               <p className="mb-4 text-xs text-sub">
                 Mostrando {visibleArtists.length} de {filteredArtists.length} artistas{normalizedArtistQuery ? " encontrados" : " seguidos"}. Los lanzamientos se consultan progresivamente.
               </p>
+              <UpcomingReleasesCard releases={upcoming} navigate={navigate} />
               <WeeklySummaryCard
                 updates={weeklyUpdates}
                 reviewedArtistCount={reviewedArtistCount}

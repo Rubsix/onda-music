@@ -369,7 +369,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
       {!session ? (
         <>
           <div className="mt-5 max-w-sm">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-name">Tu nombre en la sala</label>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-name">Tu nombre en la sala</label>
             <input id="turn-playlist-name" value={participantName} onChange={(event) => setParticipantName(event.target.value)} maxLength={40} className="mt-1.5 h-10 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm outline-none focus:border-amber-200/60" placeholder="¿Cómo te llamas?" />
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -379,9 +379,9 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
                   <h3 className="text-sm font-extrabold">Crear una playlist</h3>
                   <p className="mt-1 text-[11px] text-sub">Abre una sala nueva y comparte el código.</p>
                 </div>
-                <button type="button" onClick={() => setFormMode("create")} className="rounded-full px-3 py-1.5 text-[10px] font-bold text-amber-100 hover:bg-white/[0.06]">Crear</button>
+                <button type="button" onClick={() => setFormMode("create")} className="rounded-full px-3 py-1.5 text-[11px] font-bold text-amber-100 hover:bg-white/[0.06]">Crear</button>
               </div>
-              <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-title">Nombre de la playlist</label>
+              <label className="mt-4 block text-[11px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-title">Nombre de la playlist</label>
               <input id="turn-playlist-title" value={playlistTitle} onChange={(event) => setPlaylistTitle(event.target.value)} maxLength={60} className="mt-1.5 h-10 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm outline-none focus:border-amber-200/60" placeholder="Pasa el control" />
               <button type="button" disabled={roomBusy || !participantName.trim() || !playlistTitle.trim()} onClick={() => void createRoom()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-200 px-4 py-2.5 text-xs font-extrabold text-black transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50">
                 {roomBusy && formMode === "create" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}{roomBusy && formMode === "create" ? "Creando sala…" : "Crear playlist de ONDA"}
@@ -394,9 +394,9 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
                   <h3 className="text-sm font-extrabold">Unirme a una playlist</h3>
                   <p className="mt-1 text-[11px] text-sub">Abre el enlace recibido o escribe el código.</p>
                 </div>
-                <button type="button" onClick={() => setFormMode("join")} className="rounded-full px-3 py-1.5 text-[10px] font-bold text-amber-100 hover:bg-white/[0.06]">Unirme</button>
+                <button type="button" onClick={() => setFormMode("join")} className="rounded-full px-3 py-1.5 text-[11px] font-bold text-amber-100 hover:bg-white/[0.06]">Unirme</button>
               </div>
-              <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-code">Código de sala</label>
+              <label className="mt-4 block text-[11px] font-bold uppercase tracking-wider text-white/50" htmlFor="turn-playlist-code">Código de sala</label>
               <input id="turn-playlist-code" value={joinCode} onFocus={() => setFormMode("join")} onChange={(event) => setJoinCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} maxLength={6} className="mt-1.5 h-10 w-full rounded-xl border border-white/10 bg-black/25 px-3 font-mono text-sm tracking-[0.2em] outline-none focus:border-amber-200/60" placeholder="ABC234" />
               <button type="button" disabled={roomBusy || !participantName.trim() || joinCode.replace(/[^A-Z0-9]/gi, "").length !== 6} onClick={() => void joinRoom()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-extrabold transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">
                 {roomBusy && formMode === "join" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}{roomBusy && formMode === "join" ? "Uniéndote…" : "Unirme en ONDA"}
@@ -408,7 +408,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
         <>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-amber-200/15 bg-amber-200/[0.05] p-4">
             <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-100/70">Playlist de ONDA · código {snapshot.code}</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-amber-100/70">Playlist de ONDA · código {snapshot.code}</p>
               <h3 className="mt-1 truncate text-lg font-extrabold">{snapshot.title}</h3>
               <p className="mt-1 text-[11px] text-sub">Comparte la invitación para que el grupo se una desde ONDA. Las canciones se guardan aquí, no en Spotify.</p>
             </div>
@@ -422,7 +422,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
             <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/45">Ronda {snapshot.currentRound}</p>
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/45">Ronda {snapshot.currentRound}</p>
                   <motion.p
                     key={`${snapshot.currentRound}:${snapshot.currentTurnName}:${snapshot.isMyTurn ? "my-turn" : "other-turn"}:${snapshot.waitingForPlayers ? "waiting" : "active"}`}
                     initial={{ opacity: 0, y: 7 }}
@@ -433,7 +433,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
                     {snapshot.waitingForPlayers ? "Esperando a alguien más" : snapshot.isMyTurn ? "Tu turno" : `Turno de ${snapshot.currentTurnName}`}
                   </motion.p>
                 </div>
-                <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60">{snapshot.participants.length} {snapshot.participants.length === 1 ? "persona" : "personas"}</span>
+                <span className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white/60">{snapshot.participants.length} {snapshot.participants.length === 1 ? "persona" : "personas"}</span>
               </div>
               {snapshot.waitingForPlayers ? (
                 <p className="mt-3 text-xs leading-relaxed text-sub">Invita al menos a otra persona. Cuando se una, empiezan las rondas y cada participante podrá agregar una canción antes de volver a tener el turno.</p>
@@ -444,13 +444,13 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
               )}
             </div>
             <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-4">
-              <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/45"><Users className="h-3.5 w-3.5" /> Participantes</p>
+              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/45"><Users className="h-3.5 w-3.5" /> Participantes</p>
               <ul className="mt-3 space-y-2">
                 {snapshot.participants.map((participant, index) => (
                   <li key={`${participant.name}-${index}`} className="flex items-center gap-2 text-xs">
                     <span className={`turn-indicator h-2 w-2 rounded-full ${participant.isCurrentTurn && !snapshot.waitingForPlayers ? "turn-indicator--active bg-amber-200" : "bg-white/20"}`} />
                     <span className="min-w-0 flex-1 truncate font-semibold">{participant.name}{participant.isMe ? " (tú)" : ""}</span>
-                    {participant.isHost && <span className="text-[9px] font-bold uppercase tracking-wider text-amber-100/70">Anfitrión</span>}
+                    {participant.isHost && <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100/70">Anfitrión</span>}
                   </li>
                 ))}
               </ul>
@@ -480,7 +480,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
                         className="flex min-w-0 items-center gap-2 rounded-xl bg-black/25 p-2"
                       >
                         <Cover src={track.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-lg" />
-                        <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(track)}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(track)}</span></span>
                         <motion.button type="button" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }} disabled={addingKey !== null} onClick={() => void addTrack(track)} aria-label={`Agregar ${track.title}`} className="rounded-full bg-green/15 p-2 text-green-hi hover:bg-green/25 disabled:opacity-40"><ArrowRight className="h-4 w-4" /></motion.button>
                       </motion.li>
                     ))}
@@ -495,7 +495,7 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
           <div className="mt-3 rounded-2xl border border-white/[0.07] bg-black/15 p-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/65">Playlist compartida</h3>
-              <span className="text-[10px] text-white/40">{snapshot.entries.length} {snapshot.entries.length === 1 ? "canción" : "canciones"}</span>
+              <span className="text-[11px] text-white/40">{snapshot.entries.length} {snapshot.entries.length === 1 ? "canción" : "canciones"}</span>
             </div>
             {snapshot.entries.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-white/10 px-3 py-5 text-center text-xs text-sub">La playlist empieza cuando se una alguien más y la primera persona agregue una canción.</p>
@@ -512,10 +512,10 @@ export default function TurnPlaylist({ seed }: { seed: Track | null }) {
                       transition={{ duration: 0.28, ease: "easeOut" }}
                       className="flex min-w-0 items-center gap-3 rounded-xl bg-white/[0.035] p-2.5"
                     >
-                      <span className="w-5 shrink-0 text-center text-[10px] font-bold text-white/35">{index + 1}</span>
+                      <span className="w-5 shrink-0 text-center text-[11px] font-bold text-white/35">{index + 1}</span>
                       <Cover src={entry.track.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-lg" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(entry.track)}</span></span>
-                      <span className="shrink-0 text-right text-[9px] leading-relaxed text-white/45">Ronda {entry.round}<br />por {entry.byName}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(entry.track)}</span></span>
+                      <span className="shrink-0 text-right text-[11px] leading-relaxed text-white/45">Ronda {entry.round}<br />por {entry.byName}</span>
                     </motion.li>
                   ))}
                 </AnimatePresence>

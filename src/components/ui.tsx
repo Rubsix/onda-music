@@ -156,7 +156,7 @@ export function AddToPlaylistPanel({
   const youtubeOnlyTrack = isYouTubeOnlyTrack(track);
   const editablePlaylists = playlists.filter(
     (playlist) =>
-      playlist.managed !== "daily-discoveries" &&
+      !playlist.managed &&
       (!youtubeOnlyTrack || (!playlist.spotifyId && !playlist.id.startsWith("spotify:playlist:"))),
   );
   const session = useClientSession();
@@ -310,7 +310,7 @@ export function AddToPlaylistPanel({
           <div className="mt-1 max-h-56 space-y-0.5 overflow-y-auto">
             {editablePlaylists.length > 0 && (
               <>
-                <p className="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-sub">
+                <p className="px-2.5 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-sub">
                   {youtubeOnlyTrack ? "Playlists locales de ONDA" : "Playlists de ONDA"}
                 </p>
                 {editablePlaylists.map((pl) => {
@@ -327,7 +327,7 @@ export function AddToPlaylistPanel({
             )}
             {availableSpotifyPlaylists.length > 0 && (
               <>
-                <p className="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-sub">Playlists de Spotify</p>
+                <p className="px-2.5 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-sub">Playlists de Spotify</p>
                 {availableSpotifyPlaylists.map((pl) => (
                   <button key={pl.id} type="button" onClick={() => void handleAddSpotify(pl)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-white hover:bg-white/10">
                     <Cover src={pickImage(pl.images, "sm")} alt={pl.name} className="h-9 w-9 shrink-0" rounded="rounded-md" />
@@ -1320,13 +1320,13 @@ function TrackTableRow({
                     {isYouTubeOnlyTrack(t) && (
                       <span
                         title="Canción de YouTube: guardada y gestionada solo en ONDA"
-                        className="inline-flex shrink-0 items-center rounded-full border border-red-300/25 bg-red-500/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-red-200"
+                        className="inline-flex shrink-0 items-center rounded-full border border-red-300/25 bg-red-500/10 px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-red-200"
                       >
                         YouTube · ONDA
                       </span>
                     )}
                     {t.isRecommended && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.35)]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.35)]">
                         <Sparkles className="h-2.5 w-2.5" />
                         {t.recommendBadge || "Recomendada"}
                       </span>
@@ -1334,7 +1334,7 @@ function TrackTableRow({
                   </span>
                   <span className="flex items-center gap-1.5 text-sm text-sub">
                     {t.explicit && (
-                      <span className="grid h-4 shrink-0 place-items-center rounded-[3px] bg-white/55 px-1 text-[9px] font-bold text-black">
+                      <span className="grid h-4 shrink-0 place-items-center rounded-[3px] bg-white/55 px-1 text-[11px] font-bold text-black">
                         E
                       </span>
                     )}
@@ -1460,7 +1460,7 @@ function TrackTableRow({
         >
           <div className="flex h-full w-28 flex-col items-center justify-center gap-0.5">
             <ListPlus className="h-5 w-5" />
-            <span className="text-[9px] font-extrabold uppercase tracking-wide">A la fila</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wide">A la fila</span>
           </div>
         </div>
       )}
@@ -2024,7 +2024,7 @@ export function SleepButton({
             align === "right" ? "right-0" : "left-0"
           }`}
         >
-          <p className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sub">
+          <p className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sub">
             Apagar en…
           </p>
           {SLEEP_OPTS.map((m) => (
@@ -2044,7 +2044,7 @@ export function SleepButton({
             </button>
           ))}
           <div className="my-1.5 border-t border-white/10 pt-2">
-            <label className="mb-1 block px-2 text-[10px] font-bold text-sub" htmlFor="onda-sleep-custom">
+            <label className="mb-1 block px-2 text-[11px] font-bold text-sub" htmlFor="onda-sleep-custom">
               Tiempo personalizado (1–720 min)
             </label>
             <div className="flex gap-1.5 px-1">

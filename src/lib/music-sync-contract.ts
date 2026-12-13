@@ -68,7 +68,23 @@ export interface MusicSyncState {
   mixConfig: MusicSyncSetting<MixConfig>;
   /** Playlists propias de ONDA (no las de Spotify, que ya viven en tu cuenta). */
   localPlaylists: MusicSyncLocalPlaylists;
+  /** Extras: votos del Duelo, «Mejorar», historial de DJ Livi y «Guardar al salir». */
+  extras: MusicSyncSetting<MusicSyncExtras>;
 }
+
+export interface MusicSyncExtras {
+  duel: { duels: number; tournaments: number; wins: Record<string, { track: Track; wins: number }> };
+  enhanced: string[];
+  djRecent: string[];
+  presaves: { albumId: string; uri: string; name: string; artist: string; image: string | null; releaseDate: string }[];
+}
+
+export const EMPTY_MUSIC_SYNC_EXTRAS: MusicSyncExtras = {
+  duel: { duels: 0, tournaments: 0, wins: {} },
+  enhanced: [],
+  djRecent: [],
+  presaves: [],
+};
 
 export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
   version: 1,
@@ -83,6 +99,7 @@ export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
   libraryOrganization: { updatedAt: 0, value: { pins: [], folders: [] } },
   mixConfig: { updatedAt: 0, value: { playlists: {}, dj: { enabled: true } } },
   localPlaylists: { playlists: [], deleted: [] },
+  extras: { updatedAt: 0, value: EMPTY_MUSIC_SYNC_EXTRAS },
 };
 
 export const MAX_SYNCED_PLAYLISTS = 300;
@@ -290,6 +307,42 @@ export function mergeLocalPlaylists(first: MusicSyncLocalPlaylists, second: Musi
   return { playlists, deleted };
 }
 
+/** Tolerante: lo que no valide se descarta sin rechazar todo el estado. */
+export function parseExtras(value: unknown): MusicSyncSetting<MusicSyncExtras> {
+  if (!isRecord(value) || !finiteNumber(value.updatedAt) || value.updatedAt < 0 || !isRecord(value.value)) {
+    return EMPTY_MUSIC_SYNC_STATE.extras;
+  }
+  const raw = value.value;
+  const strings = (list: unknown, max: number) => Array.isArray(list) ? list.filter((item): item is string => shortString(item)).slice(0, max) : [];
+  const duelRaw = isRecord(raw.duel) ? raw.duel : {};
+  const wins: MusicSyncExtras["duel"]["wins"] = {};
+  if (isRecord(duelRaw.wins)) {
+    for (const [key, entry] of Object.entries(duelRaw.wins).slice(0, 50)) {
+      if (shortString(key) && isRecord(entry) && isMusicSyncTrack(entry.track) && finiteNumber(entry.wins) && entry.wins >= 0) {
+        wins[key] = { track: entry.track, wins: Math.floor(entry.wins) };
+      }
+    }
+  }
+  const presaves = Array.isArray(raw.presaves)
+    ? raw.presaves.filter((item): item is MusicSyncExtras["presaves"][number] => isRecord(item) && shortString(item.albumId) && shortString(item.uri)
+      && typeof item.name === "string" && typeof item.artist === "string" && (item.image === null || typeof item.image === "string")
+      && typeof item.releaseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.releaseDate)).slice(0, 200)
+    : [];
+  return {
+    updatedAt: value.updatedAt,
+    value: {
+      duel: {
+        duels: finiteNumber(duelRaw.duels) && duelRaw.duels >= 0 ? Math.floor(duelRaw.duels) : 0,
+        tournaments: finiteNumber(duelRaw.tournaments) && duelRaw.tournaments >= 0 ? Math.floor(duelRaw.tournaments) : 0,
+        wins,
+      },
+      enhanced: strings(raw.enhanced, 500),
+      djRecent: strings(raw.djRecent, 200),
+      presaves,
+    },
+  };
+}
+
 export function parseMusicSyncState(value: unknown): MusicSyncState | null {
   if (!value || typeof value !== "object") return null;
   const state = value as Partial<MusicSyncState>;
@@ -313,6 +366,7 @@ export function parseMusicSyncState(value: unknown): MusicSyncState | null {
     libraryOrganization,
     mixConfig,
     localPlaylists: parseLocalPlaylists(state.localPlaylists),
+    extras: parseExtras(state.extras),
   };
 }
 
@@ -370,5 +424,6 @@ export function mergeMusicSyncStates(first: MusicSyncState, second: MusicSyncSta
     libraryOrganization: pickNewerSetting(first.libraryOrganization, second.libraryOrganization),
     mixConfig: pickNewerSetting(first.mixConfig, second.mixConfig),
     localPlaylists: mergeLocalPlaylists(first.localPlaylists, second.localPlaylists),
+    extras: pickNewerSetting(first.extras, second.extras),
   };
 }

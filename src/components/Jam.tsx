@@ -922,7 +922,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             </span>
           </span>
           {jamConnectivity !== "connected" && (
-            <span role="status" className="shrink-0 text-[10px] font-bold text-amber-200">
+            <span role="status" className="shrink-0 text-[11px] font-bold text-amber-200">
               {jamConnectivity === "offline" ? "Sin internet" : "Reconectando…"}
             </span>
           )}
@@ -989,7 +989,7 @@ export default function JamManager({ me }: { me: SpUser }) {
               </span>
             )}
             {guestSyncStatus !== "synced" && (
-              <span className="ml-1 shrink-0 text-[10px] font-bold text-amber-200">
+              <span className="ml-1 shrink-0 text-[11px] font-bold text-amber-200">
                 {guestSyncStatus === "offline" ? "Sin internet" : guestSyncStatus === "syncing" ? "Sincronizando…" : "Reconectando…"}
               </span>
             )}
@@ -1033,7 +1033,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             {floating.map((reaction) => (
               <span key={reaction.key} className="jam-float flex flex-col items-center">
                 <span className="jam-emoji text-2xl leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{reaction.emoji}</span>
-                <span className="mt-0.5 max-w-16 truncate rounded-full bg-black/70 px-1.5 py-px text-[8px] font-bold text-white/80">
+                <span className="mt-0.5 max-w-16 truncate rounded-full bg-black/70 px-1.5 py-px text-[10px] font-bold text-white/80">
                   {reaction.byName}
                 </span>
               </span>
@@ -1313,7 +1313,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                         >
                           Abrir en la app
                         </a>
-                        <p className="mt-1.5 text-[10px] leading-snug text-green-200/70">
+                        <p className="mt-1.5 text-[11px] leading-snug text-green-200/70">
                           {appOpenFellBack
                             ? "No se encontró la app en este dispositivo. Puedes seguir aquí en el navegador."
                             : "Si no se abre sola, tócala aquí. También puedes quedarte en el navegador."}
@@ -1369,7 +1369,7 @@ function JamRequestsPanel({
         <ListMusic className="h-3.5 w-3.5 text-amber-300" />
         Peticiones de canción
         {requests.length > 0 && (
-          <span className="rounded-full bg-amber-400/20 px-1.5 text-[10px] font-black text-amber-200">
+          <span className="rounded-full bg-amber-400/20 px-1.5 text-[11px] font-black text-amber-200">
             {requests.length}
           </span>
         )}
@@ -1521,7 +1521,7 @@ function RequestComposer({ code, guestToken }: { code: string; guestToken: strin
                 <span className="block truncate text-xs font-bold text-white">{track.title}</span>
                 <span className="block truncate text-[11px] text-sub">{track.artists.map((artist) => artist.name).join(", ")}</span>
               </span>
-              <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-1 text-[10px] font-bold text-amber-200">
+              <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-1 text-[11px] font-bold text-amber-200">
                 {sending ? "Enviando…" : "Pedir"}
               </span>
             </button>

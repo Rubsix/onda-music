@@ -283,7 +283,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
             <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/4 h-64 w-64 rounded-full bg-violet-500/25 blur-[90px]" />
             <div className="relative grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(15rem,0.8fr)] sm:items-center">
               <div className="min-w-0">
-                <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-200">
+                <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-lime-200">
                   <Sparkles className="h-3.5 w-3.5" /> Tu resumen · {monthLabel(monthKey)}
                 </p>
                 <p className="mt-3 text-5xl font-black tabular-nums tracking-tight sm:text-6xl">{formatCount(wrapped.totalPlays)}</p>
@@ -292,14 +292,14 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
                   Un mes lleno de canciones, artistas y momentos que se quedaron contigo.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/80">
+                  <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[11px] font-bold text-white/80">
                     {formatCount(wrapped.uniqueTracks)} canciones
                   </span>
-                  <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/80">
+                  <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[11px] font-bold text-white/80">
                     {formatCount(wrapped.uniqueArtists)} artistas
                   </span>
                   {wrapped.timeStatsAvailable && (
-                    <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/80">
+                    <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[11px] font-bold text-white/80">
                       {formatCount(wrapped.activeDays)} días con música
                     </span>
                   )}
@@ -309,10 +309,10 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
                 <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3 sm:p-4">
                   <Cover src={wrapped.topTracks[0].track.image} alt="" className="h-20 w-20 shrink-0 rounded-xl shadow-[0_12px_38px_rgba(0,0,0,.45)] sm:h-24 sm:w-24" />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-wider text-lime-200"><Trophy className="h-3 w-3" /> La canción del mes</p>
+                    <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-lime-200"><Trophy className="h-3 w-3" /> La canción del mes</p>
                     <p className="mt-1 truncate text-sm font-extrabold">{wrapped.topTracks[0].track.title}</p>
                     <p className="truncate text-[11px] text-white/60">{artistLine(wrapped.topTracks[0].track)}</p>
-                    <p className="mt-1.5 text-[10px] font-bold text-white/80">{formatCount(wrapped.topTracks[0].plays)} reproducciones</p>
+                    <p className="mt-1.5 text-[11px] font-bold text-white/80">{formatCount(wrapped.topTracks[0].plays)} reproducciones</p>
                   </div>
                   <button type="button" onClick={() => playTrack(wrapped.topTracks[0].track)} aria-label={`Reproducir ${wrapped.topTracks[0].track.title}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime-200 text-black transition-transform hover:scale-105 active:scale-95">
                     <Play className="ml-0.5 h-4 w-4 fill-current" />
@@ -330,7 +330,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
               ["Promedio por día activo", wrapped.timeStatsAvailable ? `${formatAverage(wrapped.averagePlaysPerActiveDay)}×` : "—"],
             ].map(([label, count]) => (
               <div key={label} className="rounded-2xl border border-white/[0.08] bg-black/20 p-3.5">
-                <p className="text-[10px] font-semibold text-sub">{label}</p>
+                <p className="text-[11px] font-semibold text-sub">{label}</p>
                 <p className="mt-1 text-2xl font-black tabular-nums">{count}</p>
               </div>
             ))}
@@ -357,17 +357,17 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-white/85"><CalendarDays className="h-3.5 w-3.5 text-lime-200" /> Tu ritmo del mes</h3>
-                  <p className="mt-1 text-[10px] text-white/50">Cada día brilla según cuántas reproducciones acumulaste.</p>
+                  <p className="mt-1 text-[11px] text-white/50">Cada día brilla según cuántas reproducciones acumulaste.</p>
                 </div>
                 {wrapped.busiestDay && (
-                  <p className="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold capitalize text-white/80">
+                  <p className="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-[11px] font-bold capitalize text-white/80">
                     <Flame className="h-3 w-3 text-orange-200" /> {dayLabel} · {formatCount(wrapped.busiestDay.plays)}
                   </p>
                 )}
               </div>
               <div role="group" className="grid grid-cols-7 gap-1.5 sm:gap-2" aria-label={`Actividad musical de ${monthLabel(monthKey)}`}>
                 {["L", "M", "X", "J", "V", "S", "D"].map((weekday, index) => (
-                  <span key={`${weekday}-${index}`} className="grid aspect-square place-items-center text-[9px] font-bold text-white/35">{weekday}</span>
+                  <span key={`${weekday}-${index}`} className="grid aspect-square place-items-center text-[11px] font-bold text-white/35">{weekday}</span>
                 ))}
                 {Array.from({ length: activityStartOffset }, (_, index) => <span key={`blank-${index}`} aria-hidden="true" />)}
                 {activity.map((day) => {
@@ -377,7 +377,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
                       key={day.day}
                       title={`Día ${day.day}: ${formatCount(day.plays)} reproducciones`}
                       aria-label={`Día ${day.day}: ${formatCount(day.plays)} reproducciones`}
-                      className="grid aspect-square place-items-center rounded-lg border border-white/[0.04] text-[9px] font-bold tabular-nums text-white/75 sm:rounded-xl sm:text-[10px]"
+                      className="grid aspect-square place-items-center rounded-lg border border-white/[0.04] text-[11px] font-bold tabular-nums text-white/75 sm:rounded-xl sm:text-[11px]"
                       style={{ backgroundColor: `rgba(190, 242, 100, ${intensity})` }}
                     >
                       {day.day}
@@ -385,20 +385,20 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
                   );
                 })}
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-[10px] text-white/45"><Clock3 className="h-3 w-3" /> {formatCount(wrapped.activeDays)} días activos de {activity.length}</p>
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-white/45"><Clock3 className="h-3 w-3" /> {formatCount(wrapped.activeDays)} días activos de {activity.length}</p>
             </div>
           )}
 
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-black/20 p-4">
-              <p className="mb-3 flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-green-hi"><Trophy className="h-3.5 w-3.5" /> Canción más repetida</p>
+              <p className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-green-hi"><Trophy className="h-3.5 w-3.5" /> Canción más repetida</p>
               {wrapped.topTracks[0] ? (
                 <button type="button" onClick={() => playTrack(wrapped.topTracks[0].track)} className="group flex w-full min-w-0 items-center gap-3 text-left">
                   <Cover src={wrapped.topTracks[0].track.image} alt="" className="h-14 w-14 shrink-0 rounded-lg shadow-lg" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-extrabold">{wrapped.topTracks[0].track.title}</span>
                     <span className="mt-0.5 block truncate text-xs text-sub">{artistLine(wrapped.topTracks[0].track)}</span>
-                    <span className="mt-1 block text-[10px] font-bold text-green-hi">{formatCount(wrapped.topTracks[0].plays)} reproducciones</span>
+                    <span className="mt-1 block text-[11px] font-bold text-green-hi">{formatCount(wrapped.topTracks[0].plays)} reproducciones</span>
                   </span>
                   <Play className="h-4 w-4 shrink-0 fill-current text-white/40 group-hover:text-green-hi" />
                 </button>
@@ -406,7 +406,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
             </div>
 
             <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-4">
-              <p className="mb-3 flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-cyan-200"><Disc3 className="h-3.5 w-3.5" /> Artista del mes</p>
+              <p className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-cyan-200"><Disc3 className="h-3.5 w-3.5" /> Artista del mes</p>
               {wrapped.topArtists[0] ? (
                 <button
                   type="button"
@@ -426,7 +426,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
             </div>
 
             <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-4">
-              <p className="mb-3 flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-fuchsia-200"><CalendarDays className="h-3.5 w-3.5" /> Día más musical</p>
+              <p className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-fuchsia-200"><CalendarDays className="h-3.5 w-3.5" /> Día más musical</p>
               {wrapped.busiestDay ? (
                 <>
                   <p className="truncate text-base font-extrabold capitalize">{dayLabel}</p>
@@ -439,14 +439,14 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
               )}
             </div>
             <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-4">
-              <p className="mb-3 flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-violet-200"><Disc3 className="h-3.5 w-3.5" /> Álbum del mes</p>
+              <p className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-violet-200"><Disc3 className="h-3.5 w-3.5" /> Álbum del mes</p>
               {wrapped.topAlbums[0] ? (
                 <div className="flex items-center gap-3">
                   <Cover src={wrapped.topAlbums[0].image} alt="" className="h-14 w-14 shrink-0 rounded-lg shadow-lg" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-black">{wrapped.topAlbums[0].name}</p>
-                    <p className="truncate text-[10px] text-sub">{wrapped.topAlbums[0].artist}</p>
-                    <p className="mt-1 text-[10px] font-bold text-violet-200">{formatCount(wrapped.topAlbums[0].plays)} reproducciones</p>
+                    <p className="truncate text-[11px] text-sub">{wrapped.topAlbums[0].artist}</p>
+                    <p className="mt-1 text-[11px] font-bold text-violet-200">{formatCount(wrapped.topAlbums[0].plays)} reproducciones</p>
                   </div>
                 </div>
               ) : <p className="text-xs text-sub">El archivo no conserva álbumes para este mes.</p>}
@@ -547,7 +547,7 @@ export default function MonthlyWrappedPanel({ archive }: { archive: ListeningArc
               )}
             </div>
           )}
-          <p className="mt-4 border-t border-white/[0.08] pt-3 text-[10px] leading-relaxed text-white/45">
+          <p className="mt-4 border-t border-white/[0.08] pt-3 text-[11px] leading-relaxed text-white/45">
             Las cifras cuentan todas las reproducciones archivadas del mes; el Top 5 es solo una selección visual. Las estadísticas no se limitan por cantidad de escuchas.
           </p>
         </>
@@ -585,8 +585,8 @@ function WrappedRanking({
               <>
                 <span className="grid h-7 w-7 shrink-0 place-items-center text-xs font-black text-green-hi">{String(index + 1).padStart(2, "0")}</span>
                 {item.image && <Cover src={item.image} alt="" className="h-9 w-9 shrink-0 rounded-md" />}
-                <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[10px] text-sub">{item.subtitle}</span></span>
-                <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-1 text-[10px] font-bold text-white/70">{formatCount(item.plays)}×</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.title}</span><span className="block truncate text-[11px] text-sub">{item.subtitle}</span></span>
+                <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-1 text-[11px] font-bold text-white/70">{formatCount(item.plays)}×</span>
               </>
             );
             return item.onPlay ? (

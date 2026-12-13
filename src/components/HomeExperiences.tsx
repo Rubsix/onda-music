@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Clock3, Disc3, Dices, Eye, Headphones, Heart, Loader2, Mic2, Music2, Pause, Play, Radio, Share2, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, Clock3, Disc3, Dices, Eye, Loader2, Mic2, Music2, Play, Radio, Share2, Sparkles, UserRound } from "lucide-react";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
@@ -8,11 +8,9 @@ import { useListeningHistory } from "@/lib/listening-history";
 import { useTasteProfile } from "@/lib/taste-profile";
 import { buildContextDJQueue, CONTEXT_DJ_PRESETS, getContextDJPreset, type ContextDJKey, type ContextDJQueue } from "@/lib/context-dj";
 import { sessionHeaders } from "@/lib/api";
-import { createTournament, currentMatch, duelLeaders, duelPool, getBlindDuelClipWindow, pickDuelPair, readDuelStats, recordDuelVote, TOURNAMENT_SIZE, tournamentChampion, voteInTournament, type DuelStats, type DuelTournament } from "@/lib/blind-duel";
-import { canLike, useLikes } from "@/hooks/useLikes";
+import BlindDuel from "@/components/BlindDuel";
 import { buildListeningStats } from "@/lib/listening-stats";
 import { DJ_VOICE_OPTIONS, getSavedDjVoice, setSavedDjVoice, speakLiviSpanish, type DjVoiceId } from "@/components/DjLivi";
-import { toast } from "@/lib/toast";
 import { artistLine, toTrack, type SearchResults, type SpArtist, type SpPlaylist, type SpTrack, type Track } from "@/lib/types";
 import AudioSearchButton from "@/components/AudioSearchButton";
 import { Cover } from "@/components/ui";
@@ -84,7 +82,7 @@ function LiveSleeve({ seed, blindDuelActive }: { seed: Track | null; blindDuelAc
           </span>
         </div>
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-green-hi">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-green-hi">
             <span className={`live-cover-status h-1.5 w-1.5 rounded-full ${playing ? "bg-green-hi" : "bg-white/35"}`} /> ONDA · portada viva
           </p>
           <h2 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{blindDuelActive ? "Duelo a ciegas en curso" : track ? track.title : "Tu próxima canción, otra experiencia"}</h2>
@@ -235,7 +233,11 @@ function FunCorner({ tracks }: { tracks: Track[] }) {
     }
   };
 
-  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const jumpTo = (id: string) => {
+    const tab = id === "onda-blind-duel" ? "duel" : id === "onda-song-routes" ? "routes" : null;
+    if (tab) window.dispatchEvent(new CustomEvent("onda:experience-jump", { detail: tab }));
+    else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   return (
     <section data-tour="quick-tools" className={`${panel} mb-8 border-fuchsia-200/15 bg-gradient-to-br from-fuchsia-300/[0.07] via-white/[0.025] to-transparent`}>
@@ -252,37 +254,37 @@ function FunCorner({ tracks }: { tracks: Track[] }) {
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <article className="rounded-2xl border border-white/[0.08] bg-black/15 p-4">
-          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-fuchsia-200/10 text-fuchsia-100"><Music2 className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">¿Qué mood tienes?</h3><p className="text-[10px] text-sub">DJ Livi arma una sesión para este momento.</p></div></div>
+          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-fuchsia-200/10 text-fuchsia-100"><Music2 className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">¿Qué mood tienes?</h3><p className="text-[11px] text-sub">DJ Livi arma una sesión para este momento.</p></div></div>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {QUICK_MOODS.map((mood) => <button key={mood.id} type="button" onClick={() => void makeMoodMix(mood)} disabled={Boolean(moodBusy)} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[10px] font-bold text-white/80 transition-colors hover:border-fuchsia-200/40 hover:bg-fuchsia-200/10 disabled:opacity-55">{mood.emoji} {moodBusy === mood.id ? "Creando…" : mood.label}</button>)}
+            {QUICK_MOODS.map((mood) => <button key={mood.id} type="button" onClick={() => void makeMoodMix(mood)} disabled={Boolean(moodBusy)} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-bold text-white/80 transition-colors hover:border-fuchsia-200/40 hover:bg-fuchsia-200/10 disabled:opacity-55">{mood.emoji} {moodBusy === mood.id ? "Creando…" : mood.label}</button>)}
           </div>
-          {moodError && <p role="alert" className="mt-2 text-[10px] text-amber-200">{moodError}</p>}
+          {moodError && <p role="alert" className="mt-2 text-[11px] text-amber-200">{moodError}</p>}
         </article>
 
         <article className="rounded-2xl border border-white/[0.08] bg-black/15 p-4">
-          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-200/10 text-cyan-100"><Mic2 className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">Elige tu DJ</h3><p className="text-[10px] text-sub">La voz elegida también se usa en DJ Livi.</p></div></div>
+          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-200/10 text-cyan-100"><Mic2 className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">Elige tu DJ</h3><p className="text-[11px] text-sub">La voz elegida también se usa en DJ Livi.</p></div></div>
           <select aria-label="Voz de DJ Livi" value={voice} onChange={(event) => { setSavedDjVoice(event.target.value as DjVoiceId); window.dispatchEvent(new Event("onda-dj-voice-change")); }} className="mt-3 w-full rounded-xl border border-white/10 bg-[#141815] px-3 py-2 text-xs font-bold text-white outline-none focus:border-cyan-200/40">
             {DJ_VOICE_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
-          <button type="button" onClick={() => void previewVoice()} disabled={voicePreviewing} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/75 hover:text-white disabled:opacity-50"><Mic2 className="h-3 w-3" />{voicePreviewing ? "Hablando…" : "Escuchar prueba"}</button>
+          <button type="button" onClick={() => void previewVoice()} disabled={voicePreviewing} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white/75 hover:text-white disabled:opacity-50"><Mic2 className="h-3 w-3" />{voicePreviewing ? "Hablando…" : "Escuchar prueba"}</button>
         </article>
 
         <article className="rounded-2xl border border-white/[0.08] bg-black/15 p-4">
-          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-green/10 text-green-hi"><UserRound className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">Tu personaje musical</h3><p className="text-[10px] text-sub">Un retrato local según tu historial de ONDA.</p></div></div>
-          {archetype ? <div className="mt-3 flex items-start gap-2"><span className="text-2xl">{archetype.emoji}</span><div><p className="text-sm font-black text-green-hi">{archetype.name}</p><p className="mt-1 text-[10px] leading-relaxed text-white/55">{archetype.description}</p></div></div> : <p className="mt-3 text-[10px] leading-relaxed text-sub">Sigue escuchando: con cinco reproducciones ONDA te asignará un personaje musical.</p>}
-          {archetype && <p className="mt-2 text-[9px] text-white/35">Solo usa tu historial guardado en este dispositivo.</p>}
+          <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-green/10 text-green-hi"><UserRound className="h-4 w-4" /></span><div><h3 className="text-xs font-extrabold">Tu personaje musical</h3><p className="text-[11px] text-sub">Un retrato local según tu historial de ONDA.</p></div></div>
+          {archetype ? <div className="mt-3 flex items-start gap-2"><span className="text-2xl">{archetype.emoji}</span><div><p className="text-sm font-black text-green-hi">{archetype.name}</p><p className="mt-1 text-[11px] leading-relaxed text-white/55">{archetype.description}</p></div></div> : <p className="mt-3 text-[11px] leading-relaxed text-sub">Sigue escuchando: con cinco reproducciones ONDA te asignará un personaje musical.</p>}
+          {archetype && <p className="mt-2 text-[11px] text-white/35">Solo usa tu historial guardado en este dispositivo.</p>}
         </article>
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1.2fr_0.8fr]">
         <article className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.08] bg-black/15 p-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-200/10 text-amber-100"><Sparkles className="h-4 w-4" /></span>
-          <div className="min-w-0 flex-1"><h3 className="text-xs font-extrabold">Tu música últimamente</h3><p className="mt-1 text-[10px] leading-relaxed text-sub">{history.length ? `${history.length} escuchas · ${stats.uniqueArtists} artistas · ${topTrack ? `más repetida: ${topTrack.track.title} (${topTrack.plays}×)` : "sigue explorando"}` : "Tu resumen aparece cuando empieces a escuchar en ONDA."}</p></div>
-          {history.length > 0 && <button type="button" onClick={() => void shareSummary()} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-white/70 hover:text-white"><Share2 className="h-3.5 w-3.5" />{copied ? "Copiado" : "Compartir texto"}</button>}
+          <div className="min-w-0 flex-1"><h3 className="text-xs font-extrabold">Tu música últimamente</h3><p className="mt-1 text-[11px] leading-relaxed text-sub">{history.length ? `${history.length} escuchas · ${stats.uniqueArtists} artistas · ${topTrack ? `más repetida: ${topTrack.track.title} (${topTrack.plays}×)` : "sigue explorando"}` : "Tu resumen aparece cuando empieces a escuchar en ONDA."}</p></div>
+          {history.length > 0 && <button type="button" onClick={() => void shareSummary()} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-[11px] font-bold text-white/70 hover:text-white"><Share2 className="h-3.5 w-3.5" />{copied ? "Copiado" : "Compartir texto"}</button>}
         </article>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => jumpTo("onda-blind-duel")} className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-black/15 p-3 text-left transition-colors hover:bg-white/[0.06]"><Eye className="h-4 w-4 shrink-0 text-fuchsia-200" /><span><span className="block text-[10px] font-extrabold">Modo sorpresa</span><span className="block text-[9px] text-sub">Adivina a ciegas</span></span></button>
-          <button type="button" onClick={() => jumpTo("onda-song-routes")} className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-black/15 p-3 text-left transition-colors hover:bg-white/[0.06]"><ArrowRight className="h-4 w-4 shrink-0 text-cyan-200" /><span><span className="block text-[10px] font-extrabold">Salta de canción</span><span className="block text-[9px] text-sub">Abre una ruta musical</span></span></button>
+          <button type="button" onClick={() => jumpTo("onda-blind-duel")} className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-black/15 p-3 text-left transition-colors hover:bg-white/[0.06]"><Eye className="h-4 w-4 shrink-0 text-fuchsia-200" /><span><span className="block text-[11px] font-extrabold">Modo sorpresa</span><span className="block text-[11px] text-sub">Adivina a ciegas</span></span></button>
+          <button type="button" onClick={() => jumpTo("onda-song-routes")} className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-black/15 p-3 text-left transition-colors hover:bg-white/[0.06]"><ArrowRight className="h-4 w-4 shrink-0 text-cyan-200" /><span><span className="block text-[11px] font-extrabold">Salta de canción</span><span className="block text-[11px] text-sub">Abre una ruta musical</span></span></button>
         </div>
       </div>
     </section>
@@ -317,7 +319,7 @@ function ListeningArchive({ onOpenHistory }: { onOpenHistory: () => void }) {
           {latest.map((entry) => (
             <button key={entry.id} type="button" onClick={() => player.play([entry.track], 0, "listening-history")} className="flex min-w-0 items-center gap-3 rounded-2xl bg-black/20 p-2.5 text-left transition-colors hover:bg-white/[0.07]">
               <Cover src={entry.track.image} alt="" className="h-11 w-11 shrink-0" rounded="rounded-lg" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(entry.track)}</span><span className="mt-0.5 block text-[9px] text-white/40">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(entry.playedAt)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(entry.track)}</span><span className="mt-0.5 block text-[11px] text-white/40">{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(entry.playedAt)}</span></span>
             </button>
           ))}
         </div>
@@ -402,7 +404,7 @@ function ContextDJ() {
               return (
                 <button key={option.key} type="button" onClick={() => setContextKey(option.key)} aria-pressed={selected} className={`flex min-w-0 items-start gap-2.5 rounded-2xl border p-3 text-left transition-all ${selected ? "border-cyan-100/45 bg-cyan-100/[0.09] shadow-[0_8px_28px_rgba(34,211,238,0.08)]" : "border-white/[0.07] bg-black/15 hover:border-white/20 hover:bg-white/[0.04]"}`}>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-lg">{option.emoji}</span>
-                  <span className="min-w-0"><span className={`block text-xs font-extrabold ${selected ? "text-cyan-50" : "text-white/85"}`}>{option.label}</span><span className="mt-1 block text-[10px] leading-relaxed text-sub">{option.description}</span></span>
+                  <span className="min-w-0"><span className={`block text-xs font-extrabold ${selected ? "text-cyan-50" : "text-white/85"}`}>{option.label}</span><span className="mt-1 block text-[11px] leading-relaxed text-sub">{option.description}</span></span>
                 </button>
               );
             })}
@@ -415,285 +417,20 @@ function ContextDJ() {
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{busy ? "DJ Livi está eligiendo…" : "Crear cola en ONDA"}
           </button>
           {error && <p role="alert" className="mt-3 text-xs text-amber-200">{error}</p>}
-          {lastRun?.contextKey === contextKey && <p className="mt-2 text-[10px] text-white/45">Última cola: {lastRun.queue.tracks.length} canciones · objetivo {lastRun.minutes} min · sin crear playlists de Spotify.</p>}
+          {lastRun?.contextKey === contextKey && <p className="mt-2 text-[11px] text-white/45">Última cola: {lastRun.queue.tracks.length} canciones · objetivo {lastRun.minutes} min · sin crear playlists de Spotify.</p>}
         </div>
 
         <div className="rounded-3xl border border-white/[0.08] bg-black/15 p-4 sm:p-5">
-          <div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-100/10 text-lg">{preset.emoji}</span><div><p className="text-xs font-extrabold">{preset.label}</p><p className="text-[10px] text-sub">Por qué la cola tiene este ritmo</p></div></div>
+          <div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-100/10 text-lg">{preset.emoji}</span><div><p className="text-xs font-extrabold">{preset.label}</p><p className="text-[11px] text-sub">Por qué la cola tiene este ritmo</p></div></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {preset.phases.map((phase, index) => {
               const selectedPhase = lastRun?.contextKey === contextKey ? lastRun.queue.phases[index] : null;
-              return <article key={phase.key} className={`rounded-2xl border border-white/[0.07] px-3 py-3 ${index === 1 ? "bg-green/[0.08]" : "bg-white/[0.02]"}`}><span className="mb-2 block h-1 rounded-full bg-gradient-to-r from-green/30 via-green-hi to-cyan-200/65" style={{ opacity: index === 1 ? 1 : 0.55 }} /><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-extrabold">{phase.label}</span>{selectedPhase && <span className="text-[9px] font-bold text-cyan-100/70">{selectedPhase.tracks.length} temas</span>}</div><p className="mt-1.5 text-[10px] leading-relaxed text-sub">{phase.reason}</p></article>;
+              return <article key={phase.key} className={`rounded-2xl border border-white/[0.07] px-3 py-3 ${index === 1 ? "bg-green/[0.08]" : "bg-white/[0.02]"}`}><span className="mb-2 block h-1 rounded-full bg-gradient-to-r from-green/30 via-green-hi to-cyan-200/65" style={{ opacity: index === 1 ? 1 : 0.55 }} /><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-extrabold">{phase.label}</span>{selectedPhase && <span className="text-[11px] font-bold text-cyan-100/70">{selectedPhase.tracks.length} temas</span>}</div><p className="mt-1.5 text-[11px] leading-relaxed text-sub">{phase.reason}</p></article>;
             })}
           </div>
-          {lastRun?.contextKey === contextKey && <p role="status" className="mt-3 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.04] px-3 py-2 text-[10px] leading-relaxed text-cyan-50/70">Cola de {lastRun.queue.tracks.length} canciones lista en ONDA. La secuencia se reproduce aquí; no se crea ni modifica ninguna playlist de Spotify.</p>}
+          {lastRun?.contextKey === contextKey && <p role="status" className="mt-3 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.04] px-3 py-2 text-[11px] leading-relaxed text-cyan-50/70">Cola de {lastRun.queue.tracks.length} canciones lista en ONDA. La secuencia se reproduce aquí; no se crea ni modifica ninguna playlist de Spotify.</p>}
         </div>
       </div>
-    </section>
-  );
-}
-
-type BlindDuelClip = {
-  label: "A" | "B";
-  trackKey: string;
-  startMs: number;
-  endMs: number;
-  started: boolean;
-  finished: boolean;
-  awaitingPause: boolean;
-};
-
-type DuelMode = "quick" | "tournament";
-
-function BlindDuel({ tracks }: { tracks: Track[] }) {
-  const player = usePlayer();
-  const { current, contextId, paused, seek, toggle } = player;
-  const positionMs = usePlayerClock(); // el recorte A/B necesita precisión de ~250 ms
-  const clipRef = useRef<BlindDuelClip | null>(null);
-  const [clipAttempt, setClipAttempt] = useState(0);
-  const pool = useMemo(() => duelPool(tracks), [tracks]);
-  const [mode, setMode] = useState<DuelMode>("quick");
-  const [round, setRound] = useState(0);
-  const usedRef = useRef(new Set<string>());
-  const [pair, setPair] = useState<[Track, Track] | null>(null);
-  const [tournament, setTournament] = useState<DuelTournament | null>(null);
-  const [winner, setWinner] = useState<"A" | "B" | null>(null);
-  const [heard, setHeard] = useState<{ A: boolean; B: boolean }>({ A: false, B: false });
-  const [stats, setStats] = useState<DuelStats | null>(null);
-  const { likedOf, toggle: toggleLike } = useLikes(pair ?? []);
-
-  useEffect(() => { setStats(readDuelStats()); }, []);
-
-  const match = mode === "tournament" && tournament ? currentMatch(tournament) : null;
-  const champion = mode === "tournament" && tournament ? tournamentChampion(tournament) : null;
-  const [a, b] = mode === "tournament" ? (match ? [match.a, match.b] : [null, null]) : (pair ?? [null, null]);
-
-  const stopClip = () => {
-    if (!paused && contextId?.startsWith("home-blind-duel:")) toggle();
-    clipRef.current = null;
-    setClipAttempt((attempt) => attempt + 1);
-  };
-
-  const newQuickPair = () => {
-    const next = pickDuelPair(pool, usedRef.current);
-    if (next) next.forEach((track) => usedRef.current.add(track.key));
-    setPair(next);
-  };
-
-  // Primera pareja en cuanto hay candidatas.
-  useEffect(() => {
-    if (mode === "quick" && !pair && pool.length >= 2) newQuickPair();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, pool.length]);
-
-  useEffect(() => {
-    const clip = clipRef.current;
-    if (!clip || contextId !== `home-blind-duel:${clip.label}` || current?.key !== clip.trackKey) return;
-    if (clip.finished) {
-      if (clip.awaitingPause) {
-        if (paused) clip.awaitingPause = false;
-        return;
-      }
-      if (!paused) {
-        clip.finished = false;
-        clip.started = false;
-        seek(clip.startMs);
-      }
-      return;
-    }
-    if (paused) return;
-    if (!clip.started) {
-      clip.started = true;
-      seek(clip.startMs);
-      return;
-    }
-    if (positionMs < clip.startMs - 300) {
-      seek(clip.startMs);
-      return;
-    }
-    if (positionMs >= clip.endMs) {
-      clip.finished = true;
-      clip.awaitingPause = true;
-      toggle();
-    }
-  }, [clipAttempt, contextId, current?.key, paused, positionMs, seek, toggle]);
-
-  const playCandidate = (label: "A" | "B", track: Track) => {
-    const { startMs, endMs } = getBlindDuelClipWindow(track.key, round, label, track.durationMs);
-    clipRef.current = { label, trackKey: track.key, startMs, endMs, started: false, finished: false, awaitingPause: false };
-    setHeard((h) => ({ ...h, [label]: true }));
-    setClipAttempt((attempt) => attempt + 1);
-    player.play([track], 0, `home-blind-duel:${label}`);
-  };
-
-  const resetRound = () => {
-    stopClip();
-    setWinner(null);
-    setHeard({ A: false, B: false });
-    setRound((r) => r + 1);
-  };
-
-  const chooseWinner = (label: "A" | "B") => {
-    const picked = label === "A" ? a : b;
-    if (!picked) return;
-    if (mode === "tournament" && tournament) {
-      const next = voteInTournament(tournament, label);
-      const champ = tournamentChampion(next);
-      setStats(recordDuelVote(picked, { tournamentWon: Boolean(champ) }));
-      setTournament(next);
-      resetRound();
-      if (champ) toast(`Tu campeona: ${champ.title}`);
-      return;
-    }
-    stopClip();
-    setWinner(label);
-    setStats(recordDuelVote(picked));
-  };
-
-  const startNextDuel = () => {
-    resetRound();
-    newQuickPair();
-  };
-
-  const switchMode = (next: DuelMode) => {
-    if (next === mode) return;
-    resetRound();
-    setMode(next);
-    if (next === "tournament") setTournament(createTournament(pool));
-    else if (!pair) newQuickPair();
-  };
-
-  const playing = (label: "A" | "B", track: Track) => contextId === `home-blind-duel:${label}` && current?.key === track.key;
-  const clipProgress = (label: "A" | "B", track: Track) => {
-    const clip = clipRef.current;
-    if (!clip || clip.label !== label || !playing(label, track)) return 0;
-    if (clip.finished) return 1;
-    return Math.min(1, Math.max(0, (positionMs - clip.startMs) / (clip.endMs - clip.startMs)));
-  };
-  const leaders = stats ? duelLeaders(stats, 3) : [];
-  const revealed = mode === "quick" && winner !== null;
-
-  return (
-    <section id="onda-blind-duel" className={`${panel} mb-8`}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.17em] text-fuchsia-200"><Headphones className="h-4 w-4" /> Duelo a ciegas</p>
-          <h2 className="mt-1 text-xl font-extrabold">¿Cuál te gana sin saber quién es?</h2>
-          <p className="mt-2 max-w-xl text-xs leading-relaxed text-sub">Escucha 12 segundos de cada una, sacados del cuerpo de la canción. Canción, artista y portada quedan ocultos hasta que votes.</p>
-        </div>
-        <div role="tablist" aria-label="Modo de duelo" className="flex shrink-0 rounded-full border border-white/10 bg-black/20 p-1 text-xs font-bold">
-          {([["quick", "Duelo rápido"], ["tournament", "Torneo de 8"]] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => switchMode(id)} disabled={id === "tournament" && pool.length < TOURNAMENT_SIZE} className={`rounded-full px-3.5 py-1.5 transition-colors disabled:opacity-40 ${mode === id ? "bg-white text-black" : "text-sub hover:text-white"}`}>{label}</button>
-          ))}
-        </div>
-      </div>
-
-      {mode === "tournament" && match && (
-        <div className="mt-4 flex items-center gap-3 text-xs">
-          <span className="rounded-full bg-fuchsia-400/15 px-3 py-1 font-extrabold text-fuchsia-100">{match.stage}</span>
-          <span className="text-sub">Cruce {match.index + 1} de {match.total}</span>
-          <div className="ml-auto flex gap-1" aria-hidden>
-            {[8, 4, 2].map((size) => <span key={size} className={`h-1.5 w-6 rounded-full ${(tournament?.rounds[tournament.rounds.length - 1].length ?? 8) <= size ? "bg-fuchsia-300" : "bg-white/15"}`} />)}
-          </div>
-        </div>
-      )}
-
-      {champion ? (
-        <div className="mt-5 rounded-2xl border border-fuchsia-300/30 bg-gradient-to-br from-fuchsia-500/15 to-transparent p-5 text-center">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-fuchsia-200">Tu campeona</p>
-          <Cover src={champion.image} alt={champion.title} className="mx-auto mt-3 h-28 w-28 shadow-xl" rounded="rounded-xl" />
-          <p className="mt-3 text-lg font-extrabold">{champion.title}</p>
-          <p className="text-sm text-sub">{artistLine(champion)}</p>
-          <p className="mx-auto mt-3 max-w-sm text-[11px] text-sub">Ganó {tournament!.rounds.length - 1} cruces sin que supieras quién era. Las finalistas:</p>
-          <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-            {tournament!.rounds[0].map((track) => <span key={track.key} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${track.key === champion.key ? "bg-fuchsia-300 text-black" : "bg-white/10 text-white/80"}`}>{track.title}</span>)}
-          </div>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={() => player.play([champion], 0, "blind-duel:champion")} className="inline-flex items-center gap-2 rounded-full bg-green px-4 py-2 text-xs font-extrabold text-black"><Play className="h-3.5 w-3.5 fill-current" /> Escuchar completa</button>
-            <button type="button" onClick={() => player.play(tournament!.rounds[0], tournament!.rounds[0].indexOf(champion), "blind-duel:bracket")} className={button}>Escuchar las 8</button>
-            <button type="button" onClick={() => { resetRound(); setTournament(createTournament(pool)); }} className={button}>Nuevo torneo</button>
-          </div>
-        </div>
-      ) : a && b ? (
-        <>
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {([["A", a], ["B", b]] as const).map(([label, track]) => {
-              const isPlaying = playing(label, track) && !paused;
-              const progress = clipProgress(label, track);
-              return (
-                <div key={`${label}:${track.key}`} className={`min-w-0 rounded-2xl border p-4 transition-colors ${winner === label ? "border-green/50 bg-green/10" : revealed ? "border-white/10 bg-black/10 opacity-80" : isPlaying ? "border-fuchsia-300/40 bg-fuchsia-400/[0.07]" : "border-white/10 bg-black/15"}`}>
-                  <div className="flex items-center gap-3">
-                    {revealed ? (
-                      <Cover src={track.image} alt={track.title} className="h-12 w-12" rounded="rounded-xl" />
-                    ) : (
-                      <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/10 text-lg font-black">{label}</span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      {revealed ? (
-                        <><p className="truncate text-sm font-extrabold">{track.title}</p><p className="truncate text-[11px] text-sub">{artistLine(track)}{winner === label ? " · tu elegida" : ""}</p></>
-                      ) : (
-                        <><p className="text-sm font-extrabold">Pista {label}</p><p className="text-[11px] text-sub">{isPlaying ? "Sonando…" : playing(label, track) ? "En pausa" : heard[label] ? "Escuchada · repite cuando quieras" : "Identidad oculta"}</p></>
-                      )}
-                    </div>
-                    {!revealed && (
-                      <button type="button" onClick={() => (playing(label, track) && !clipRef.current?.finished ? toggle() : playCandidate(label, track))} aria-label={isPlaying ? `Pausar la pista ${label}` : `Escuchar fragmento de la pista ${label}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green text-black transition-transform hover:scale-105">
-                        {isPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-                      </button>
-                    )}
-                    {revealed && canLike(track) && (
-                      <button type="button" onClick={() => void toggleLike(track)} aria-label={likedOf(track) ? "Quitar de Tus me gusta" : "Añadir a Tus me gusta"} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${likedOf(track) ? "text-green" : "text-sub hover:text-white"}`}>
-                        <Heart className={`h-5 w-5 ${likedOf(track) ? "fill-current" : ""}`} />
-                      </button>
-                    )}
-                  </div>
-                  {!revealed && (
-                    <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
-                      <div className="h-full rounded-full bg-fuchsia-300 transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />
-                    </div>
-                  )}
-                  {!winner && (
-                    <button type="button" onClick={() => chooseWinner(label)} disabled={!heard.A || !heard.B} className="mt-3 w-full rounded-full border border-white/15 py-2.5 text-xs font-bold transition-colors hover:border-green/50 hover:text-green-hi disabled:cursor-not-allowed disabled:opacity-40">
-                      Me quedo con {label}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {!winner && (!heard.A || !heard.B) && <p className="mt-3 text-center text-[11px] text-sub">Escucha las dos antes de votar.</p>}
-          {revealed && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <button type="button" onClick={startNextDuel} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-black">Siguiente duelo <ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={() => { const w = winner === "A" ? a : b; player.play([w], 0, "blind-duel:winner"); }} className={button}><Play className="h-3.5 w-3.5 fill-current" /> Escuchar tu elegida</button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="mt-4 rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-sub">
-          <p>{mode === "tournament" ? "Para un torneo hacen falta 8 canciones distintas en tu historial o recomendaciones." : "Cuando tengas al menos dos canciones en tu historial o recomendaciones, podrás enfrentarlas aquí."}</p>
-          {pool.length > 1 && mode === "quick" && <button type="button" onClick={newQuickPair} className="mt-3 font-bold text-green-hi hover:text-white">Cargar candidatas</button>}
-        </div>
-      )}
-
-      {stats && stats.duels > 0 && (
-        <div className="mt-5 border-t border-white/10 pt-4">
-          <div className="flex items-center justify-between text-[11px] text-sub">
-            <span>{stats.duels} {stats.duels === 1 ? "voto" : "votos"}{stats.tournaments > 0 ? ` · ${stats.tournaments} ${stats.tournaments === 1 ? "torneo" : "torneos"}` : ""}</span>
-            <span className="font-bold uppercase tracking-wider">Tus favoritas a ciegas</span>
-          </div>
-          <ol className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-            {leaders.map(({ track, wins }, index) => (
-              <li key={track.key}>
-                <button type="button" onClick={() => player.play([track], 0, "blind-duel:winner")} className="flex w-full min-w-0 items-center gap-2 rounded-xl bg-white/[0.04] p-2 text-left hover:bg-white/[0.08]">
-                  <span className="w-4 text-center text-xs font-black text-fuchsia-200">{index + 1}</span>
-                  <Cover src={track.image} alt={track.title} className="h-8 w-8" rounded="rounded-md" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{track.title}</span><span className="block text-[10px] text-sub">{wins} {wins === 1 ? "victoria" : "victorias"}</span></span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
     </section>
   );
 }
@@ -816,13 +553,13 @@ function SongRoutes({ seed, history }: { seed: Track | null; history: ReturnType
       )}
       {routeMode === "archive" && (
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {archive.map((entry) => <button key={entry.id} type="button" onClick={() => player.play([entry.track], 0, "listening-history-archive")} className="flex min-w-0 items-center gap-3 rounded-xl bg-black/20 p-2 text-left hover:bg-white/[0.07]"><Cover src={entry.track.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-md" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(entry.track)}</span></span><span className="text-[10px] text-white/40">{new Intl.DateTimeFormat("es-CO", { month: "short", day: "numeric" }).format(entry.playedAt)}</span></button>)}
+          {archive.map((entry) => <button key={entry.id} type="button" onClick={() => player.play([entry.track], 0, "listening-history-archive")} className="flex min-w-0 items-center gap-3 rounded-xl bg-black/20 p-2 text-left hover:bg-white/[0.07]"><Cover src={entry.track.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-md" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{entry.track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(entry.track)}</span></span><span className="text-[11px] text-white/40">{new Intl.DateTimeFormat("es-CO", { month: "short", day: "numeric" }).format(entry.playedAt)}</span></button>)}
           {archive.length === 0 && <p className="text-xs text-sub">Todavía falta archivo suficiente para encontrar un salto temporal.</p>}
         </div>
       )}
       {showTrackRows && routeMode !== "archive" && (
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {routeTracks.map((track) => <button key={track.key} type="button" onClick={() => player.play([track], 0, "song-route")} className="flex min-w-0 items-center gap-3 rounded-xl bg-black/20 p-2.5 text-left transition-colors hover:bg-white/[0.07]"><Cover src={track.image} alt="" className="h-11 w-11 shrink-0" rounded="rounded-lg" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{track.title}</span><span className="block truncate text-[10px] text-sub">{artistLine(track)}</span></span><Play className="h-4 w-4 shrink-0 text-green-hi" /></button>)}
+          {routeTracks.map((track) => <button key={track.key} type="button" onClick={() => player.play([track], 0, "song-route")} className="flex min-w-0 items-center gap-3 rounded-xl bg-black/20 p-2.5 text-left transition-colors hover:bg-white/[0.07]"><Cover src={track.image} alt="" className="h-11 w-11 shrink-0" rounded="rounded-lg" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{track.title}</span><span className="block truncate text-[11px] text-sub">{artistLine(track)}</span></span><Play className="h-4 w-4 shrink-0 text-green-hi" /></button>)}
         </div>
       )}
       {error && <p role="status" className="mt-3 text-xs leading-relaxed text-amber-200">{error}</p>}
@@ -852,6 +589,27 @@ export default function HomeExperiences({ seedTracks, onRecognized, onOpenHistor
   );
 }
 
+const EXPERIENCE_TAB_KEY = "onda.home-experience-tab.v1";
+const EXPERIENCE_JUMP_EVENT = "onda:experience-jump";
+const EXPERIENCE_TABS = [
+  { id: "tools", label: "Herramientas" },
+  { id: "duel", label: "Duelo a ciegas" },
+  { id: "routes", label: "Rutas" },
+  { id: "context", label: "DJ por momento" },
+  { id: "turns", label: "Por turnos" },
+  { id: "recognize", label: "Reconocer" },
+  { id: "archive", label: "Tu archivo" },
+] as const;
+type ExperienceTab = (typeof EXPERIENCE_TABS)[number]["id"];
+
+function readExperienceTab(): ExperienceTab {
+  try {
+    const saved = localStorage.getItem(EXPERIENCE_TAB_KEY);
+    if (EXPERIENCE_TABS.some((item) => item.id === saved)) return saved as ExperienceTab;
+  } catch { /* sin almacenamiento */ }
+  return "tools";
+}
+
 function HomeExperienceContent({
   seed,
   seeds,
@@ -871,25 +629,57 @@ function HomeExperienceContent({
   spotifyPlaylists: SpPlaylist[];
   localPlaylists: CustomPlaylist[];
 }) {
+  const [tab, setTab] = useState<ExperienceTab>(() => readExperienceTab());
+  const selectTab = (next: ExperienceTab) => {
+    setTab(next);
+    try { localStorage.setItem(EXPERIENCE_TAB_KEY, next); } catch { /* sin espacio */ }
+  };
+  // Los accesos rápidos («Modo sorpresa», «Salta de canción») abren su pestaña.
+  useEffect(() => {
+    const onJump = (event: Event) => {
+      const target = (event as CustomEvent<ExperienceTab>).detail;
+      if (EXPERIENCE_TABS.some((item) => item.id === target)) selectTab(target);
+      window.setTimeout(() => document.getElementById("onda-experiences")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    };
+    window.addEventListener(EXPERIENCE_JUMP_EVENT, onJump);
+    return () => window.removeEventListener(EXPERIENCE_JUMP_EVENT, onJump);
+  }, []);
   return (
     <div className="mt-6" data-tour="home-discover">
       <ScrollReveal><LiveSleeve seed={seed} blindDuelActive={blindDuelActive} /></ScrollReveal>
       <ScrollReveal delay={0.02}><FunCorner tracks={seeds} /></ScrollReveal>
-      <ScrollReveal delay={0.03}><PlayfulTools tracks={seeds} spotifyPlaylists={spotifyPlaylists} localPlaylists={localPlaylists} /></ScrollReveal>
-      <ScrollReveal delay={0.04}>
-        <div className="mb-8 flex flex-col gap-4 rounded-3xl border border-white/10 bg-gradient-to-r from-green/[0.10] via-white/[0.035] to-transparent p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 text-green-hi"><Music2 className="h-5 w-5" /></span>
-            <div><p className="text-sm font-extrabold">¿Qué canción está sonando por ahí?</p><p className="mt-1 text-xs text-sub">Reconócela con el micrófono y llévala directo a ONDA.</p></div>
-          </div>
-          <AudioSearchButton onRecognized={onRecognized} />
+      <section id="onda-experiences" className="mb-8 scroll-mt-20" aria-label="Experiencias de ONDA">
+        <div role="tablist" aria-label="Elige una experiencia" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+          {EXPERIENCE_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => selectTab(item.id)}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors ${tab === item.id ? "bg-white text-black" : "bg-white/[0.07] text-white/85 hover:bg-white/[0.12]"}`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-      </ScrollReveal>
-      <ScrollReveal delay={0.02}><ListeningArchive onOpenHistory={onOpenHistory} /></ScrollReveal>
-      <ScrollReveal><SongRoutes key={seed?.key ?? "empty"} seed={seed} history={history} /></ScrollReveal>
-      <ScrollReveal delay={0.03}><ContextDJ /></ScrollReveal>
-      <ScrollReveal><TurnPlaylist seed={seed} /></ScrollReveal>
-      <ScrollReveal delay={0.02}><BlindDuel tracks={seeds.slice(0, 40)} /></ScrollReveal>
+        {/* Solo se monta la experiencia elegida: Inicio carga más rápido. */}
+        {tab === "tools" && <PlayfulTools tracks={seeds} spotifyPlaylists={spotifyPlaylists} localPlaylists={localPlaylists} />}
+        {tab === "duel" && <BlindDuel tracks={seeds.slice(0, 40)} />}
+        {tab === "routes" && <SongRoutes key={seed?.key ?? "empty"} seed={seed} history={history} />}
+        {tab === "context" && <ContextDJ />}
+        {tab === "turns" && <TurnPlaylist seed={seed} />}
+        {tab === "recognize" && (
+          <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-gradient-to-r from-green/[0.10] via-white/[0.035] to-transparent p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-center gap-3">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 text-green-hi"><Music2 className="h-5 w-5" /></span>
+              <div><p className="text-sm font-extrabold">¿Qué canción está sonando por ahí?</p><p className="mt-1 text-xs text-sub">Reconócela con el micrófono y llévala directo a ONDA.</p></div>
+            </div>
+            <AudioSearchButton onRecognized={onRecognized} />
+          </div>
+        )}
+        {tab === "archive" && <ListeningArchive onOpenHistory={onOpenHistory} />}
+      </section>
     </div>
   );
 }

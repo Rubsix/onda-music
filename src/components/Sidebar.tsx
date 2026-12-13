@@ -176,7 +176,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const { playlists: allLocalPlaylists, createPlaylist, addTrackToPlaylist } = useLocalPlaylists();
   const accountScope = getTasteScopeId();
   const localPlaylists = allLocalPlaylists.filter(
-    (playlist) => playlist.managed !== "daily-discoveries" || playlist.ownerUserId === accountScope,
+    (playlist) => !playlist.managed || playlist.ownerUserId === accountScope,
   );
   const [aiOpen, setAiOpen] = useState(false);
   const [plMenu, setPlMenu] = useState<{ x: number; y: number; pl?: CustomPlaylist; title: string; libId?: string; folderId?: string } | null>(null);
@@ -187,7 +187,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
 
   /* Soltar una cancion arrastrada desde una tabla. */
   const handleDropTrack = async (it: SidebarItem, track: Track) => {
-    if (it.local?.managed === "daily-discoveries") return;
+    if (Boolean(it.local?.managed)) return;
     if (it.local) {
       if ((it.local.spotifyId || it.local.id.startsWith("spotify:playlist:")) && isYouTubeOnlyTrack(track)) {
         toast("Las canciones de YouTube solo se pueden añadir a playlists locales de ONDA.");
@@ -375,14 +375,14 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
             <span className="relative grid h-6 w-6 shrink-0 place-items-center">
               <Icon className="h-6 w-6" strokeWidth={view.type === type ? 2.6 : 2} />
               {type === "notifications" && collapsed && unreadNotifications > 0 && (
-                <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+                <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[11px] font-extrabold text-black">
                   {unreadNotifications > 99 ? "99+" : unreadNotifications}
                 </span>
               )}
             </span>
             {!collapsed && <span>{label}</span>}
             {type === "notifications" && !collapsed && unreadNotifications > 0 && (
-              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[10px] font-extrabold text-black">
+              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[11px] font-extrabold text-black">
                 {unreadNotifications > 99 ? "99+" : unreadNotifications}
               </span>
             )}
@@ -408,7 +408,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
           {!collapsed && (
             <>
               <span>DJ Livi · IA</span>
-              <span className="ml-auto rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-300">
+              <span className="ml-auto rounded-full bg-cyan-400/20 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-cyan-300">
                 Chat
               </span>
             </>
@@ -440,14 +440,14 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
           <span className="relative grid h-6 w-6 shrink-0 place-items-center">
             <Download className="h-6 w-6" strokeWidth={view.type === "offline" ? 2.6 : 2} />
             {collapsed && offlineCount > 0 && (
-              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[9px] font-extrabold text-black">
+              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-green px-1 text-[11px] font-extrabold text-black">
                 {offlineCount > 99 ? "99+" : offlineCount}
               </span>
             )}
           </span>
           {!collapsed && <span>Sin conexión</span>}
           {!collapsed && offlineCount > 0 && (
-            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[10px] font-extrabold text-black">
+            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-green px-1.5 text-[11px] font-extrabold text-black">
               {offlineCount > 99 ? "99+" : offlineCount}
             </span>
           )}
@@ -480,14 +480,14 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
           <span className="relative grid h-6 w-6 shrink-0 place-items-center">
             <Trash2 className="h-6 w-6" strokeWidth={view.type === "trash" ? 2.6 : 2} />
             {collapsed && trash.length > 0 && (
-              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-black">
+              <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[11px] font-extrabold text-black">
                 {trash.length > 99 ? "99+" : trash.length}
               </span>
             )}
           </span>
           {!collapsed && <span>Papelera</span>}
           {!collapsed && trash.length > 0 && (
-            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-black">
+            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1.5 text-[11px] font-extrabold text-black">
               {trash.length > 99 ? "99+" : trash.length}
             </span>
           )}
@@ -567,7 +567,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
           )}
 
           {!collapsed && filter === "playlists" && cs?.mode === "profile" && (
-            <p role="note" className="mx-2 mb-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-[10px] leading-relaxed text-amber-100/80">
+            <p role="note" className="mx-2 mb-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-100/80">
               Estás conectado solo al perfil público. Para ver playlists privadas, cambia a la conexión completa de Spotify.
             </p>
           )}
@@ -597,7 +597,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                 aria-label={it.title}
                 onClick={() => onNavigate(it.view)}
                 onContextMenu={(e) => {
-                  const editable = it.local && it.local.managed !== "daily-discoveries" ? it.local : undefined;
+                  const editable = it.local && !it.local.managed ? it.local : undefined;
                   if (!editable && !it.libId) return;
                   e.preventDefault();
                   e.stopPropagation();
@@ -610,7 +610,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                   });
                 }}
                 onDragOver={(e) => {
-                  if (filter !== "playlists" || it.local?.managed === "daily-discoveries" || !e.dataTransfer.types.includes("application/x-onda-track")) return;
+                  if (filter !== "playlists" || Boolean(it.local?.managed) || !e.dataTransfer.types.includes("application/x-onda-track")) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "copy";
                   setDropKey(it.key);
@@ -619,7 +619,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                 onDrop={(e) => {
                   e.preventDefault();
                   setDropKey(null);
-                  if (filter !== "playlists" || it.local?.managed === "daily-discoveries") return;
+                  if (filter !== "playlists" || Boolean(it.local?.managed)) return;
                   const raw = e.dataTransfer.getData("application/x-onda-track");
                   if (!raw) return;
                   try {
@@ -722,18 +722,18 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
         <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute inset-0 cursor-default" />
         <section role="dialog" aria-modal="true" aria-labelledby="create-playlist-title" className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#171a18] p-5 shadow-2xl sm:p-6">
           <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-green-hi">Nueva colección</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-green-hi">Nueva colección</p>
           <h2 id="create-playlist-title" className="mt-1 text-2xl font-black">Crear playlist</h2>
           <label className="mt-5 block text-xs font-bold text-white/75" htmlFor="new-playlist-name">Nombre</label>
           <input id="new-playlist-name" autoFocus value={newPlaylistName} onChange={(event) => setNewPlaylistName(event.target.value)} maxLength={100} placeholder="Mi Playlist" onKeyDown={(event) => { if (event.key === "Enter" && !creating) void handleCreateNew(); }} className="mt-2 h-11 w-full rounded-xl border border-white/15 bg-black/35 px-3 text-sm outline-none transition-colors placeholder:text-white/30 focus:border-green/60" />
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button type="button" aria-pressed={!createCollaborative} onClick={() => setCreateCollaborative(false)} className={`rounded-2xl border p-3 text-left transition-colors ${!createCollaborative ? "border-green/50 bg-green/10" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.06]"}`}>
               <span className="flex items-center gap-2 text-sm font-extrabold">{!createCollaborative && <Check className="h-4 w-4 text-green-hi" />}Personal</span>
-              <span className="mt-1 block text-[10px] leading-relaxed text-sub">Solo tú puedes añadir o editar canciones.</span>
+              <span className="mt-1 block text-[11px] leading-relaxed text-sub">Solo tú puedes añadir o editar canciones.</span>
             </button>
             <button type="button" aria-pressed={createCollaborative} onClick={() => setCreateCollaborative(true)} className={`rounded-2xl border p-3 text-left transition-colors ${createCollaborative ? "border-amber-200/50 bg-amber-200/10" : "border-white/10 bg-white/[0.025] hover:bg-white/[0.06]"}`}>
               <span className="flex items-center gap-2 text-sm font-extrabold">{createCollaborative && <Check className="h-4 w-4 text-amber-100" />}<Users className="h-4 w-4" /> Colaborativa</span>
-              <span className="mt-1 block text-[10px] leading-relaxed text-sub">Crea en Spotify y comparte el enlace para que otros aporten.</span>
+              <span className="mt-1 block text-[11px] leading-relaxed text-sub">Crea en Spotify y comparte el enlace para que otros aporten.</span>
             </button>
           </div>
           {createError && <p role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-xs leading-relaxed text-red-200">{createError}</p>}
@@ -741,7 +741,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
             <button type="button" onClick={() => setCreateOpen(false)} disabled={creating} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-sub hover:text-white disabled:opacity-50">Cancelar</button>
             <button type="button" onClick={() => void handleCreateNew()} disabled={creating} className="inline-flex items-center gap-2 rounded-full bg-green px-5 py-2 text-xs font-extrabold text-black hover:bg-green-hi disabled:opacity-60">{creating ? "Creando…" : createCollaborative ? <><Users className="h-3.5 w-3.5" /> Crear colaborativa</> : "Crear playlist"}</button>
           </div>
-          {createCollaborative && <p className="mt-3 text-[10px] leading-relaxed text-white/40">Se creará en Spotify y podrás generar un enlace de invitación para que otras personas añadan canciones. Cada invitación vence en 7 días y requiere una sesión con permisos de escritura.</p>}
+          {createCollaborative && <p className="mt-3 text-[11px] leading-relaxed text-white/40">Se creará en Spotify y podrás generar un enlace de invitación para que otras personas añadan canciones. Cada invitación vence en 7 días y requiere una sesión con permisos de escritura.</p>}
         </section>
       </div>,
       document.body,

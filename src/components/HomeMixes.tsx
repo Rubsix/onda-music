@@ -71,7 +71,7 @@ function MixCard({ mix }: { mix: HomeMix }) {
       >
         <span className="absolute left-0 top-0 h-full w-1.5" style={{ background: mix.colors[0] }} aria-hidden />
         <span className="text-lg font-black leading-tight text-white drop-shadow md:text-xl">{mix.title.replace(/^Mix (de )?/, "")}</span>
-        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-white/80">Mix</span>
+        <span className="mt-0.5 text-[11px] font-bold uppercase tracking-widest text-white/80">Mix</span>
         <span className={`absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-green text-black shadow-xl transition-opacity ${active || busy ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
         </span>

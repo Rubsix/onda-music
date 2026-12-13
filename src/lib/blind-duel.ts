@@ -1,3 +1,4 @@
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 import { songIdentity } from "@/lib/radio-sources";
 import type { Track } from "@/lib/types";
 
@@ -169,7 +170,13 @@ export function recordDuelVote(winner: Track, options: { tournamentWon?: boolean
   const top = Object.entries(stats.wins).sort((x, y) => y[1].wins - x[1].wins).slice(0, 50);
   stats.wins = Object.fromEntries(top);
   try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch { /* sin espacio */ }
+  announceMusicDataChanged();
   return stats;
+}
+
+/** Sustituye las estadísticas (al aplicar la copia de la nube). */
+export function replaceDuelStats(stats: DuelStats): void {
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch { /* sin espacio */ }
 }
 
 export function duelLeaders(stats: DuelStats, n = 3): { track: Track; wins: number }[] {

@@ -1,5 +1,8 @@
 "use client";
 
+import { setAutoDownload, useAutoDownloads } from "@/lib/auto-download";
+import { GENRE_CHIPS_MIN_TRACKS, useGenreChips } from "@/hooks/useGenreChips";
+import { genreLabel } from "@/lib/artist-genres";
 import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { enhanceCount, enhanceInterleave, setEnhanced, useEnhanced } from "@/lib/playlist-enhance";
 import { fetchPlaylistRecommendations } from "@/lib/playlist-recommendations";
@@ -12,6 +15,7 @@ import { usePlayer } from "@/hooks/player";
 import { useDominantColor } from "@/hooks/useDominantColor";
 import { getLocalPlaylistById, getLocalPlaylistInviteLink, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { toast } from "@/lib/toast";
+import { isAndroid } from "@/lib/native";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 import { countPlaylistTrackSources, filterPlaylistTracksBySource, type PlaylistSourceFilter } from "@/lib/playlist-sources";
 import { getTasteScopeId } from "@/lib/taste-profile";
@@ -137,7 +141,7 @@ export default function PlaylistView({
 
   // Playlist local
   const localData = isLocal ? getLocalPlaylistById(id) : null;
-  const isManagedDaily = localData?.managed === "daily-discoveries";
+  const isManagedDaily = Boolean(localData?.managed);
   const [editingTitle, setEditingTitle] = useState(false);
   const [savedPlaylistMetadata, setSavedPlaylistMetadata] = useState<{
     playlistId: string;
@@ -242,14 +246,23 @@ export default function PlaylistView({
   const query = filter.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   // Cuando hay un modo aleatorio/inteligente/temático activo en esta playlist,
   // mostramos la cola viva en la tabla sin crear ninguna playlist aparte.
+  // Chips de género en playlists grandes (como Spotify): se reinician al cambiar de lista.
+  const [genreFilterState, setGenreFilterState] = useState<{ id: string; genre: string | null }>({ id, genre: null });
+  const genreFilter = genreFilterState.id === id ? genreFilterState.genre : null;
+  const setGenreFilter = (genre: string | null) => setGenreFilterState({ id, genre });
+  const genreChipsEnabled = tracks.length >= GENRE_CHIPS_MIN_TRACKS;
+  const { chips: genreChips, genresByTrack } = useGenreChips(tracks, genreFilter, genreChipsEnabled);
   const displayedTracks: Track[] = useMemo(() => {
     const base =
       isCtx && player.shuffleMode !== "off" && player.queue.length > 0 ? player.queue : tracks;
 
     const bySource = filterPlaylistTracksBySource(base, sourceFilter);
-    return query ? bySource.filter((t) => matchesPlaybackFilter(t, query)) : bySource;
-  }, [isCtx, player.shuffleMode, player.queue, tracks, query, sourceFilter]);
-  const shownCount = filter || sourceFilter !== "all" ? displayedTracks.length : tracks.length;
+    const byQuery = query ? bySource.filter((t) => matchesPlaybackFilter(t, query)) : bySource;
+    if (!genreFilter) return byQuery;
+    const byKey = new Map(tracks.map((t) => [t.key, genresByTrack.get(t) ?? []]));
+    return byQuery.filter((t) => (byKey.get(t.key) ?? []).includes(genreFilter));
+  }, [isCtx, player.shuffleMode, player.queue, tracks, query, sourceFilter, genreFilter, genresByTrack]);
+  const shownCount = filter || sourceFilter !== "all" || genreFilter ? displayedTracks.length : tracks.length;
 
   // Orden visual por parámetros predefinidos. NO destructivo: no toca el
   // orden real de la playlist (en Spotify sigue siendo el original); solo
@@ -259,7 +272,7 @@ export default function PlaylistView({
   // cola barajada y sin orden aplicado). En remoto, Spotify decide el permiso
   // al confirmar (403 = revertir).
   const showingQueue = isCtx && player.shuffleMode !== "off" && player.queue.length > 0;
-  const canReorder = !isManagedDaily && !filter && sourceFilter === "all" && !showingQueue && sortBy === "original";
+  const canReorder = !isManagedDaily && !filter && !genreFilter && sourceFilter === "all" && !showingQueue && sortBy === "original";
   const addedAtByTrack = useMemo(() => {
     const m = new Map<Track, string | null | undefined>();
     if (!isLocal) tracks.forEach((t, idx) => m.set(t, remoteAddedAts[idx]));
@@ -545,8 +558,9 @@ export default function PlaylistView({
   const [enhanceTracks, setEnhanceTracks] = useState<Track[]>([]);
   const [enhanceLoading, setEnhanceLoading] = useState(false);
   const enhanceDismissed = useRef(new Set<string>());
+  const autoDownloadOn = useAutoDownloads().includes(id);
   const canEnhance = !isManagedDaily && (isLocal || Boolean(meta)) && tracks.length > 0 && (isLocal || itemsDone);
-  const enhanceActive = enhanced && canEnhance && !mixView && !filter && sourceFilter === "all" && !showingQueue && sortBy === "original";
+  const enhanceActive = enhanced && canEnhance && !mixView && !filter && !genreFilter && sourceFilter === "all" && !showingQueue && sortBy === "original";
   useEffect(() => {
     if (!enhanced || !canEnhance) { setEnhanceTracks([]); return; }
     let cancelled = false;
@@ -597,7 +611,7 @@ export default function PlaylistView({
     await handleRemoveSpotify(t);
   };
   const playlistKind = isManagedDaily
-    ? "Playlist diaria · solo en ONDA"
+    ? localData?.managed === "daily-discoveries" ? "Playlist diaria · solo en ONDA" : "Playlist semanal · solo en ONDA"
     : localData?.autoRefresh?.intervalDays
       ? localData.autoRefresh.source === "spotify-top-tracks"
         ? "Top personal · renovación desde ONDA"
@@ -743,7 +757,7 @@ export default function PlaylistView({
           {tracks.length > 0 && (
             <div className="mt-2.5 flex items-center justify-between gap-3">
               <p className="min-w-0 truncate text-xs font-medium text-white/75" aria-live="polite">
-                {filter || sourceFilter !== "all"
+                {filter || sourceFilter !== "all" || genreFilter
                   ? `${displayedTracks.length} de ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`
                   : ""}
               </p>
@@ -753,6 +767,25 @@ export default function PlaylistView({
                 options={sortOptions}
                 ariaLabel="Ordenar playlist por"
               />
+            </div>
+          )}
+
+          {genreChipsEnabled && genreChips.length > 1 && (
+            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:-mx-6 md:px-6" aria-label="Filtrar por género">
+              {genreChips.map((genre) => {
+                const active = genreFilter === genre;
+                return (
+                  <button
+                    key={genre}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setGenreFilter(active ? null : genre)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-white/20"}`}
+                  >
+                    {genreLabel(genre)}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -881,6 +914,20 @@ export default function PlaylistView({
                 <div className="flex items-center gap-1.5">
                   {(isLocal || meta) && (
                     <DownloadButton tracks={tracks} playlist={{ id, name: playlistTitle, image }} compact />
+                  )}
+                  {isLocal && isAndroid() && (
+                    <button
+                      type="button"
+                      aria-pressed={autoDownloadOn}
+                      onClick={() => {
+                        setAutoDownload(id, !autoDownloadOn);
+                        toast(autoDownloadOn ? "Descarga automática desactivada" : "Se mantendrá descargada con Wi-Fi, también cuando se renueve");
+                      }}
+                      title="Descarga automática con Wi-Fi"
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${autoDownloadOn ? "bg-green/20 text-green" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+                    >
+                      {autoDownloadOn ? "Auto ✓" : "Auto"}
+                    </button>
                   )}
                   {canEnhance && (
                     <button

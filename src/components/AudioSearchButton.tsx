@@ -299,7 +299,7 @@ export default function AudioSearchButton({
             <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-green/10 text-green">
               {status === "recording" ? <Radio className="h-7 w-7 animate-pulse" /> : <Music2 className="h-7 w-7" />}
             </div>
-            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.22em] text-green-hi">ONDA · reconocimiento de audio</p>
+            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.22em] text-green-hi">ONDA · reconocimiento de audio</p>
             <h2 id="audio-search-title" className="text-xl font-extrabold">¿Qué está sonando?</h2>
             <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-white/55">
               Acerca el dispositivo a la música. Grabaremos hasta 10 segundos para identificarla.
@@ -342,7 +342,7 @@ export default function AudioSearchButton({
 
             {status === "found" && song && (
               <div className="mt-6 rounded-2xl border border-green/20 bg-green/[0.07] p-4 text-left">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-green-hi">Canción identificada</p>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-green-hi">Canción identificada</p>
                 <p className="truncate text-lg font-extrabold">{song.title}</p>
                 <p className="truncate text-sm text-white/60">{song.artist}</p>
                 {song.album && <p className="mt-1 truncate text-xs text-white/40">{song.album}</p>}

@@ -265,10 +265,10 @@ function MailHistoryModal() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="max-w-full truncate text-sm font-extrabold">{collectionTitle || item.title}</h3>
-                        <span className={`rounded-full border px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${statusStyle}`}>{status}</span>
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${statusStyle}`}>{status}</span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-sub">{trackCount > 1 ? `${trackCount} canciones` : item.artist || "Artista desconocido"}</p>
-                      <p className="mt-2 text-[10px] text-white/40">Creada {formatDate(item.createdAt)} · código {item.code}</p>
+                      <p className="mt-2 text-[11px] text-white/40">Creada {formatDate(item.createdAt)} · código {item.code}</p>
                     </div>
                   </div>
 
@@ -300,7 +300,7 @@ function MailHistoryModal() {
                         {isWorking ? "Revocando…" : confirmRevokeCode === item.code ? "¿Revocar? Toca de nuevo" : "Revocar enlace"}
                       </button>
                     )}
-                    {notVerified && <p className="w-full text-[10px] leading-relaxed text-amber-100/65">No se pudo verificar la clave. Comprueba la conexión o configura almacenamiento persistente.</p>}
+                    {notVerified && <p className="w-full text-[11px] leading-relaxed text-amber-100/65">No se pudo verificar la clave. Comprueba la conexión o configura almacenamiento persistente.</p>}
                     {(isRevoked || isExpired) && (
                       <button type="button" onClick={() => forget(item.code)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-[11px] font-bold text-white/50 hover:text-white">
                         <X className="h-3.5 w-3.5" /> Quitar del historial
@@ -312,7 +312,7 @@ function MailHistoryModal() {
             })}
           </div>
 
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[10px] leading-relaxed text-white/35">
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-white/35">
             <ShieldCheck className="h-3 w-3 shrink-0" />
             El historial vive en este navegador. Si lo borras o cambias de dispositivo, no podremos recuperar la clave.
           </p>

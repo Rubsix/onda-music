@@ -45,8 +45,9 @@ describe("Reloj del reproductor sin re-renders globales", () => {
       expect(read(file), file).toContain("usePlayerClock()");
     }
     const home = read("src/components/HomeExperiences.tsx");
+    const duel = read("src/components/BlindDuel.tsx");
     expect(home).toContain("usePlayerClock(1000)"); // tinte decorativo
-    expect(home).toContain("usePlayerClock()"); // recorte del duelo a ciegas
+    expect(duel).toContain("usePlayerClock()"); // recorte del duelo a ciegas
   });
 
   it("Jam y atajos leen la posición exacta al instante (getPositionMs)", () => {
