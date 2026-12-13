@@ -10,6 +10,7 @@
  */
 
 import type { Track } from "@/lib/types";
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 
 export type VolumeMode = "smooth" | "crossfade" | "overlap" | "cut" | "gap";
 export type EqMode = "none" | "bassSwap" | "quickBassCut" | "threeBand";
@@ -234,10 +235,33 @@ export function subscribeMixConfig(listener: Listener): () => void {
   return () => { listeners.delete(listener); };
 }
 
-function writeMixConfig(config: MixConfig): void {
-  try { localStorage.setItem(MIX_LS_KEY, JSON.stringify(config)); } catch { /* almacenamiento lleno */ }
+function writeMixConfig(next: MixConfig, updatedAt = Date.now()): void {
+  const config: MixConfig = { playlists: next.playlists, dj: { enabled: next.dj?.enabled !== false } };
+  try { localStorage.setItem(MIX_LS_KEY, JSON.stringify({ ...config, updatedAt })); } catch { /* almacenamiento lleno */ }
   pushNative?.(config);
   for (const listener of listeners) listener(config);
+  announceMusicDataChanged();
+}
+
+function mixUpdatedAt(): number {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MIX_LS_KEY) ?? "{}") as { updatedAt?: unknown };
+    return typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getMixConfigSync(): { updatedAt: number; value: MixConfig } {
+  const value = readMixConfig();
+  return { updatedAt: typeof window === "undefined" ? 0 : mixUpdatedAt(), value: { playlists: value.playlists, dj: { enabled: isDjMixEnabled(value) } } };
+}
+
+/** Aplica la copia de la nube si es más reciente que la local (y la envía al motor nativo). */
+export function applySyncedMixConfig(remote: { updatedAt: number; value: MixConfig }): boolean {
+  if (typeof window === "undefined" || remote.updatedAt <= mixUpdatedAt()) return false;
+  writeMixConfig(remote.value, remote.updatedAt);
+  return true;
 }
 
 export function isDjMixEnabled(config: MixConfig = readMixConfig()): boolean {

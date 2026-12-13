@@ -18,6 +18,9 @@ import { getClientSession } from "@/lib/session-client";
 import { EMPTY_MUSIC_SYNC_STATE, parseMusicSyncState, type MusicSyncState } from "@/lib/music-sync-contract";
 import { addMusicDataChangedListener } from "@/lib/music-data-events";
 import { apiFetch } from "@/lib/backend";
+import { applySyncedListeningControls, getListeningControlsSync } from "@/lib/listening-controls";
+import { applySyncedLibraryOrganization, getLibraryOrganizationSync } from "@/lib/library-organization";
+import { applySyncedMixConfig, getMixConfigSync } from "@/lib/transitions";
 
 const ENABLED_PREFIX = "onda.music_cloud_sync.v1:";
 const IDLE_STATUS: MusicCloudSyncStatus = { state: "idle", message: "", lastSyncedAt: null };
@@ -136,6 +139,9 @@ function buildLocalState(): MusicSyncState {
     notificationPreferences: getArtistNotificationPreferences(),
     savedQueues: getSavedQueues(),
     deletedQueueIds: getSavedQueueDeletionIds(),
+    listeningControls: getListeningControlsSync(),
+    libraryOrganization: getLibraryOrganizationSync(),
+    mixConfig: getMixConfigSync(),
   };
 }
 
@@ -151,6 +157,10 @@ function applyRemoteState(remote: MusicSyncState): void {
     mergeArtistNotificationPreferences(remote.notificationPreferences);
     mergeSavedQueueDeletionIds(remote.deletedQueueIds);
     mergeSavedQueues(remote.savedQueues);
+    // Ajustes completos: solo se aplican si la nube tiene una versión más reciente.
+    applySyncedListeningControls(remote.listeningControls);
+    applySyncedLibraryOrganization(remote.libraryOrganization);
+    applySyncedMixConfig(remote.mixConfig);
   } finally {
     applyingRemoteState = false;
   }

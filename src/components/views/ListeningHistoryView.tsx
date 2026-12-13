@@ -429,7 +429,7 @@ export default function ListeningHistoryView() {
             <div className="min-w-0">
               <h2 className="text-sm font-extrabold">Sincronización entre dispositivos</h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-sub">
-                Con tu autorización, ONDA sincroniza hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes, preferencias de novedades, estados leídos y colas guardadas usando tu cuenta de Spotify. El perfil de gusto sigue en este dispositivo.
+                Con tu autorización, ONDA sincroniza hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes, preferencias de novedades, estados leídos, colas guardadas, canciones ocultas y pospuestas, fijados y carpetas de tu biblioteca y la configuración de mezcla usando tu cuenta de Spotify. El perfil de gusto calculado sigue en este dispositivo.
               </p>
             </div>
           </div>

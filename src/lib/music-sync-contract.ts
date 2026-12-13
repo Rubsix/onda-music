@@ -1,6 +1,9 @@
 import type { ListeningEntry } from "@/lib/listening-history";
 import type { Track } from "@/lib/types";
 import { LISTENING_HISTORY_LIMIT } from "@/lib/listening-constants";
+import type { ListeningControls } from "@/lib/listening-controls";
+import type { LibraryOrganization } from "@/lib/library-organization";
+import type { MixConfig } from "@/lib/transitions";
 
 export interface MusicSyncNotificationState {
   knownIds: string[];
@@ -23,6 +26,12 @@ export interface MusicSyncSavedQueue {
   tracks: Track[];
 }
 
+/** Ajuste sincronizado completo: gana el más reciente (por sección). */
+export interface MusicSyncSetting<T> {
+  updatedAt: number;
+  value: T;
+}
+
 export interface MusicSyncState {
   version: 1;
   history: ListeningEntry[];
@@ -32,6 +41,12 @@ export interface MusicSyncState {
   notificationPreferences: MusicSyncNotificationPreferences;
   savedQueues: MusicSyncSavedQueue[];
   deletedQueueIds: string[];
+  /** Ocultas por playlist, pospuestas y playlists fuera del perfil de gustos. */
+  listeningControls: MusicSyncSetting<ListeningControls>;
+  /** Fijados y carpetas de «Tu biblioteca». */
+  libraryOrganization: MusicSyncSetting<LibraryOrganization>;
+  /** Modo mezcla por playlist, transiciones editadas y Mezcla DJ. */
+  mixConfig: MusicSyncSetting<MixConfig>;
 }
 
 export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
@@ -43,6 +58,9 @@ export const EMPTY_MUSIC_SYNC_STATE: MusicSyncState = {
   notificationPreferences: { releaseType: "all", lookbackDays: 365, unreadOnly: false, updatedAt: 0 },
   savedQueues: [],
   deletedQueueIds: [],
+  listeningControls: { updatedAt: 0, value: { hidden: {}, snoozed: {}, tasteExcluded: [] } },
+  libraryOrganization: { updatedAt: 0, value: { pins: [], folders: [] } },
+  mixConfig: { updatedAt: 0, value: { playlists: {}, dj: { enabled: true } } },
 };
 
 const MAX_HISTORY = LISTENING_HISTORY_LIMIT;
@@ -113,12 +131,92 @@ function validSavedQueues(value: unknown): value is MusicSyncSavedQueue[] {
   });
 }
 
+const MAX_SETTING_ENTRIES = 1_000;
+const MAX_KEYS_PER_ENTRY = 5_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function shortString(value: unknown, max = 256): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= max;
+}
+
+function finiteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function validListeningControls(value: unknown): value is ListeningControls {
+  if (!isRecord(value) || !isRecord(value.hidden) || !isRecord(value.snoozed) || !Array.isArray(value.tasteExcluded)) return false;
+  const hidden = Object.entries(value.hidden);
+  const snoozed = Object.entries(value.snoozed);
+  return hidden.length <= MAX_SETTING_ENTRIES &&
+    hidden.every(([id, keys]) => shortString(id) && Array.isArray(keys) && keys.length <= MAX_KEYS_PER_ENTRY && keys.every((key) => shortString(key))) &&
+    snoozed.length <= MAX_KEYS_PER_ENTRY &&
+    snoozed.every(([key, entry]) => shortString(key) && isRecord(entry) && finiteNumber(entry.until) &&
+      typeof entry.title === "string" && entry.title.length <= 500 && typeof entry.artist === "string" && entry.artist.length <= 500 &&
+      (entry.image === null || (typeof entry.image === "string" && entry.image.length <= 2_048))) &&
+    value.tasteExcluded.length <= MAX_SETTING_ENTRIES && value.tasteExcluded.every((id) => shortString(id));
+}
+
+function validLibraryOrganization(value: unknown): value is LibraryOrganization {
+  if (!isRecord(value) || !Array.isArray(value.pins) || !Array.isArray(value.folders)) return false;
+  return value.pins.length <= 4 && value.pins.every((id) => shortString(id)) &&
+    value.folders.length <= MAX_SETTING_ENTRIES &&
+    value.folders.every((folder) => isRecord(folder) && shortString(folder.id) && shortString(folder.name, 200) &&
+      Array.isArray(folder.items) && folder.items.length <= MAX_KEYS_PER_ENTRY && folder.items.every((id) => shortString(id)));
+}
+
+function validTransitionProgram(value: unknown): boolean {
+  return isRecord(value) && shortString(value.preset, 40) && finiteNumber(value.bars) &&
+    shortString(value.volume, 40) && shortString(value.eq, 40) && shortString(value.fx, 40) &&
+    (value.outMs === null || finiteNumber(value.outMs)) && (value.inMs === null || finiteNumber(value.inMs)) &&
+    finiteNumber(value.nudgeMs) && typeof value.tempoMatch === "boolean";
+}
+
+function validMixConfig(value: unknown): value is MixConfig {
+  if (!isRecord(value) || !isRecord(value.playlists)) return false;
+  if (value.dj !== undefined && !(isRecord(value.dj) && typeof value.dj.enabled === "boolean")) return false;
+  const playlists = Object.entries(value.playlists);
+  return playlists.length <= MAX_SETTING_ENTRIES && playlists.every(([id, mix]) => {
+    if (!shortString(id) || !isRecord(mix) || typeof mix.enabled !== "boolean" || !isRecord(mix.transitions)) return false;
+    const transitions = Object.entries(mix.transitions);
+    return transitions.length <= MAX_KEYS_PER_ENTRY && transitions.every(([pair, program]) => shortString(pair, 600) && validTransitionProgram(program));
+  });
+}
+
+/**
+ * Las secciones de ajustes son opcionales para aceptar copias y clientes anteriores
+ * (quedan vacías con updatedAt 0), pero si vienen deben ser válidas.
+ */
+function parseSetting<T>(value: unknown, valid: (value: unknown) => value is T, fallback: MusicSyncSetting<T>): MusicSyncSetting<T> | null {
+  if (value === undefined) return fallback;
+  if (!isRecord(value) || !finiteNumber(value.updatedAt) || value.updatedAt < 0 || !valid(value.value)) return null;
+  return { updatedAt: value.updatedAt, value: value.value };
+}
+
+function isEmptySetting(value: unknown): boolean {
+  if (!isRecord(value)) return true;
+  return Object.values(value).every((part) =>
+    Array.isArray(part) ? part.length === 0 : isRecord(part) ? Object.keys(part).length === 0 || part.enabled === true : true);
+}
+
+/** El ajuste más reciente gana; en empate se prefiere el que tiene datos (copias anteriores sin fecha). */
+export function pickNewerSetting<T>(first: MusicSyncSetting<T>, second: MusicSyncSetting<T>): MusicSyncSetting<T> {
+  if (second.updatedAt !== first.updatedAt) return second.updatedAt > first.updatedAt ? second : first;
+  return isEmptySetting(second.value) && !isEmptySetting(first.value) ? first : second;
+}
+
 export function parseMusicSyncState(value: unknown): MusicSyncState | null {
   if (!value || typeof value !== "object") return null;
   const state = value as Partial<MusicSyncState>;
   if (state.version !== 1 || !Array.isArray(state.history) || state.history.length > MAX_HISTORY || !state.history.every(validEntry) ||
       typeof state.historyClearAt !== "number" || !Number.isFinite(state.historyClearAt) || !validStringIds(state.deletedHistoryIds) ||
       !validNotificationState(state.notifications) || !validPreferences(state.notificationPreferences) || !validSavedQueues(state.savedQueues) || !validStringIds(state.deletedQueueIds)) return null;
+  const listeningControls = parseSetting(state.listeningControls, validListeningControls, EMPTY_MUSIC_SYNC_STATE.listeningControls);
+  const libraryOrganization = parseSetting(state.libraryOrganization, validLibraryOrganization, EMPTY_MUSIC_SYNC_STATE.libraryOrganization);
+  const mixConfig = parseSetting(state.mixConfig, validMixConfig, EMPTY_MUSIC_SYNC_STATE.mixConfig);
+  if (!listeningControls || !libraryOrganization || !mixConfig) return null;
   return {
     version: 1,
     history: state.history,
@@ -128,6 +226,9 @@ export function parseMusicSyncState(value: unknown): MusicSyncState | null {
     notificationPreferences: state.notificationPreferences,
     savedQueues: state.savedQueues,
     deletedQueueIds: state.deletedQueueIds.slice(-MAX_NOTIFICATION_IDS),
+    listeningControls,
+    libraryOrganization,
+    mixConfig,
   };
 }
 
@@ -181,5 +282,8 @@ export function mergeMusicSyncStates(first: MusicSyncState, second: MusicSyncSta
     notificationPreferences,
     savedQueues,
     deletedQueueIds,
+    listeningControls: pickNewerSetting(first.listeningControls, second.listeningControls),
+    libraryOrganization: pickNewerSetting(first.libraryOrganization, second.libraryOrganization),
+    mixConfig: pickNewerSetting(first.mixConfig, second.mixConfig),
   };
 }

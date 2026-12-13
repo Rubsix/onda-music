@@ -13,6 +13,7 @@
 
 import { useEffect, useState } from "react";
 import type { Track } from "@/lib/types";
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 
 export const SNOOZE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,12 +67,35 @@ export function subscribeListeningControls(listener: Listener): () => void {
   return () => { listeners.delete(listener); };
 }
 
-function write(next: ListeningControls): void {
-  const raw = JSON.stringify(next);
+function write(next: ListeningControls, updatedAt = Date.now()): void {
+  const value: ListeningControls = { hidden: next.hidden, snoozed: next.snoozed, tasteExcluded: next.tasteExcluded };
+  const raw = JSON.stringify({ ...value, updatedAt });
   try { localStorage.setItem(LS_KEY, raw); } catch { /* almacenamiento lleno */ }
-  cache = { raw, value: next };
-  nativeSink?.(next);
-  for (const listener of listeners) listener(next);
+  cache = { raw, value };
+  nativeSink?.(value);
+  for (const listener of listeners) listener(value);
+  announceMusicDataChanged();
+}
+
+/** Fecha del último cambio guardado (para «gana el más reciente» al sincronizar). */
+function storedUpdatedAt(key: string): number {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "{}") as { updatedAt?: unknown };
+    return typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getListeningControlsSync(): { updatedAt: number; value: ListeningControls } {
+  return { updatedAt: storedUpdatedAt(LS_KEY), value: readListeningControls() };
+}
+
+/** Aplica la copia de la nube si es más reciente que la local. */
+export function applySyncedListeningControls(remote: { updatedAt: number; value: ListeningControls }): boolean {
+  if (typeof window === "undefined" || remote.updatedAt <= storedUpdatedAt(LS_KEY)) return false;
+  write(remote.value, remote.updatedAt);
+  return true;
 }
 
 function pruneExpired(controls: ListeningControls, now = Date.now()): ListeningControls {

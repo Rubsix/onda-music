@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { announceMusicDataChanged } from "@/lib/music-data-events";
 
 export const MAX_PINS = 4;
 const LS_KEY = "onda.library.v1";
@@ -32,9 +33,32 @@ export function readLibraryOrganization(): LibraryOrganization {
 
 const listeners = new Set<(value: LibraryOrganization) => void>();
 
-function write(next: LibraryOrganization): void {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* almacenamiento lleno */ }
-  for (const listener of listeners) listener(next);
+function write(next: LibraryOrganization, updatedAt = Date.now()): void {
+  const value: LibraryOrganization = { pins: next.pins, folders: next.folders };
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ ...value, updatedAt })); } catch { /* almacenamiento lleno */ }
+  for (const listener of listeners) listener(value);
+  announceMusicDataChanged();
+}
+
+/** Fecha del último cambio guardado (para «gana el más reciente» al sincronizar). */
+function storedUpdatedAt(key: string): number {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "{}") as { updatedAt?: unknown };
+    return typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getLibraryOrganizationSync(): { updatedAt: number; value: LibraryOrganization } {
+  return { updatedAt: storedUpdatedAt(LS_KEY), value: readLibraryOrganization() };
+}
+
+/** Aplica la copia de la nube si es más reciente que la local. */
+export function applySyncedLibraryOrganization(remote: { updatedAt: number; value: LibraryOrganization }): boolean {
+  if (typeof window === "undefined" || remote.updatedAt <= storedUpdatedAt(LS_KEY)) return false;
+  write(remote.value, remote.updatedAt);
+  return true;
 }
 
 export function useLibraryOrganization(): LibraryOrganization {
