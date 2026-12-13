@@ -1011,6 +1011,11 @@ export default function PlaylistView({
             if (player.contextId !== id) playFrom(tracks, Math.floor(Math.random() * tracks.length));
             else if (player.paused) void player.toggle();
           }}
+          onEat={(track) => {
+            // Suena la que te acabas de comer; si termina, sigue la playlist desde ahí.
+            const at = tracks.findIndex((t) => t.key === track.key);
+            if (at >= 0) playFrom(tracks, at);
+          }}
           onPlayEaten={(eaten) => player.play(eaten, 0, `snake:${id}`)}
         />
       )}

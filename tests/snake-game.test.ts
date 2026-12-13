@@ -62,5 +62,9 @@ describe("culebrita de la playlist", () => {
     const view = readFileSync("src/components/views/PlaylistView.tsx", "utf8");
     expect(view).toContain('id: "snake", label: "Jugar a la culebrita"');
     expect(view).toContain("<SnakeGame");
+    // Al comer una portada suena esa canción (y la playlist sigue desde ahí).
+    expect(view).toContain("onEat={(track) => {");
+    expect(view).toContain("if (at >= 0) playFrom(tracks, at);");
+    expect(readFileSync("src/components/SnakeGame.tsx", "utf8")).toContain("if (eatenTrack) onEatRef.current(eatenTrack);");
   });
 });

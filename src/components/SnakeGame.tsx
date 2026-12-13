@@ -2,8 +2,9 @@
 
 /**
  * Culebrita de la playlist (minijuego): la culebra se come las portadas de las
- * canciones de la playlist mientras suena la música. Cada portada comida se
- * suma al cuerpo y al final se puede reproducir lo que te comiste.
+ * canciones de la playlist. Al comerte una portada empieza a sonar esa canción
+ * (y si termina, sigue la playlist); cada portada se suma al cuerpo y al final
+ * se puede reproducir todo lo que te comiste.
  * Controles: deslizar, flechas/WASD o la cruceta en pantalla.
  */
 
@@ -49,6 +50,7 @@ export default function SnakeGame({
   tracks,
   onClose,
   onStartMusic,
+  onEat,
   onPlayEaten,
 }: {
   playlistId: string;
@@ -57,6 +59,8 @@ export default function SnakeGame({
   onClose: () => void;
   /** Arranca la playlist si no está sonando (la música acompaña la partida). */
   onStartMusic: () => void;
+  /** La canción recién comida pasa a sonar de fondo. */
+  onEat: (track: Track) => void;
   /** Reproduce, en orden, las canciones que te comiste. */
   onPlayEaten: (tracks: Track[]) => void;
 }) {
@@ -77,6 +81,10 @@ export default function SnakeGame({
   const [won, setWon] = useState(false);
   const [lastEaten, setLastEaten] = useState<Track | null>(null);
   const [size, setSize] = useState(300);
+
+  // Ref: el bucle de animación no se reinicia si cambia la función del padre.
+  const onEatRef = useRef(onEat);
+  onEatRef.current = onEat;
 
   const setPhase = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -205,8 +213,10 @@ export default function SnakeGame({
           const result = step(stateRef.current, pool.length);
           stateRef.current = result.state;
           if (result.ate !== null) {
+            const eatenTrack = pool[result.ate] ?? null;
             setScore(result.state.score);
-            setLastEaten(pool[result.ate] ?? null);
+            setLastEaten(eatenTrack);
+            if (eatenTrack) onEatRef.current(eatenTrack);
             image(pool[result.state.foodTrack]?.image ?? null);
             navigator.vibrate?.(15);
           }
@@ -337,7 +347,7 @@ export default function SnakeGame({
               {phase === "ready" && (
                 <>
                   <p className="text-2xl font-black">Cómete la playlist</p>
-                  <p className="max-w-[16rem] text-sm text-sub">Guía la culebra hacia las portadas. Cada canción que te comes se queda en tu cuerpo. No choques con los bordes ni contigo.</p>
+                  <p className="max-w-[16rem] text-sm text-sub">Guía la culebra hacia las portadas. La canción que te comes empieza a sonar y se queda en tu cuerpo. No choques con los bordes ni contigo.</p>
                   <button type="button" onClick={start} className="mt-2 rounded-full bg-green px-8 py-3 font-bold text-black active:scale-95">Jugar</button>
                 </>
               )}
