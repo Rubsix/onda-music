@@ -1,5 +1,6 @@
 "use client";
 
+import { songIdentity } from "@/lib/radio-sources";
 import { useEffect, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import { sp } from "@/lib/api";
@@ -124,6 +125,26 @@ async function containsFetcher(key: string): Promise<Record<string, boolean>> {
     chunks[ci].forEach((u, j) => (out[u] = Boolean(flags[j])));
   });
   return out;
+}
+
+/**
+ * Quita lo que ya está en Tus me gusta: por URI (local y consultando a Spotify)
+ * y por canción (misma canción en otra versión, single vs. álbum, «Live»…).
+ * Si Spotify no responde, se conservan las que no se pudieron comprobar.
+ */
+export async function filterOutLiked(tracks: Track[], check: (uris: string[]) => Promise<Record<string, boolean>> = (uris) => containsFetcher(`likes:${uris.join(",")}`)): Promise<Track[]> {
+  hydrateLocal();
+  const likedSongs = new Set(Array.from(localTracks.values()).map((entry) => songIdentity(entry.track)));
+  const locallyKnown = (t: Track) => {
+    if (t.uri && (overrides.get(t.uri) === true || localTracks.has(t.uri))) return true;
+    return likedSongs.has(songIdentity(t));
+  };
+  const remaining = tracks.filter((t) => !locallyKnown(t));
+  const uris = Array.from(new Set(remaining.filter(canLike).map((t) => t.uri as string)));
+  if (uris.length === 0) return remaining;
+  let remote: Record<string, boolean> = {};
+  try { remote = await check(uris); } catch { /* sin conexión: no se puede comprobar */ }
+  return remaining.filter((t) => !(t.uri && remote[t.uri]));
 }
 
 /** Estado de "me gusta" sincronizado con localStorage + Spotify (igual que Spotui). */

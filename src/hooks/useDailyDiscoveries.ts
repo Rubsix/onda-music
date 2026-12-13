@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { getDailyDiscoveriesPlaylist, saveDailyDiscoveriesPlaylist } from "@/hooks/useLocalPlaylists";
+import { filterOutLiked } from "@/hooks/useLikes";
 import { sp } from "@/lib/api";
 import { fetchSmartRecommendations } from "@/lib/shuffle-modes";
 import { toTrack, type SpArtist, type SpTrack, type Track } from "@/lib/types";
@@ -31,6 +32,8 @@ function hashKey(value: string): string {
   return (hash >>> 0).toString(36);
 }
 
+export const DAILY_DISCOVERIES_SIZE = 25;
+
 async function generateDiscoveries(seedTracks: Track[], topArtists: SpArtist[]): Promise<Track[]> {
   let seeds = seedTracks.filter((track) => Boolean(track.spotifyId));
   const artistNames = Array.from(
@@ -55,8 +58,9 @@ async function generateDiscoveries(seedTracks: Track[], topArtists: SpArtist[]):
   if (seeds.length === 0 && seedTracks.length > 0) seeds = seedTracks;
 
   if (seeds.length === 0) return [];
-  const recommendations = await fetchSmartRecommendations(seeds, 25, artistNames);
-  return recommendations.slice(0, 25).map((track) => ({
+  // Se piden de más: lo que ya está en Tus me gusta no es un descubrimiento.
+  const recommendations = await filterOutLiked(await fetchSmartRecommendations(seeds, 60, artistNames));
+  return recommendations.slice(0, DAILY_DISCOVERIES_SIZE).map((track) => ({
     ...track,
     isRecommended: true,
     recommendBadge: "Descubrimiento diario",
@@ -107,7 +111,15 @@ export function useDailyDiscoveries({
     async () => {
       const cached = getDailyDiscoveriesPlaylist(userId);
       if (cached?.refreshedOn === dayKey && cached.tracks.length > 0) {
-        return { tracks: cached.tracks, status: "ready" };
+        // La selección de hoy pudo armarse antes de este filtro, o diste ♥ a
+        // alguna después: lo que ya te gusta sale de la lista.
+        const fresh = await filterOutLiked(cached.tracks).catch(() => cached.tracks);
+        if (fresh.length === cached.tracks.length) return { tracks: cached.tracks, status: "ready" };
+        if (fresh.length >= 10) {
+          const saved = saveDailyDiscoveriesPlaylist(userId, dayKey, fresh);
+          return { tracks: saved?.tracks ?? fresh, status: "ready" };
+        }
+        // Quedaron muy pocas: generar una selección nueva para hoy.
       }
       if (seedTracks.length === 0 && topArtists.length === 0) {
         return { tracks: cached?.tracks ?? [], status: cached ? "stale" : "empty" };
