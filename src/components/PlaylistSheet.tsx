@@ -13,6 +13,7 @@ import {
   CirclePlus,
   CloudUpload,
   Download,
+  Gamepad2,
   Link2,
   Pencil,
   RefreshCw,
@@ -26,7 +27,7 @@ import { toast } from "@/lib/toast";
 import { Cover } from "@/components/ui";
 
 export interface PlaylistSheetAction {
-  id: "download" | "add" | "edit" | "invite" | "sync" | "refresh" | "taste" | "delete";
+  id: "download" | "add" | "edit" | "invite" | "sync" | "refresh" | "taste" | "snake" | "delete";
   label: string;
   run: () => void;
 }
@@ -56,6 +57,7 @@ const ICONS: Record<PlaylistSheetAction["id"], typeof Download> = {
   sync: CloudUpload,
   refresh: RefreshCw,
   taste: UserX,
+  snake: Gamepad2,
   delete: Trash2,
 };
 

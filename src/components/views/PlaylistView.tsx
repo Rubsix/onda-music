@@ -19,6 +19,8 @@ import { invalidateSpFast, refreshSpFast, transformSpFast, useSpAllFast } from "
 import AddSongsScreen from "@/components/AddSongsScreen";
 import { DownloadButton } from "@/components/DownloadButton";
 import PlaylistSheet, { type PlaylistSheetAction } from "@/components/PlaylistSheet";
+import SnakeGame from "@/components/SnakeGame";
+import { fileToCoverDataUrl } from "@/lib/cover-image";
 import { queueDownloads } from "@/lib/downloads";
 import { humanDuration } from "@/lib/format";
 import {
@@ -514,6 +516,7 @@ export default function PlaylistView({
 
   // Menú «⋮» de la playlist (hoja estilo Spotify) y edición de nombre/datos.
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [snakeOpen, setSnakeOpen] = useState(false);
   // Pantalla «Agregar a esta playlist»: sugiere según las canciones de ESTA
   // playlist (radio de Spotify con semillas propias) y agrega aquí mismo.
   const [addSongsOpen, setAddSongsOpen] = useState(false);
@@ -607,6 +610,9 @@ export default function PlaylistView({
         : "Lo que escuches desde esta playlist ya no contará para tus recomendaciones, estadísticas ni Wrapped.");
     },
   });
+  if (tracks.length >= 3) {
+    sheetActions.push({ id: "snake", label: "Jugar a la culebrita", run: () => setSnakeOpen(true) });
+  }
   if ((isLocal && localData?.collaborative && localData.spotifyId) || (!isLocal && meta?.collaborative)) {
     sheetActions.push({
       id: "invite",
@@ -694,6 +700,36 @@ export default function PlaylistView({
             className="mx-auto mt-6 h-44 w-44 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:h-56 md:w-56"
             rounded="rounded-[4px]"
           />
+          {editingTitle && isLocal && !isManagedDaily && (
+            <div className="mt-3 flex justify-center gap-2">
+              <label className="cursor-pointer rounded-full border border-white/30 px-4 py-1.5 text-xs font-bold hover:border-white">
+                Cambiar portada
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    void fileToCoverDataUrl(file)
+                      .then((cover) => updatePlaylist(id, { image: cover }))
+                      .then(() => toast(localData?.spotifyId ? "Portada cambiada en ONDA (Spotify conserva la suya)." : "Portada cambiada."))
+                      .catch((error: unknown) => toast(error instanceof Error ? error.message : "No se pudo cambiar la portada."));
+                  }}
+                />
+              </label>
+              {image?.startsWith("data:image/") && (
+                <button
+                  type="button"
+                  onClick={() => void updatePlaylist(id, { image: localData?.tracks.find((t) => t.image)?.image ?? null }).then(() => toast("Portada personalizada quitada."))}
+                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-sub hover:text-white"
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
+          )}
 
           <p className="mt-6 text-xs font-medium text-white/70">{playlistKind}</p>
           <div className="mt-1">
@@ -896,6 +932,21 @@ export default function PlaylistView({
             remove: removeTrackHere,
           }}
           onClose={() => setAddSongsOpen(false)}
+        />
+      )}
+
+      {snakeOpen && (
+        <SnakeGame
+          playlistId={id}
+          playlistName={playlistTitle}
+          tracks={tracks}
+          onClose={() => setSnakeOpen(false)}
+          onStartMusic={() => {
+            // La música de la playlist acompaña la partida (si ya suena, no se toca).
+            if (player.contextId !== id) playFrom(tracks, Math.floor(Math.random() * tracks.length));
+            else if (player.paused) void player.toggle();
+          }}
+          onPlayEaten={(eaten) => player.play(eaten, 0, `snake:${id}`)}
         />
       )}
 

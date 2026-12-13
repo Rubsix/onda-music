@@ -1,6 +1,7 @@
 "use client";
 
-import { AudioWaveform, Bell, Check, ChevronLeft, ChevronRight, Download, Heart, History, Home, Library, Pencil, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
+import { AudioWaveform, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Folder, FolderInput, Heart, History, Home, Library, Pencil, Pin, PinOff, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
+import { arrangeLibrary, createFolder, deleteFolder, folderOf, moveToFolder, renameFolder, togglePin, useLibraryOrganization, type LibraryFolder } from "@/lib/library-organization";
 import { useOfflineIndex } from "@/lib/offline";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,14 +31,55 @@ type Filter = "playlists" | "albums" | "artists";
 
 /** Menu contextual de playlists LOCALES del sidebar (renombrar / eliminar).
     Portaleado a body, mismo patron que TrackMenu (inmune a transforms). */
-function LocalPlaylistMenu({ pl, x, y, onClose }: { pl: CustomPlaylist; x: number; y: number; onClose: () => void }) {
+/** Fijar y mover a carpeta: lo mismo que el menú de «Tu biblioteca» en el móvil. */
+function OrganizeActions({ libId, isFolder = false, onDone }: { libId: string; isFolder?: boolean; onDone: () => void }) {
+  const org = useLibraryOrganization();
+  const [picking, setPicking] = useState(false);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white hover:bg-white/10";
+  const pinned = org.pins.includes(libId);
+  const current = folderOf(org, libId);
+  if (picking) {
+    return (
+      <div className="max-h-64 overflow-y-auto">
+        {org.folders.map((folder) => (
+          <button key={folder.id} type="button" className={item} onClick={() => { moveToFolder(libId, folder.id); toast(`Movida a «${folder.name}»`); onDone(); }}>
+            <Folder className="h-4 w-4" /> <span className="truncate">{folder.name}</span>{current?.id === folder.id && <Check className="ml-auto h-4 w-4 text-green" />}
+          </button>
+        ))}
+        <button type="button" className={item} onClick={() => { createFolder("Nueva carpeta", libId); toast("Carpeta creada"); onDone(); }}>
+          <Plus className="h-4 w-4" /> Nueva carpeta
+        </button>
+        {current && (
+          <button type="button" className={item} onClick={() => { moveToFolder(libId, null); onDone(); }}>
+            <FolderInput className="h-4 w-4" /> Sacar de «{current.name}»
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      <button type="button" className={item} onClick={() => { if (!togglePin(libId)) toast("Solo puedes fijar 4 elementos."); onDone(); }}>
+        {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} {pinned ? "Desfijar" : "Fijar arriba"}
+      </button>
+      {!isFolder && (
+        <button type="button" className={item} onClick={(event) => { event.stopPropagation(); setPicking(true); }}>
+          <FolderInput className="h-4 w-4" /> Mover a carpeta
+        </button>
+      )}
+    </>
+  );
+}
+
+function LocalPlaylistMenu({ pl, title, libId, folderId, x, y, onClose }: { pl?: CustomPlaylist; title: string; libId?: string; folderId?: string; x: number; y: number; onClose: () => void }) {
   const { updatePlaylist, deletePlaylist } = useLocalPlaylists();
   const [mode, setMode] = useState<"items" | "rename">("items");
-  const [name, setName] = useState(pl.name);
+  const [name, setName] = useState(pl?.name ?? title);
   const [armDelete, setArmDelete] = useState(false);
   const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-white hover:bg-white/10";
 
   const doDelete = async () => {
+    if (!pl) return;
     const snapshot = getLocalPlaylistById(pl.id);
     await deletePlaylist(pl.id);
     onClose();
@@ -58,9 +100,19 @@ function LocalPlaylistMenu({ pl, x, y, onClose }: { pl: CustomPlaylist; x: numbe
         e.stopPropagation();
       }}
     >
-      <p className="truncate px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-green">{pl.name}</p>
+      <p className="truncate px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-green">{pl?.name ?? title}</p>
       {mode === "items" ? (
         <>
+          {libId && <OrganizeActions libId={libId} isFolder={Boolean(folderId)} onDone={onClose} />}
+          {folderId && (<>
+          <button type="button" onClick={() => setMode("rename")} className={item}>
+            <Pencil className="h-4 w-4" /> Renombrar carpeta
+          </button>
+          <button type="button" onClick={() => { deleteFolder(folderId); toast("Carpeta eliminada. Su contenido sigue en tu biblioteca."); onClose(); }} className={`${item} text-red-400 hover:text-red-300`}>
+            <Trash2 className="h-4 w-4" /> Eliminar carpeta
+          </button>
+          </>)}
+          {pl && (<>
           <button type="button" onClick={() => setMode("rename")} className={item}>
             <Pencil className="h-4 w-4" /> Renombrar
           </button>
@@ -71,12 +123,15 @@ function LocalPlaylistMenu({ pl, x, y, onClose }: { pl: CustomPlaylist; x: numbe
           >
             <Trash2 className="h-4 w-4" /> {armDelete ? "¿Seguro? Toca de nuevo" : "Eliminar"}
           </button>
+          </>)}
         </>
       ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
+            if (folderId) { renameFolder(folderId, name); onClose(); return; }
+            if (!pl) return;
             void updatePlaylist(pl.id, { name: name.trim() });
             toast(`Renombrada a «${name.trim()}»`);
             onClose();
@@ -122,7 +177,9 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const localPlaylists = allLocalPlaylists.filter(
     (playlist) => playlist.managed !== "daily-discoveries" || playlist.ownerUserId === accountScope,
   );
-  const [plMenu, setPlMenu] = useState<{ x: number; y: number; pl: CustomPlaylist } | null>(null);
+  const [plMenu, setPlMenu] = useState<{ x: number; y: number; pl?: CustomPlaylist; title: string; libId?: string; folderId?: string } | null>(null);
+  const organization = useLibraryOrganization();
+  const [openFolders, setOpenFolders] = useState<Set<string>>(() => new Set());
   /** Item del sidebar sobre el que hay una cancion arrastrada (feedback visual). */
   const [dropKey, setDropKey] = useState<string | null>(null);
 
@@ -209,6 +266,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const linkedIds = new Set(localPlaylists.map((p) => p.spotifyId).filter(Boolean));
   const spotifyPlaylistsItems = (playlists ?? []).filter((p) => !linkedIds.has(p.id)).map((p) => ({
     key: p.id,
+    libId: `pl:${p.id}`,
     view: { type: "playlist", id: p.id } as View,
     title: p.name,
     sub: `Playlist · ${p.owner?.display_name ?? "Spotify"}`,
@@ -225,10 +283,13 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
     round: boolean;
     /** Playlist local (permite el menu contextual y el drop de canciones). */
     local?: CustomPlaylist;
+    /** Id de «Tu biblioteca» (lp:/pl:/al:) para fijar y agrupar en carpetas. */
+    libId?: string;
   };
 
   const localPlaylistsItems: SidebarItem[] = localPlaylists.map((p) => ({
     key: p.id,
+    libId: `lp:${p.id}`,
     view: { type: "playlist", id: p.id } as View,
     title: p.name,
     sub: `${p.spotifyId ? "Spotify" : "Solo ONDA"} · ${p.tracks.length} ${p.tracks.length === 1 ? "canción" : "canciones"}`,
@@ -243,6 +304,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
       : filter === "albums"
         ? (albums ?? []).map(({ album }) => ({
             key: album.id ?? album.name,
+            libId: album.id ? `al:${album.id}` : undefined,
             view: { type: "album", id: album.id ?? "" } as View,
             title: album.name,
             sub: `Álbum · ${(album.artists ?? []).map((a) => a.name).join(", ")}`,
@@ -510,7 +572,8 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
               </div>
             ))}
 
-          {items.map((it) => {
+          {(() => {
+            const renderItem = (it: SidebarItem, pinnedRow = false, nested = false) => {
             const active =
               view.type === it.view.type && "id" in view && "id" in it.view && view.id === it.view.id;
             return (
@@ -521,13 +584,16 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                 aria-label={it.title}
                 onClick={() => onNavigate(it.view)}
                 onContextMenu={(e) => {
-                  if (!it.local || it.local.managed === "daily-discoveries") return;
+                  const editable = it.local && it.local.managed !== "daily-discoveries" ? it.local : undefined;
+                  if (!editable && !it.libId) return;
                   e.preventDefault();
                   e.stopPropagation();
                   setPlMenu({
                     x: Math.min(e.clientX, window.innerWidth - 260),
-                    y: Math.min(e.clientY, window.innerHeight - 150),
-                    pl: it.local,
+                    y: Math.min(e.clientY, window.innerHeight - 240),
+                    pl: editable,
+                    title: it.title,
+                    libId: it.libId,
                   });
                 }}
                 onDragOver={(e) => {
@@ -549,7 +615,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                     /* no era una cancion */
                   }
                 }}
-                className={`flex w-full items-center rounded-md p-2 text-left transition-colors hover:bg-hover ${
+                className={`flex w-full items-center rounded-md p-2 text-left transition-colors hover:bg-hover ${nested && !collapsed ? "pl-6" : ""} ${
                   collapsed ? "justify-center" : "gap-3"
                 } ${active ? "bg-hover" : ""} ${dropKey === it.key ? "bg-green/10 ring-2 ring-green/70" : ""}`}
               >
@@ -564,12 +630,66 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
                     <span className={`block truncate text-[15px] font-medium ${active ? "text-green" : ""}`}>
                       {it.title}
                     </span>
-                    <span className="block truncate text-sm text-sub">{it.sub}</span>
+                    <span className="flex items-center gap-1 truncate text-sm text-sub">
+                      {pinnedRow && <Pin className="h-3 w-3 shrink-0 fill-green text-green" aria-label="Fijada" />}
+                      <span className="truncate">{it.sub}</span>
+                    </span>
                   </span>
                 )}
               </button>
             );
-          })}
+            };
+            const renderFolder = (folder: LibraryFolder, folderItems: SidebarItem[], pinnedRow = false) => {
+              const open = openFolders.has(folder.id);
+              return (
+                <div key={`folder:${folder.id}`}>
+                  <button
+                    type="button"
+                    title={collapsed ? folder.name : undefined}
+                    aria-expanded={open}
+                    onClick={() => setOpenFolders((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(folder.id)) next.delete(folder.id); else next.add(folder.id);
+                      return next;
+                    })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setPlMenu({ x: Math.min(e.clientX, window.innerWidth - 260), y: Math.min(e.clientY, window.innerHeight - 160), title: folder.name, libId: folder.id, folderId: folder.id });
+                    }}
+                    className={`flex w-full items-center rounded-md p-2 text-left transition-colors hover:bg-hover ${collapsed ? "justify-center" : "gap-3"}`}
+                  >
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[4px] bg-[#282828]"><Folder className="h-6 w-6 text-sub" /></span>
+                    {!collapsed && (
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium">{folder.name}</span>
+                        <span className="flex items-center gap-1 truncate text-sm text-sub">
+                          {pinnedRow && <Pin className="h-3 w-3 shrink-0 fill-green text-green" aria-label="Fijada" />}
+                          Carpeta · {folderItems.length} {folderItems.length === 1 ? "elemento" : "elementos"}
+                        </span>
+                      </span>
+                    )}
+                    {!collapsed && <ChevronDown className={`h-4 w-4 text-sub transition-transform ${open ? "" : "-rotate-90"}`} />}
+                  </button>
+                  {open && folderItems.map((child) => renderItem(child, false, true))}
+                </div>
+              );
+            };
+            // Artistas no se organizan (como en Spotify): lista tal cual.
+            if (filter === "artists") return items.map((it) => renderItem(it));
+            const organizable = items.map((it) => ({ ...it, id: it.libId ?? `raw:${it.key}` }));
+            const arranged = arrangeLibrary(organizable, organization);
+            return (
+              <>
+                {arranged.pinned.map((entry) =>
+                  "items" in entry && !("view" in entry)
+                    ? renderFolder(entry, entry.items.map((id) => organizable.find((it) => it.id === id)).filter((it): it is (typeof organizable)[number] => Boolean(it)), true)
+                    : renderItem(entry as SidebarItem, true))}
+                {arranged.folders.filter((f) => f.items.length > 0 || filter === "playlists").map(({ folder, items: folderItems }) => renderFolder(folder, folderItems))}
+                {arranged.loose.map((it) => renderItem(it))}
+              </>
+            );
+          })()}
 
           {!collapsed && !loading && items.length === 0 && (
             <p className="px-3 py-4 text-xs leading-relaxed text-dim">
@@ -581,7 +701,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
         </div>
       </div>
 
-      {plMenu && <LocalPlaylistMenu pl={plMenu.pl} x={plMenu.x} y={plMenu.y} onClose={() => setPlMenu(null)} />}
+      {plMenu && <LocalPlaylistMenu pl={plMenu.pl} title={plMenu.title} libId={plMenu.libId} folderId={plMenu.folderId} x={plMenu.x} y={plMenu.y} onClose={() => setPlMenu(null)} />}
     </aside>
     {createOpen && createPortal(
       <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="presentation">

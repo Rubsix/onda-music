@@ -155,7 +155,9 @@ final class SongResolver {
     }
     static HttpURLConnection open(String raw) throws IOException { return open(raw, null); }
     static HttpURLConnection open(String raw, String range) throws IOException { return AudioHttp.open(raw, range, Collections.emptyMap(), 6000, 10000); }
-    static JSONObject json(String url) throws IOException {
+    static JSONObject json(String url) throws IOException { return json(url, Collections.emptyMap()); }
+    /** JSON del backend; `headers` permite enviar la sesión cifrada (solo al backend propio). */
+    static JSONObject json(String url, java.util.Map<String, String> headers) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(validateAudioUrl(url)).openConnection();
         connection.setConnectTimeout(6_000);
         connection.setReadTimeout(10_000);
@@ -164,6 +166,9 @@ final class SongResolver {
         connection.setRequestProperty("X-Onda-Native", "1");
         connection.setRequestProperty("Origin", "https://onda.local");
         connection.setRequestProperty("Accept", "application/json");
+        for (java.util.Map.Entry<String, String> header : headers.entrySet()) {
+            if (header.getValue() != null && !header.getValue().isEmpty()) connection.setRequestProperty(header.getKey(), header.getValue());
+        }
         try {
             int status = connection.getResponseCode();
             if (status != 200) throw AudioFailure.http(status, "backend");

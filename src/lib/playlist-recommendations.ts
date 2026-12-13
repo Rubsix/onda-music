@@ -43,7 +43,7 @@ export function coreTitle(title: string): string {
 
 const artistKey = (t: Pick<Track, "artists">) => normalizeArtist(t.artists[0]?.name ?? "");
 
-function normalizeArtist(name: string): string {
+export function normalizeArtist(name: string): string {
   return name
     .toLowerCase()
     .normalize("NFD")

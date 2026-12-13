@@ -406,6 +406,10 @@ public final class OndaPlugin extends Plugin {
         service(call, current -> { try { current.startMix(a, b, cfg); call.resolve(); } catch (Exception error) { call.reject(error.getMessage()); } });
     }
     /** Canciones ocultas por playlist y pospuestas: el servicio las salta. */
+    @PluginMethod public void setYouTubeMode(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        service(call, current -> { current.setYouTubeMode(enabled); call.resolve(); });
+    }
     @PluginMethod public void setListeningControls(PluginCall call) {
         JSObject controls = call.getObject("controls");
         service(call, current -> { current.setListeningControls(controls); call.resolve(); });

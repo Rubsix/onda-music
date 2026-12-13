@@ -13,6 +13,9 @@ import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline } from "@/lib/offline";
 import { buildSmartContinuation as buildSmartContinuationTracks } from "@/lib/smart-continuation";
 import { toTrack, type ShuffleMode, type SpTrack, type Track } from "@/lib/types";
+import { mergeRadioSources } from "@/lib/radio-sources";
+import { getYouTubeMode, useYouTubeMode } from "@/lib/youtube-mode";
+import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 import { buildSmartShuffleQueue, fetchFullRandomTracks, fetchSmartRecommendations, organizeByThemes, stripTransientTrackFlags, trueShuffle, type ThematicSectionSummary } from "@/lib/shuffle-modes";
 import { recordEarlySkip, recordTrackPlay } from "@/lib/taste-profile";
 import { isVideoRadioContext } from "@/lib/playback-context";
@@ -158,31 +161,47 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchRadio = useCallback(async (seed: Track): Promise<Track[]> => {
-    if (seed.spotifyId) {
+    const youtubeMode = getYouTubeMode();
+    const spotify = async (): Promise<Track[]> => {
+      if (!seed.spotifyId) return [];
       try {
         const response = await sp<{ tracks?: SpTrack[] }>(`track-radio/${encodeURIComponent(seed.spotifyId)}`);
-        const tracks = response?.tracks?.map((track) => toTrack(track)) ?? [];
-        if (tracks.length) return tracks;
-      } catch { /* fallback a YouTube */ }
-    }
-
-    try {
-      const params = new URLSearchParams({ t: seed.title, a: seed.artists[0]?.name || "", al: seed.album?.name || "", d: String(seed.durationMs) });
-      const resolved = seed.videoId
-        ? { videoId: seed.videoId }
-        : await (await apiFetch(`/api/yt/resolve?${params}`)).json() as { videoId?: string };
-      if (resolved.videoId) {
-        const response = await apiFetch(`/api/yt/radio?v=${encodeURIComponent(resolved.videoId)}`);
-        if (response.ok) {
-          const tracks = ((await response.json()) as { tracks?: Track[] }).tracks ?? [];
-          if (tracks.length) return tracks;
-        }
+        return response?.tracks?.filter((track) => track?.id).map((track) => toTrack(track)) ?? [];
+      } catch {
+        return [];
       }
-    } catch { /* resolver desde el teléfono a continuación */ }
-
-    try { return (await Onda.getRadio({ track: seed, backend: getBackendUrl() })).tracks; }
-    catch { return []; }
+    };
+    // YouTube solo con el Modo YouTube encendido: con él apagado todo lo
+    // recomendado es de Spotify y se puede guardar en la biblioteca.
+    const youtube = async (): Promise<Track[]> => {
+      if (!youtubeMode) return [];
+      try {
+        const params = new URLSearchParams({ t: seed.title, a: seed.artists[0]?.name || "", al: seed.album?.name || "", d: String(seed.durationMs) });
+        const resolved = seed.videoId
+          ? { videoId: seed.videoId }
+          : await (await apiFetch(`/api/yt/resolve?${params}`)).json() as { videoId?: string };
+        if (resolved.videoId) {
+          const response = await apiFetch(`/api/yt/radio?v=${encodeURIComponent(resolved.videoId)}`);
+          if (response.ok) {
+            const tracks = ((await response.json()) as { tracks?: Track[] }).tracks ?? [];
+            if (tracks.length) return tracks;
+          }
+        }
+      } catch { /* resolver desde el teléfono a continuación */ }
+      try { return (await Onda.getRadio({ track: seed, backend: getBackendUrl() })).tracks; }
+      catch { return []; }
+    };
+    const [spotifyTracks, youtubeTracks] = await Promise.all([spotify(), youtube()]);
+    if (youtubeMode && isYouTubeOnlyTrack(seed)) return mergeRadioSources([], youtubeTracks, true);
+    return mergeRadioSources(spotifyTracks, youtubeTracks, youtubeMode);
   }, []);
+
+  // El autoplay del servicio (también en segundo plano) solo usa YouTube con el modo encendido.
+  const youtubeMode = useYouTubeMode();
+  useEffect(() => {
+    // Plugin anterior (o simulado) sin el método: el autoplay nativo queda en solo Spotify.
+    if (ready) void Promise.resolve().then(() => Onda.setYouTubeMode({ enabled: youtubeMode })).catch(() => undefined);
+  }, [ready, youtubeMode]);
 
   /** Radio de la sección Videos: videos similares al que suena (mix RD de YouTube). */
   const fetchVideoRadio = useCallback(async (seed: Track): Promise<Track[]> => {

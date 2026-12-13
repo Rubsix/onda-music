@@ -48,6 +48,9 @@ import { isAndroid } from "@/lib/native";
 import { crossfadeGains } from "@/lib/crossfade";
 import { NativePlayerProvider } from "@/hooks/native-player";
 import { artistLine, toTrack, type SearchResults, type ShuffleMode, type SpTrack, type Track } from "@/lib/types";
+import { mergeRadioSources } from "@/lib/radio-sources";
+import { getYouTubeMode } from "@/lib/youtube-mode";
+import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
 
  
 declare global {
@@ -1488,27 +1491,37 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
 
   /* ------------------------------ radio / autoplay ------------------------- */
   const fetchRadio = useCallback(async (seed: Track): Promise<Track[]> => {
+    const youtubeMode = getYouTubeMode();
     // 1. Radio real de Spotify (spclient inspiredby-mix / internalLinkRecommenderTrack, como en Spotui)
-    if (seed.spotifyId) {
+    const spotify = async (): Promise<Track[]> => {
+      if (!seed.spotifyId) return [];
       try {
         const spRes = await apiFetch(`/api/spotify/track-radio/${encodeURIComponent(seed.spotifyId)}`);
-        if (spRes.ok) {
-          const spData = (await spRes.json()) as { tracks?: SpTrack[] };
-          if (spData.tracks && spData.tracks.length > 0) {
-            return spData.tracks.map((t) => toTrack(t));
-          }
-        }
+        if (!spRes.ok) return [];
+        const spData = (await spRes.json()) as { tracks?: SpTrack[] };
+        return (spData.tracks ?? []).filter((t) => t?.id).map((t) => toTrack(t));
       } catch {
-        /* fallback a YouTube Radio */
+        return [];
       }
-    }
-    // 2. Fallback a YouTube Music Radio
-    const vid = await resolveVideo(seed);
-    if (!vid) return [];
-    const r = await apiFetch(`/api/yt/radio?v=${vid}`);
-    if (!r.ok) return [];
-    const d = (await r.json()) as { tracks?: Track[] };
-    return d.tracks ?? [];
+    };
+    // 2. YouTube Music Radio: SOLO con el Modo YouTube encendido (o si la semilla
+    //    es un resultado de YouTube que el usuario eligió en ese modo).
+    const youtube = async (): Promise<Track[]> => {
+      if (!youtubeMode) return [];
+      try {
+        const vid = await resolveVideo(seed);
+        if (!vid) return [];
+        const r = await apiFetch(`/api/yt/radio?v=${vid}`);
+        if (!r.ok) return [];
+        return ((await r.json()) as { tracks?: Track[] }).tracks ?? [];
+      } catch {
+        return [];
+      }
+    };
+    const [spotifyTracks, youtubeTracks] = await Promise.all([spotify(), youtube()]);
+    // Semilla de YouTube (búsqueda en Modo YouTube): su continuación es de YouTube.
+    if (youtubeMode && isYouTubeOnlyTrack(seed)) return mergeRadioSources([], youtubeTracks, true);
+    return mergeRadioSources(spotifyTracks, youtubeTracks, youtubeMode);
   }, []);
 
   /** Radio de la sección Videos: videos similares al que suena (no la radio musical). */

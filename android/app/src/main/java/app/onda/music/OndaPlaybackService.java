@@ -221,6 +221,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // y el snapshot inicial forzaba el modo Aleatorio aunque el usuario no lo hubiera pedido.
         shuffleEnabled = false;
         autoplay = prefs.getBoolean("autoplay", true);
+        youtubeRadio = prefs.getBoolean("youtubeMode", false);
         crossfadeSec = prefs.getFloat("crossfade", 0);
         crossfadeCurve = MixCurves.kind(prefs.getInt("crossfadeCurve", 3), 3);
         setSpatial8D(prefs.getBoolean("spatial8d", false), prefs.getFloat("spatial8dDepth", 0.8f), prefs.getFloat("spatial8dCycle", 8f), prefs.getFloat("spatial8dRoom", 0.4f),
@@ -1444,6 +1445,13 @@ public final class OndaPlaybackService extends MediaLibraryService {
 
     /* ======================= Mix de playlist (automático) ======================= */
 
+    /** Modo YouTube: solo con él encendido el autoplay mezcla radio de YouTube. */
+    private volatile boolean youtubeRadio;
+    void setYouTubeMode(boolean enabled) {
+        youtubeRadio = enabled;
+        prefs.edit().putBoolean("youtubeMode", enabled).apply();
+    }
+
     /** Ocultas por playlist y pospuestas (snooze), como en Spotify. */
     private JSONObject listeningControls = new JSONObject();
     void setListeningControls(JSONObject controls) {
@@ -2084,19 +2092,39 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // Sección Videos: continuar con videos similares al que suena (mix RD del
         // propio video), nunca con la radio musical de YouTube Music.
         boolean videoRadio = (context.startsWith("videoradio:") || context.endsWith(":videos")) && seed.optString("videoId").matches("[A-Za-z0-9_-]{11}");
+        boolean youtubeMode = youtubeRadio;
+        // Semilla de Spotify: la última canción de la cola que tenga id de Spotify.
+        JSONObject spotifySeed = null;
+        for (int i = queue.size() - 1; i >= 0 && spotifySeed == null; i--) {
+            if (!queue.get(i).optString("spotifyId").isEmpty() && !RadioSources.isYouTubeOnly(queue.get(i))) spotifySeed = queue.get(i);
+        }
+        JSONObject finalSpotifySeed = spotifySeed;
+        List<JSONObject> queueSnapshot = new ArrayList<>(queue);
         radioExecutor.execute(() -> {
             JSONArray recommendations = new JSONArray();
             if (videoRadio) {
                 try { recommendations = NativeYoutube.radio(seed.optString("videoId")); } catch (Exception unavailable) { /* offline: respetar la cola */ }
             } else {
-                try {
-                    String videoId = SongResolver.resolveVideo(seed, backend);
-                    JSONArray raw = SongResolver.json(backend + "/api/yt/radio?v=" + videoId).optJSONArray("tracks");
-                    if (raw != null) recommendations = raw;
-                    if (recommendations.length() == 0) recommendations = NativeYoutube.radio(videoId);
-                } catch (Exception ignored) {
-                    try { recommendations = NativeYoutube.radio(SongResolver.resolveVideo(seed, backend)); } catch (Exception unavailable) { /* offline: respetar la cola */ }
+                // Spotify primero (se puede guardar en la biblioteca). YouTube solo con
+                // el Modo YouTube encendido, intercalado y sin repetir canciones.
+                JSONArray spotify = new JSONArray();
+                if (finalSpotifySeed != null) {
+                    try { spotify = RadioSources.spotifyRadio(backend, finalSpotifySeed.optString("spotifyId"), new SecureSessionStore(this).get(backend)); }
+                    catch (Exception ignored) { /* sin radio de Spotify ahora */ }
                 }
+                JSONArray youtube = new JSONArray();
+                if (youtubeMode) {
+                    try {
+                        String videoId = SongResolver.resolveVideo(seed, backend);
+                        JSONArray raw = SongResolver.json(backend + "/api/yt/radio?v=" + videoId).optJSONArray("tracks");
+                        if (raw != null) youtube = raw;
+                        if (youtube.length() == 0) youtube = NativeYoutube.radio(videoId);
+                    } catch (Exception ignored) {
+                        try { youtube = NativeYoutube.radio(SongResolver.resolveVideo(seed, backend)); } catch (Exception unavailable) { /* offline: respetar la cola */ }
+                    }
+                }
+                boolean youtubeSeed = youtubeMode && RadioSources.isYouTubeOnly(seed);
+                recommendations = RadioSources.merge(youtubeSeed ? new JSONArray() : spotify, youtube, youtubeMode, queueSnapshot);
             }
             JSONArray result = recommendations;
             handler.post(() -> {

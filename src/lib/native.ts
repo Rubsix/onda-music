@@ -159,6 +159,8 @@ export interface OndaPlugin {
   recognizeSpeech(options: { language?: string }): Promise<{ transcript: string; cancelled: boolean }>;
   requestIgnoreBatteryOptimizations(): Promise<{ ignored: boolean }>;
   setSession(options: { value: string | null; backend: string }): Promise<void>;
+  /** Fuentes del autoplay nativo: con el Modo YouTube apagado solo Spotify. */
+  setYouTubeMode(options: { enabled: boolean }): Promise<void>;
   downloadUpdate(options: { url: string; versionCode: number; versionName: string; sha256: string }): Promise<{ alreadyDownloaded: boolean }>;
   installUpdate(options: { versionCode: number; versionName: string; sha256: string }): Promise<{ permissionRequired: boolean }>;
   updateCapabilities(): Promise<{ silent: boolean }>;
