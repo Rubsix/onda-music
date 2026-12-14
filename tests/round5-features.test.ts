@@ -117,7 +117,7 @@ describe("Créditos", () => {
         { roleTitle: "Writers", artists: [{ name: "Benito Martínez", subroles: ["Composer", "Lyricist"] }, { name: "" }] },
         { roleTitle: "Producers", artists: [] },
       ],
-      sourceNames: ["Rimas Entertainment"],
+      sourceNames: ["Rimas Entertainment", ""],
     });
     expect(credits.groups.map((g) => g.title)).toEqual(["Intérpretes", "Composición"]);
     expect(credits.groups[0].people[0]).toEqual({ name: "Bad Bunny", roles: ["Main Artist"], artistId: "abc" });

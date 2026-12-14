@@ -48,6 +48,6 @@ export function parseSpotifyCredits(raw: unknown): TrackCredits {
       .filter((person): person is CreditPerson => person !== null);
     if (typeof group.roleTitle === "string" && people.length > 0) groups.push({ title: translateTitle(group.roleTitle), people });
   }
-  const sources = (Array.isArray(data.sourceNames) ? data.sourceNames : []).filter((name): name is string => typeof name === "string");
+  const sources = (Array.isArray(data.sourceNames) ? data.sourceNames : []).filter((name): name is string => typeof name === "string" && name.trim().length > 0);
   return { groups, sources };
 }
