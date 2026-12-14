@@ -331,6 +331,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchVideoRadio, receive, updateQueue]);
 
+  const setShuffleModeRef = useRef<(mode: ShuffleMode, seed?: Track[], context?: string | null, start?: boolean, startIndex?: number) => Promise<void>>(async () => undefined);
   const play = useCallback((tracks: Track[], index = 0, contextId: string | null = null, preserveOriginal = false) => {
     if (!tracks.length) return;
     const safeIndex = Math.max(0, Math.min(tracks.length - 1, index));
@@ -339,6 +340,15 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     // Videos: reproducir el elegido y encolar videos similares, no la búsqueda.
     const isVideoSearch = Boolean(contextId?.startsWith("youtube-search:") && isVideoRadioContext(contextId));
     // Una búsqueda identifica la canción elegida, no es una cola de homónimos.
+    // Con un aleatorio activo, una lista nueva entra con ese modo aplicado
+    // (empezando por la canción elegida), igual que en la web. Antes sonaba
+    // en orden normal con el botón de aleatorio encendido.
+    const mode = shuffleModeRef.current;
+    const prebuilt = tracks.some((track) => track.isRecommended || track.themeTag);
+    if (!preserveOriginal && mode !== "off" && !isSearch && !isVideoSearch && !prebuilt && tracks.length > 1) {
+      void setShuffleModeRef.current(mode, tracks, contextId, true, safeIndex);
+      return;
+    }
     const nextQueue = isSearch || isVideoSearch ? [selected] : tracks;
     const nextIndex = isSearch || isVideoSearch ? 0 : safeIndex;
     // La base se guarda siempre limpia: tocar una canción con el Modo
@@ -362,7 +372,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     if (contextId?.startsWith("search:") && seed) void queueSmartContinuation(seed, contextId);
   }, [ready, state.contextId, state.queue, state.queueIndex, queueSmartContinuation]);
 
-  const setShuffleMode = useCallback(async (mode: ShuffleMode, seed?: Track[], context?: string | null, start = false) => {
+  const setShuffleMode = useCallback(async (mode: ShuffleMode, seed?: Track[], context?: string | null, start = false, startIndex?: number) => {
     const token = ++modeToken.current;
     notificationShuffleRequest.current = null;
     adoptedNativeShuffle.current = false; // cualquier decisión explícita cancela la adopción pendiente
@@ -379,27 +389,36 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     try {
       let queue = base;
       let index = Math.max(0, base.findIndex((track) => track.key === current?.key));
+      // Canción elegida al abrir una lista nueva con el aleatorio activo.
+      const chosen = start && startIndex !== undefined ? base[startIndex] : undefined;
+      const keep = chosen ? startIndex : start ? undefined : index;
       if (mode === "off") {
         // Al volver al orden original ninguna marca transitoria puede sobrevivir:
         // sin esta limpieza un themeTag heredado dejaba divisores temáticos y
         // brillos dibujados sobre la cola restaurada (igual que cleanBase web).
         queue = stripTransientTrackFlags(base);
       }
-      if (mode === "shuffle") { queue = trueShuffle(base, start ? undefined : index); index = 0; }
+      if (mode === "shuffle") { queue = trueShuffle(base, keep); index = 0; }
       if (mode === "thematic") {
         const themed = organizeByThemes(base);
         queue = themed.tracks;
         setSections(themed.sections);
-        index = Math.max(0, queue.findIndex((track) => track.key === current?.key));
+        const anchor = chosen ?? current;
+        index = Math.max(0, queue.findIndex((track) => track.key === anchor?.key));
       }
       if (mode === "smart") {
         const recommendations = await fetchSmartRecommendations(base, Math.max(10, Math.ceil(base.length / 2))).catch(() => []);
         if (token !== modeToken.current) return;
-        queue = buildSmartShuffleQueue(base, recommendations, start ? undefined : index);
+        queue = buildSmartShuffleQueue(base, recommendations, keep);
         index = 0;
         if (!recommendations.length) flash("Aleatorio activo; no hay recomendaciones disponibles ahora.");
       }
-      if (mode === "fullrandom") {
+      if (mode === "fullrandom" && chosen) {
+        // Full Random con una lista nueva: se baraja la lista elegida y el
+        // modo se conserva para que el final siga trayendo descubrimientos.
+        queue = trueShuffle(base, keep);
+        index = 0;
+      } else if (mode === "fullrandom") {
         queue = await fetchFullRandomTracks(new Set(snapshot.queue.map((track) => track.key)), 24);
         if (token !== modeToken.current) return;
         if (!queue.length) throw new Error("No hay canciones aleatorias disponibles ahora.");
@@ -413,7 +432,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
       // a 0; el botón de la notificación usa su propio camino (shuffleSeq).
       void run(() => Onda.control({ action: "shuffle", value: 0 }));
       if (seed?.length || !original.current.length) original.current = stripTransientTrackFlags(base);
-      if (start || !current) play(queue, mode === "off" ? index : 0, contextId, true);
+      if (start || !current) play(queue, mode === "off" || (mode === "thematic" && chosen) ? index : 0, contextId, true);
       else updateQueue(queue, index, contextId);
     } catch (error) {
       if (token === modeToken.current) {
@@ -424,6 +443,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
       }
     } finally { if (token === modeToken.current) setBusy(false); }
   }, [play, updateQueue, flash, run]);
+  setShuffleModeRef.current = setShuffleMode;
 
   useEffect(() => {
     if (!ready || !adoptedNativeShuffle.current) return;

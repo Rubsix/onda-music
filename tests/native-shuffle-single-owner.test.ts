@@ -21,7 +21,8 @@ describe("aleatorio de un solo dueño (la cola JS)", () => {
 
   it("la cola JS sí se permuta al elegir aleatorio", () => {
     const hook = read("src/hooks/native-player.tsx");
-    expect(hook).toContain('if (mode === "shuffle") { queue = trueShuffle(base, start ? undefined : index); index = 0; }');
+    expect(hook).toContain('if (mode === "shuffle") { queue = trueShuffle(base, keep); index = 0; }');
+    expect(hook).toContain('const keep = chosen ? startIndex : start ? undefined : index;');
   });
 
   it("un shuffle prendido desde la notificación se convierte una vez a aleatorio JS", () => {
