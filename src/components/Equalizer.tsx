@@ -1,5 +1,6 @@
 "use client";
 
+import { isNeutralTone, NEUTRAL_TONE, setToneShaping, TONE_LIMITS, TONE_PRESETS, tonePresetOf, useToneShaping } from "@/lib/tone-shaping";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -234,6 +235,7 @@ export function EqualizerPanel() {
         PRE y el refuerzo cambian la señal antes de la salida; el volumen maestro de la barra solo controla el nivel final. En Android, si las bandas realzadas o PRE distorsionan, reduce su ganancia. Doble clic centra una banda.
       </p>
 
+      <ToneShapingCard />
       {isAndroid() && <ReverbCard />}
       {isAndroid() && <CreativeFxCard />}
       {isAndroid() && <Spatial8DCard />}
@@ -280,6 +282,63 @@ function EffectRange({
         {value}{suffix}
       </span>
     </div>
+  );
+}
+
+function ToneShapingCard() {
+  const tone = useToneShaping();
+  const preset = tonePresetOf(tone);
+  const widthLabel = tone.width === 0 ? "Mono" : `${Math.round(tone.width * 100)}`;
+  const balanceLabel = tone.balance === 0 ? "Centro" : `${tone.balance < 0 ? "I" : "D"} ${Math.round(Math.abs(tone.balance) * 100)}`;
+  return (
+    <section className="mt-3 rounded-xl bg-white/[0.04] px-3 py-3" aria-label="Carácter del sonido">
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-extrabold text-white">Carácter del sonido</p>
+          <p className="text-[10px] leading-snug text-sub/80">Ajustes rápidos sin tocar las bandas. Un limitador evita que los realces distorsionen.</p>
+        </div>
+        {!isNeutralTone(tone) && (
+          <button type="button" onClick={() => setToneShaping(NEUTRAL_TONE)} className="shrink-0 text-[10px] font-bold text-sub hover:text-white">
+            Restablecer
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilos de sonido">
+        {TONE_PRESETS.map((item) => (
+          <Chip key={item.id} active={preset === item.id} onClick={() => setToneShaping(item.tone)}>
+            {item.label}
+          </Chip>
+        ))}
+      </div>
+      <EffectRange label="Graves" value={tone.bassDb} max={TONE_LIMITS.bassDb} step={0.5} suffix=" dB" disabled={false} ariaLabel="Refuerzo de graves" onChange={(bassDb) => setToneShaping({ bassDb })} />
+      <EffectRange label="Voces" value={tone.presenceDb} max={TONE_LIMITS.presenceDb} step={0.5} suffix=" dB" disabled={false} ariaLabel="Claridad de voces" onChange={(presenceDb) => setToneShaping({ presenceDb })} />
+      <div className="mt-2 flex items-center gap-2">
+        <span className="w-20 shrink-0 text-[10px] font-bold text-sub">Amplitud</span>
+        <input type="range" min={0} max={TONE_LIMITS.width} step={0.05} value={tone.width} onChange={(e) => setToneShaping({ width: Number(e.target.value) })} onDoubleClick={() => setToneShaping({ width: 1 })} className="onda-range flex-1" aria-label="Amplitud estéreo" />
+        <span className="w-11 shrink-0 text-right text-[10px] font-bold tabular-nums text-green">{widthLabel}</span>
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="w-20 shrink-0 text-[10px] font-bold text-sub">Balance</span>
+        <input type="range" min={-1} max={1} step={0.05} value={tone.balance} onChange={(e) => setToneShaping({ balance: Number(e.target.value) })} onDoubleClick={() => setToneShaping({ balance: 0 })} className="onda-range flex-1" aria-label="Balance izquierda derecha" />
+        <span className="w-11 shrink-0 text-right text-[10px] font-bold tabular-nums text-green">{balanceLabel}</span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold text-white">Volumen parejo</p>
+          <p className="text-[10px] leading-snug text-sub/80">Sube las partes bajas y suaviza las fuertes. Ideal de noche o con ruido alrededor.</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={tone.leveler}
+          aria-label="Volumen parejo"
+          onClick={() => setToneShaping({ leveler: !tone.leveler })}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${tone.leveler ? "bg-green" : "bg-white/20"}`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${tone.leveler ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+      </div>
+    </section>
   );
 }
 

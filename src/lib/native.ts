@@ -164,6 +164,10 @@ export interface OndaPlugin {
   /** Fuentes del autoplay nativo: con el Modo YouTube apagado solo Spotify. */
   setYouTubeMode(options: { enabled: boolean }): Promise<void>;
   setDataSaver(options: { mode: "off" | "cellular" | "always" }): Promise<void>;
+  getAudioCacheInfo(): Promise<{ usedBytes: number; limitBytes: number; songs: number }>;
+  setAudioCacheLimit(options: { mb: number }): Promise<void>;
+  clearAudioCache(): Promise<void>;
+  setToneShaping(options: { bassDb: number; presenceDb: number; width: number; balance: number; leveler: boolean }): Promise<void>;
   downloadUpdate(options: { url: string; versionCode: number; versionName: string; sha256: string }): Promise<{ alreadyDownloaded: boolean }>;
   installUpdate(options: { versionCode: number; versionName: string; sha256: string }): Promise<{ permissionRequired: boolean }>;
   updateCapabilities(): Promise<{ silent: boolean }>;

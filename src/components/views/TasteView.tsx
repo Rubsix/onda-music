@@ -4,7 +4,8 @@ import { BarChart3, CalendarDays, Clock3, Flame, ListMusic, Loader2, Play, Share
 import { useEffect, useMemo, useState } from "react";
 import { usePlayer } from "@/hooks/player";
 import { seedTasteDiscoveriesFromHistory, useTasteProfile, type ArtistAffinity, type TasteArtistDiscovery } from "@/lib/taste-profile";
-import { LISTENING_HISTORY_LIMIT, useListeningHistory } from "@/lib/listening-history";
+import { useListeningHistory, useStatsListeningHistory } from "@/lib/listening-history";
+import { LISTENING_LOG_LIMIT } from "@/lib/listening-log";
 import { buildListeningActivityStats, buildListeningStats, buildSmartPlaylistIdeas, type SmartPlaylistIdea } from "@/lib/listening-stats";
 import { buildTasteRadar, type TasteRadarPeriod, type TasteRadarSummary } from "@/lib/taste-radar";
 import { sharePngImage } from "@/lib/share-image";
@@ -175,7 +176,7 @@ function TasteRadarPanel({
         <div>
           <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.17em] text-cyan-200"><Sparkles className="h-4 w-4" /> Radar de gustos</p>
           <h2 className="mt-1 text-xl font-extrabold">Tu música se mueve así</h2>
-          <p className="mt-1 text-xs capitalize text-sub">{radar.label} · reproducciones del archivo; artistas y canciones de hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes</p>
+          <p className="mt-1 text-xs capitalize text-sub">{radar.label} · reproducciones del archivo; artistas y canciones de hasta {LISTENING_LOG_LIMIT.toLocaleString("es-CO")} escuchas recientes</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Periodo del radar" className="flex rounded-full border border-white/10 bg-black/20 p-1">
@@ -299,7 +300,7 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
           <h2 className="mt-1 text-xl font-extrabold">Estadísticas personales</h2>
           <p className="mt-1 text-xs text-sub">Cálculos privados a partir de las reproducciones registradas en este navegador.</p>
         </div>
-        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">Hasta {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas recientes</span>
+        <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">Hasta {LISTENING_LOG_LIMIT.toLocaleString("es-CO")} escuchas recientes</span>
       </div>
 
       {entries.length === 0 ? (
@@ -407,7 +408,7 @@ function ListeningCalendarPanel({ archive }: { archive: ListeningArchiveSnapshot
         <div>
           <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.17em] text-green-hi"><CalendarDays className="h-4 w-4" /> Tu calendario musical</p>
           <h2 className="mt-1 text-xl font-extrabold">Tu música, día a día</h2>
-          <p className="mt-1 text-xs text-sub">Resumen local de hasta cinco años; la lista detallada conserva las {LISTENING_HISTORY_LIMIT.toLocaleString("es-CO")} escuchas más recientes.</p>
+          <p className="mt-1 text-xs text-sub">Resumen local de hasta cinco años; las estadísticas detalladas usan hasta {LISTENING_LOG_LIMIT.toLocaleString("es-CO")} escuchas.</p>
         </div>
         <div className="flex gap-2">
           <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">{activity.totalPlays.toLocaleString("es-CO")} reproducciones</span>
@@ -514,13 +515,14 @@ export default function TasteView({
 }) {
   const { topArtists, favoriteTracks, moods, discoveries } = useTasteProfile();
   const history = useListeningHistory();
+  const { entries: statsHistory } = useStatsListeningHistory();
   const archive = useListeningArchive(history);
   useEffect(() => seedTasteDiscoveriesFromHistory(history), [history]);
   const { createPlaylist, addTracksToPlaylist } = useLocalPlaylists();
   const p = usePlayer();
   const [creatingPlaylistId, setCreatingPlaylistId] = useState<string | null>(null);
   const [smartPlaylistError, setSmartPlaylistError] = useState("");
-  const smartPlaylistIdeas = useMemo(() => buildSmartPlaylistIdeas(history, favoriteTracks), [history, favoriteTracks]);
+  const smartPlaylistIdeas = useMemo(() => buildSmartPlaylistIdeas(statsHistory, favoriteTracks), [statsHistory, favoriteTracks]);
   const maxScore = topArtists[0]?.score ?? 1;
 
   const createSmartPlaylist = async (idea: SmartPlaylistIdea) => {
@@ -602,8 +604,8 @@ export default function TasteView({
         </p>
       </div>
 
-      <TasteRadarPanel entries={history} discoveries={discoveries} archive={archive} />
-      <ListeningStatsPanel entries={history} />
+      <TasteRadarPanel entries={statsHistory} discoveries={discoveries} archive={archive} />
+      <ListeningStatsPanel entries={statsHistory} />
       <MonthlyWrappedPanel archive={archive} />
       <ListeningCalendarPanel archive={archive} />
       <SmartPlaylistsSection

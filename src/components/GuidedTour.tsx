@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CircleHelp, X } from "lucide-react";
 import type { View } from "@/lib/types";
+import { isAndroid } from "@/lib/native";
 
 export const GUIDED_TOUR_STORAGE_KEY = "onda.guided-tour.completed.v1";
+
+export type TourChapter = "basics" | "discover" | "dj" | "sound" | "offline" | "data";
 
 interface TourStep {
   title: string;
@@ -12,20 +15,40 @@ interface TourStep {
   details: string[];
   target?: string;
   view?: View;
+  chapter: TourChapter;
+  /** Forma parte del recorrido rápido. */
+  quick?: boolean;
+  /** Solo tiene sentido en la app de Android. */
+  androidOnly?: boolean;
 }
 
-const TOUR_STEPS: TourStep[] = [
+export const TOUR_CHAPTERS: { id: TourChapter; label: string }[] = [
+  { id: "basics", label: "Lo básico" },
+  { id: "discover", label: "Descubrir" },
+  { id: "dj", label: "DJ Livi" },
+  { id: "sound", label: "Sonido" },
+  { id: "offline", label: "Sin conexión" },
+  { id: "data", label: "Tus datos" },
+];
+
+export const GUIDED_TOUR_PROGRESS_KEY = "onda.guided-tour.progress.v1";
+
+export const TOUR_STEPS: TourStep[] = [
   {
     title: "Bienvenido a ONDA",
-    description: "Este recorrido te muestra dónde están las funciones principales. No cambia tus listas ni publica nada; puedes salir cuando quieras.",
-    details: ["Usa Siguiente para avanzar y Anterior para repasar.", "El botón de ayuda de la barra superior vuelve a abrir este tutorial."],
+    description: "Este tutorial te muestra dónde está cada cosa. No cambia tus listas ni publica nada, y puedes salir cuando quieras.",
+    details: ["Elige el recorrido rápido, el completo o salta directo a un tema.", "Con las flechas del teclado también avanzas y retrocedes.", "El botón de ayuda de la barra superior vuelve a abrir este tutorial."],
+    chapter: "basics",
+    quick: true,
   },
   {
     title: "Muévete por la app",
     description: "En escritorio usa el menú lateral; en el celular, la barra inferior. Desde ahí entras a Inicio, Buscar, Novedades, DJ Livi, Biblioteca y Offline.",
-    details: ["El menú de tu cuenta reúne tu perfil musical, preferencias y cierre de sesión.", "El botón de ayuda siempre está disponible en la barra superior."],
+    details: ["El menú de tu cuenta reúne tu perfil musical, preferencias y cierre de sesión.", "En escritorio puedes agrandar «Tu biblioteca» arrastrando su borde superior."],
     target: "navigation",
     view: { type: "home" },
+    chapter: "basics",
+    quick: true,
   },
   {
     title: "Encuentra lo que quieres escuchar",
@@ -33,78 +56,144 @@ const TOUR_STEPS: TourStep[] = [
     details: ["El micrófono reconoce una canción que esté sonando cerca.", "En Configuraciones puedes activar Modo YouTube para ampliar el catálogo."],
     target: "search",
     view: { type: "search" },
-  },
-  {
-    title: "Inicio: música y atajos para descubrir",
-    description: "Inicio combina tus escuchas, novedades y herramientas para cambiar la vibra sin salir de ONDA.",
-    details: ["Prueba la ruleta, una sesión por estado de ánimo o la voz de DJ Livi.", "Las rutas musicales y el duelo a ciegas ayudan a encontrar algo distinto."],
-    target: "quick-tools",
-    view: { type: "home" },
-  },
-  {
-    title: "Juega y explora",
-    description: "En «Descubre, compara y juega» puedes valorar recomendaciones y probar actividades musicales.",
-    details: ["Incluye match de gustos, memoria de portadas, playlist doctor, festival, letras y máquina del tiempo.", "Tus respuestas de recomendación se guardan localmente para orientar futuras sugerencias."],
-    target: "playful-tools",
-    view: { type: "home" },
-  },
-  {
-    title: "Biblioteca, canciones y playlists",
-    description: "Guarda canciones con el corazón y abre Tus me gusta desde la Biblioteca. También puedes crear playlists locales o de Spotify.",
-    details: ["En el menú lateral puedes filtrar playlists, álbumes y artistas.", "La papelera permite recuperar playlists locales eliminadas recientemente."],
-    target: "liked-view",
-    view: { type: "liked" },
+    chapter: "basics",
+    quick: true,
   },
   {
     title: "La barra del reproductor",
-    description: "Aquí controlas reproducción, pausa, canción anterior o siguiente y posición dentro del tema.",
-    details: ["El volumen de esta barra es el volumen maestro; no es el preamplificador.", "Toca la canción o el botón de cola para abrir la pantalla completa del reproductor."],
+    description: "Aquí controlas reproducción, pausa, canción anterior o siguiente y la posición dentro del tema.",
+    details: ["Toca la canción para abrir el reproductor a pantalla completa, con letras y karaoke.", "En el menú ⋮ de cualquier canción está «Ver créditos»: quién la compuso y la produjo."],
     target: "player",
     view: { type: "home" },
+    chapter: "basics",
+    quick: true,
   },
   {
-    title: "Cola y controles de escucha",
-    description: "La cola muestra qué sigue y permite reordenar canciones. El reproductor también tiene letras, karaoke y opciones para guardar momentos.",
-    details: ["Encontrarás aleatorio, repetición, autoplay, temporizador y crossfade en los controles del reproductor.", "En audio nativo también puedes ajustar velocidad y tono."],
+    title: "Cola y modos aleatorios",
+    description: "La cola muestra qué sigue y te deja reordenar. El botón de aleatorio cambia entre Aleatorio, Inteligente (intercala recomendaciones), Temático y Full Random.",
+    details: ["Si el aleatorio está activo y eliges otra lista, la nueva entra barajada empezando por la canción que tocaste.", "También tienes repetición, autoplay, temporizador y crossfade."],
     target: "queue-view",
     view: { type: "queue" },
+    chapter: "basics",
   },
   {
-    title: "Ajusta el sonido",
-    description: "El ecualizador ofrece cinco bandas y preamplificador. El PRE eleva la señal antes de la salida; es distinto al volumen maestro.",
-    details: ["ONDA compensa realces del ecualizador y protege los picos para reducir saturación. Si escuchas distorsión, baja PRE o las bandas positivas.", "En Android hay reverb, Audio 8D y efectos creativos: Radio, Submarine y Vinilo."],
-    target: "equalizer",
+    title: "Inicio: tu música primero",
+    description: "Arriba están tus mixes y atajos. Cada lunes se renuevan el Radar de novedades (lo nuevo de tus artistas) y el Descubrimiento semanal; cada día, Descubrimientos diarios.",
+    details: ["Ninguna de esas listas repite canciones que ya están en Tus me gusta.", "Se guardan como playlists de ONDA de solo lectura, listas para darle play."],
+    target: "weekly-playlists",
     view: { type: "home" },
+    chapter: "discover",
+    quick: true,
   },
   {
-    title: "DJ Livi y funciones para compartir",
-    description: "Pide una sesión a DJ Livi, prueba sus voces o abre el mezclador DJ. En la parte superior también están Jam y el buzón musical.",
-    details: ["Novedades reúne avisos de artistas; Jam sincroniza la escucha con otras personas.", "Desde la pantalla del reproductor puedes compartir una tarjeta de canción."],
+    title: "Experiencias para jugar y descubrir",
+    description: "Al final de Inicio hay pestañas con herramientas: Duelo a ciegas, Rutas musicales, DJ por momento, Por turnos, Reconocer y Tu archivo.",
+    details: ["El Duelo a ciegas te pone fragmentos sin decir qué canción es: duelo rápido o torneo de 8.", "La app recuerda la última pestaña que abriste."],
+    target: "home-experiences",
+    view: { type: "home" },
+    chapter: "discover",
+  },
+  {
+    title: "Explorar: desliza y descubre",
+    description: "Explorar te pone el estribillo de canciones nuevas, una tras otra. Desliza para pasar a la siguiente y dale corazón a lo que te guste.",
+    details: ["Las siguientes canciones se precargan mientras escuchas, así el cambio es inmediato."],
+    view: { type: "explore" },
+    chapter: "discover",
+  },
+  {
+    title: "Biblioteca y playlists",
+    description: "Guarda canciones con el corazón y ábrelas en Tus me gusta. Crea playlists de ONDA o de Spotify, y mejora una lista con «Mejorar» para sumarle recomendaciones.",
+    details: ["En listas grandes aparecen chips de género para filtrar.", "La papelera permite recuperar playlists de ONDA eliminadas recientemente."],
+    target: "liked-view",
+    view: { type: "liked" },
+    chapter: "discover",
+  },
+  {
+    title: "DJ Livi",
+    description: "Pídele una sesión con tus palabras («algo para entrenar», «noche tranquila») o elige una vibra. Antes de sonar ves la selección y puedes ajustarla.",
+    details: ["Los ajustes rápidos (más energía, más clásicas, solo descubrimientos…) cambian la selección sin reescribir tu pedido.", "Elige su voz: hay voces nuevas más naturales, como Ava, Emma, Andrew y Brian."],
     target: "dj-view",
     view: { type: "dj" },
+    chapter: "dj",
+    quick: true,
+  },
+  {
+    title: "Ajusta cómo suena",
+    description: "El ecualizador tiene bandas, preamplificador y ajustes de carácter del sonido. El PRE eleva la señal antes de la salida; es distinto al volumen maestro.",
+    details: ["ONDA protege los picos para evitar saturación. Si escuchas distorsión, baja PRE o las bandas positivas.", "En Android además hay reverb, Audio 8D, velocidad, tono y efectos creativos."],
+    target: "equalizer",
+    view: { type: "home" },
+    chapter: "sound",
   },
   {
     title: "Descargas y modo sin conexión",
     description: "Guarda canciones o colecciones para escucharlas sin red. La sección Offline muestra lo que está disponible en este dispositivo.",
-    details: ["Las descargas ocupan espacio local; puedes quitarlas desde la misma app.", "Al perder conexión, ONDA puede abrir automáticamente tu biblioteca descargada."],
+    details: ["Al perder conexión, ONDA puede abrir automáticamente tu biblioteca descargada.", "Las descargas ocupan espacio local; puedes quitarlas desde la misma app."],
     target: "offline-view",
     view: { type: "offline" },
+    chapter: "offline",
   },
   {
-    title: "Tu historial y perfil musical",
-    description: "El historial guarda tus escuchas en el dispositivo. Desde ahí puedes revisar estadísticas, momentos guardados y tu resumen Wrapped.",
-    details: ["Mi perfil musical muestra gustos y descubrimientos.", "El historial es local a este navegador o dispositivo, salvo que uses las herramientas de importación/sincronización disponibles."],
+    title: "Caché, ahorro de datos y descarga automática",
+    description: "ONDA guarda lo que escuchas para que al repetirlo suene al instante y sin datos. En Configuraciones eliges el tamaño de esa caché.",
+    details: ["El Ahorro de datos usa audio más ligero con datos móviles.", "El botón «Auto» de una playlist de ONDA la mantiene descargada cuando hay Wi-Fi."],
+    view: { type: "settings" },
+    chapter: "offline",
+    androidOnly: true,
+  },
+  {
+    title: "Tu historial y estadísticas",
+    description: "El historial guarda tus escuchas. Tus estadísticas usan hasta 50.000 escuchas, y el archivo mensual resume hasta cinco años.",
+    details: ["La Cápsula del tiempo te devuelve lo que escuchabas hace un año.", "Ahí mismo están tus momentos guardados y tu Wrapped mensual y anual."],
     target: "history-view",
     view: { type: "history" },
+    chapter: "data",
   },
   {
-    title: "Personaliza tus preferencias",
-    description: "En Configuraciones eliges si las búsquedas incluyen YouTube y cómo se muestran las animaciones.",
-    details: ["«Sistema» respeta el ajuste de movimiento del dispositivo; también puedes activar o reducir animaciones.", "Puedes volver a recorrer esta guía desde Configuraciones o desde el botón de ayuda."],
+    title: "Privacidad y preferencias",
+    description: "En Configuraciones activas la Sesión privada (lo que escuches no cuenta para nada durante 6 horas), el Modo YouTube y las animaciones.",
+    details: ["Si sincronizas, tu historial, colas, playlists de ONDA y ajustes viajan entre tus dispositivos.", "Puedes volver a este tutorial desde Configuraciones o desde el botón de ayuda."],
     target: "settings-view",
     view: { type: "settings" },
+    chapter: "data",
+    quick: true,
   },
 ];
+
+/** Pasos visibles en esta plataforma. */
+export function availableTourSteps(android: boolean): number[] {
+  return TOUR_STEPS.map((step, index) => ({ step, index }))
+    .filter(({ step }) => android || !step.androidOnly)
+    .map(({ index }) => index);
+}
+
+export function quickTourPath(android: boolean): number[] {
+  return availableTourSteps(android).filter((index) => TOUR_STEPS[index].quick);
+}
+
+export function chapterStart(chapter: TourChapter, android: boolean): number {
+  const path = availableTourSteps(android);
+  const pos = path.findIndex((index) => TOUR_STEPS[index].chapter === chapter);
+  return Math.max(0, pos);
+}
+
+function readProgress(): number {
+  try {
+    const value = Number(localStorage.getItem(GUIDED_TOUR_PROGRESS_KEY));
+    return Number.isInteger(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeProgress(pos: number | null) {
+  try {
+    if (pos === null || pos <= 0) localStorage.removeItem(GUIDED_TOUR_PROGRESS_KEY);
+    else localStorage.setItem(GUIDED_TOUR_PROGRESS_KEY, String(pos));
+  } catch {
+    /* el progreso es opcional */
+  }
+}
 
 interface TargetRect {
   left: number;
@@ -145,7 +234,14 @@ export default function GuidedTour({
   onNavigate: (view: View) => void;
   startToken?: number;
 }) {
-  const [stepIndex, setStepIndex] = useState(0);
+  const android = useMemo(() => isAndroid(), []);
+  const fullPath = useMemo(() => availableTourSteps(android), [android]);
+  const quickPath = useMemo(() => quickTourPath(android), [android]);
+  const [path, setPath] = useState<number[]>(fullPath);
+  const [pos, setPos] = useState(0);
+  const [resumeFrom, setResumeFrom] = useState(0);
+  const stepIndex = path[pos] ?? 0;
+  const isQuick = path === quickPath;
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const targetElement = useRef<HTMLElement | null>(null);
@@ -155,14 +251,33 @@ export default function GuidedTour({
   const closeRef = useRef(onClose);
   navigateRef.current = onNavigate;
   closeRef.current = onClose;
+  const goNext = () => {
+    if (pos >= path.length - 1) {
+      writeProgress(null);
+      onClose();
+    } else setPos((current) => Math.min(current + 1, path.length - 1));
+  };
+  const goPrevious = () => setPos((current) => Math.max(0, current - 1));
+  const goNextRef = useRef(goNext);
+  const goPreviousRef = useRef(goPrevious);
+  goNextRef.current = goNext;
+  goPreviousRef.current = goPrevious;
   const step = TOUR_STEPS[stepIndex];
   const stepView = step.view;
   const stepTarget = step.target;
 
   useEffect(() => {
     if (!open) return;
-    setStepIndex(0);
-  }, [open, startToken]);
+    setPath(fullPath);
+    setPos(0);
+    const saved = readProgress();
+    setResumeFrom(saved > 0 && saved < fullPath.length ? saved : 0);
+  }, [open, startToken, fullPath]);
+
+  // Guarda por dónde vas en el recorrido completo para retomarlo otro día.
+  useEffect(() => {
+    if (open && path === fullPath && pos > 0) writeProgress(pos);
+  }, [open, path, fullPath, pos]);
 
   useEffect(() => {
     if (!open || !stepView) return;
@@ -223,6 +338,14 @@ export default function GuidedTour({
     if (!open) return;
     const focusFirst = window.setTimeout(() => dialogRef.current?.querySelector<HTMLElement>("button")?.focus(), 0);
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const target = event.target;
+        if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) return;
+        event.preventDefault();
+        if (event.key === "ArrowRight") goNextRef.current();
+        else goPreviousRef.current();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         closeRef.current();
@@ -251,14 +374,13 @@ export default function GuidedTour({
   useEffect(() => {
     if (open) nextButtonRef.current?.focus();
   }, [stepIndex, open]);
+  const currentChapter = TOUR_STEPS[stepIndex]?.chapter;
 
   if (!open) return null;
 
-  const goNext = () => {
-    if (stepIndex >= TOUR_STEPS.length - 1) onClose();
-    else setStepIndex((index) => Math.min(index + 1, TOUR_STEPS.length - 1));
-  };
-  const goPrevious = () => setStepIndex((index) => Math.max(0, index - 1));
+  const isLast = pos >= path.length - 1;
+  const startQuick = () => { setPath(quickPath); setPos(Math.min(1, quickPath.length - 1)); };
+  const jumpToChapter = (chapter: TourChapter) => { setPath(fullPath); setPos(chapterStart(chapter, android)); };
   const placeCardAboveTarget = Boolean(targetRect && targetRect.top + targetRect.height / 2 > viewport.height / 2);
   const centered = !targetRect;
 
@@ -311,15 +433,28 @@ export default function GuidedTour({
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-green-hi"><CircleHelp className="h-4 w-4" /> Tutorial guiado · {stepIndex + 1}/{TOUR_STEPS.length}</p>
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-green-hi"><CircleHelp className="h-4 w-4" /> {isQuick ? "Recorrido rápido" : "Tutorial guiado"} · {pos + 1}/{path.length}</p>
             <h2 id="onda-tour-title" className="mt-2 text-xl font-black tracking-tight sm:text-2xl">{step.title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar tutorial" title="Cerrar tutorial" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-white/10" aria-label={`Paso ${stepIndex + 1} de ${TOUR_STEPS.length}`}>
-          <div className="h-full rounded-full bg-green transition-[width] duration-300" style={{ width: `${((stepIndex + 1) / TOUR_STEPS.length) * 100}%` }} />
+        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-white/10" aria-label={`Paso ${pos + 1} de ${path.length}`}>
+          <div className="h-full rounded-full bg-green transition-[width] duration-300" style={{ width: `${((pos + 1) / path.length) * 100}%` }} />
+        </div>
+        <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Temas del tutorial">
+          {TOUR_CHAPTERS.map((chapter) => (
+            <button
+              key={chapter.id}
+              type="button"
+              aria-pressed={currentChapter === chapter.id}
+              onClick={() => jumpToChapter(chapter.id)}
+              className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition ${currentChapter === chapter.id ? "border-green/50 bg-green/15 text-green-hi" : "border-white/10 text-white/60 hover:bg-white/10 hover:text-white"}`}
+            >
+              {chapter.label}
+            </button>
+          ))}
         </div>
         <p id="onda-tour-description" className="text-sm leading-relaxed text-white/80">{step.description}</p>
         <ul className="mt-3 space-y-2">
@@ -330,15 +465,31 @@ export default function GuidedTour({
             </li>
           ))}
         </ul>
+        {pos === 0 && path === fullPath && (
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" onClick={startQuick} className="rounded-2xl border border-green/40 bg-green/10 px-4 py-3 text-left text-sm font-extrabold text-green-hi transition hover:bg-green/15">
+              Recorrido rápido
+              <span className="mt-0.5 block text-xs font-normal text-white/60">{quickPath.length - 1} pasos con lo esencial</span>
+            </button>
+            {resumeFrom > 0 ? (
+              <button type="button" onClick={() => setPos(resumeFrom)} className="rounded-2xl border border-white/15 px-4 py-3 text-left text-sm font-extrabold text-white transition hover:bg-white/10">
+                Continuar donde quedaste
+                <span className="mt-0.5 block text-xs font-normal text-white/60">Paso {resumeFrom + 1}: {TOUR_STEPS[fullPath[resumeFrom]]?.title}</span>
+              </button>
+            ) : (
+              <p className="rounded-2xl border border-white/10 px-4 py-3 text-xs leading-relaxed text-white/55">«Siguiente» hace el recorrido completo ({fullPath.length - 1} pasos). Los temas de arriba te llevan directo a cada parte.</p>
+            )}
+          </div>
+        )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
           <button type="button" onClick={onClose} className="text-xs font-bold text-white/50 transition hover:text-white">Ahora no</button>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={goPrevious} disabled={stepIndex === 0} aria-label="Paso anterior" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/75 transition hover:bg-white/10 disabled:opacity-35">
+            <button type="button" onClick={goPrevious} disabled={pos === 0} aria-label="Paso anterior" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/75 transition hover:bg-white/10 disabled:opacity-35">
               <ArrowLeft className="h-4 w-4" />
             </button>
             <button ref={nextButtonRef} type="button" onClick={goNext} className="inline-flex h-10 items-center gap-2 rounded-full bg-green px-5 text-sm font-extrabold text-black transition hover:bg-green-hi">
-              {stepIndex === TOUR_STEPS.length - 1 ? "Terminar" : "Siguiente"}
-              {stepIndex < TOUR_STEPS.length - 1 && <ArrowRight className="h-4 w-4" />}
+              {isLast ? "Terminar" : "Siguiente"}
+              {!isLast && <ArrowRight className="h-4 w-4" />}
             </button>
           </div>
         </div>

@@ -526,7 +526,7 @@ export default function HomeView({
       </button>
 
       {weeklyPlaylists.length > 0 && (
-        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div data-tour="weekly-playlists" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {weeklyPlaylists.map((playlist) => (
             <div key={playlist.id} className={`flex items-center gap-3 rounded-2xl border border-white/10 p-3 ${playlist.managed === "release-radar" ? "bg-gradient-to-r from-amber-500/20 to-rose-500/10" : "bg-gradient-to-r from-emerald-500/20 to-sky-500/10"}`}>
               <button type="button" onClick={() => navigate({ type: "playlist", id: playlist.id })} className="flex min-w-0 flex-1 items-center gap-3 text-left">

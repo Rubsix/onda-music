@@ -66,8 +66,8 @@ final class SongResolver {
         }
     }
     final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
-    private static final ResolutionCache<Source> cache = new ResolutionCache<>(200, source -> source.expiresAt);
-    private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(100, source -> source.expiresAt);
+    private static final ResolutionCache<Source> cache = new ResolutionCache<>(600, source -> source.expiresAt);
+    private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(300, source -> source.expiresAt);
     private static volatile VideoMatchStore matches;
     private static final class MatchedVideo {
         final String id, searchPath; final long expires;
@@ -75,7 +75,7 @@ final class SongResolver {
     }
     private static final class SearchCandidate { final String id, path; SearchCandidate(String id, String path) { this.id = id; this.path = path; } }
     private static final ThreadLocal<String> lastSearchPath = new ThreadLocal<>();
-    private static final ResolutionCache<MatchedVideo> videoCache = new ResolutionCache<>(300, match -> match.expires);
+    private static final ResolutionCache<MatchedVideo> videoCache = new ResolutionCache<>(1000, match -> match.expires);
     private static final java.util.concurrent.ThreadPoolExecutor resolutionWorkers = new java.util.concurrent.ThreadPoolExecutor(0, 12, 30, java.util.concurrent.TimeUnit.SECONDS,
             new java.util.concurrent.SynchronousQueue<>(), task -> { Thread thread = new Thread(task, "onda-audio-resolve"); thread.setDaemon(true); return thread; });
     private static final HedgedResolver<SearchCandidate> searchRace = new HedgedResolver<>(resolutionWorkers);

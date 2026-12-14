@@ -26,8 +26,8 @@ describe("puente nativo del efecto 8D y del Mezclador", () => {
 
   it("el servicio enchufa el procesador en el sink de cada baraja", () => {
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
-    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }");
-    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain }");
+    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, toneDeckA, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }");
+    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, toneDeckB, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain }");
     expect(service).toContain("setAudioProcessorChain(new TunedAudioProcessorChain(chain, context.pitchShift))");
     expect(service).toContain("spatialDeckA.update(spatial8dEnabled");
     expect(service).toContain("spatialDeckB.update(spatial8dEnabled");

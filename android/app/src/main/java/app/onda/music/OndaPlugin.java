@@ -393,6 +393,14 @@ public final class OndaPlugin extends Plugin {
             call.resolve();
         });
     }
+    @PluginMethod public void setToneShaping(PluginCall call) {
+        service(call, current -> {
+            current.setToneShaping(call.getDouble("bassDb", 0.0), call.getDouble("presenceDb", 0.0),
+                    call.getDouble("width", 1.0), call.getDouble("balance", 0.0),
+                    Boolean.TRUE.equals(call.getBoolean("leveler", false)));
+            call.resolve();
+        });
+    }
     @PluginMethod public void setSpatial8D(PluginCall call) {
         service(call, current -> {
             current.setSpatial8D(Boolean.TRUE.equals(call.getBoolean("enabled", false)),
@@ -442,6 +450,22 @@ public final class OndaPlugin extends Plugin {
     @PluginMethod public void setDataSaver(PluginCall call) {
         DataSaver.setMode(getContext(), call.getString("mode", DataSaver.OFF));
         call.resolve();
+    }
+    @PluginMethod public void getAudioCacheInfo(PluginCall call) {
+        new Thread(() -> {
+            JSObject out = new JSObject();
+            out.put("usedBytes", AudioCache.usedBytes(getContext()));
+            out.put("limitBytes", AudioCache.limitBytes(getContext()));
+            out.put("songs", AudioCache.completeSongs(getContext()));
+            call.resolve(out);
+        }, "onda-cache-info").start();
+    }
+    @PluginMethod public void setAudioCacheLimit(PluginCall call) {
+        int mb = call.getInt("mb", AudioCache.DEFAULT_LIMIT_MB);
+        new Thread(() -> { AudioCache.setLimitMb(getContext(), mb); call.resolve(); }, "onda-cache-limit").start();
+    }
+    @PluginMethod public void clearAudioCache(PluginCall call) {
+        new Thread(() -> { AudioCache.clear(getContext()); call.resolve(); }, "onda-cache-clear").start();
     }
     @PluginMethod public void setListeningControls(PluginCall call) {
         JSObject controls = call.getObject("controls");

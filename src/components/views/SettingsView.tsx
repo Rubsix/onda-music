@@ -1,5 +1,6 @@
 "use client";
 
+import AudioCacheSettings from "@/components/AudioCacheSettings";
 import { useState } from "react";
 import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Music2, Sparkles, X } from "lucide-react";
 import { setAnimatedBackdrop, useAnimatedBackdrop } from "@/lib/np-backdrop";
@@ -159,6 +160,8 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
           </div>
         </section>
       )}
+
+      {isAndroid() && <AudioCacheSettings />}
 
       <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="private-heading">
         <h2 id="private-heading" className="text-lg font-bold">Sesión privada</h2>

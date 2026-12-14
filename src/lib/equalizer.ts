@@ -8,6 +8,7 @@
  * Estado persistido en localStorage (onda.eq).
  */
 
+import { getToneShaping, subscribeToneShaping, widthMatrix } from "@/lib/tone-shaping";
 import { useSyncExternalStore } from "react";
 import { isAndroid, Onda } from "@/lib/native";
 
@@ -135,6 +136,70 @@ export function clamp(db: number): number {
 let ctx: AudioContext | null = null;
 let filters: BiquadFilterNode[] = [];
 let pre: GainNode | null = null;
+/* Carácter del sonido (graves, claridad, amplitud, balance, volumen parejo). */
+let toneIn: AudioNode | null = null;
+let toneNodes: {
+  bass: BiquadFilterNode; presence: BiquadFilterNode;
+  ll: GainNode; lr: GainNode; rl: GainNode; rr: GainNode;
+  pan: StereoPannerNode | null; comp: DynamicsCompressorNode; makeup: GainNode;
+} | null = null;
+
+function buildToneChain(ac: AudioContext): AudioNode {
+  const bass = ac.createBiquadFilter();
+  bass.type = "lowshelf"; bass.frequency.value = 100; bass.gain.value = 0;
+  const presence = ac.createBiquadFilter();
+  presence.type = "peaking"; presence.frequency.value = 3000; presence.Q.value = 0.9; presence.gain.value = 0;
+  bass.connect(presence);
+  // Matriz estéreo (amplitud): L' = a·L + b·R, R' = b·L + a·R.
+  const split = ac.createChannelSplitter(2);
+  const merge = ac.createChannelMerger(2);
+  const ll = ac.createGain(), lr = ac.createGain(), rl = ac.createGain(), rr = ac.createGain();
+  presence.connect(split);
+  split.connect(ll, 0); split.connect(rl, 0);
+  split.connect(lr, 1); split.connect(rr, 1);
+  ll.connect(merge, 0, 0); lr.connect(merge, 0, 0);
+  rl.connect(merge, 0, 1); rr.connect(merge, 0, 1);
+  let last: AudioNode = merge;
+  let pan: StereoPannerNode | null = null;
+  try {
+    pan = ac.createStereoPanner();
+    merge.connect(pan);
+    last = pan;
+  } catch {
+    pan = null;
+  }
+  const comp = ac.createDynamicsCompressor();
+  const makeup = ac.createGain();
+  last.connect(comp);
+  comp.connect(makeup);
+  makeup.connect(ac.destination);
+  toneNodes = { bass, presence, ll, lr, rl, rr, pan, comp, makeup };
+  applyTone();
+  return bass;
+}
+
+function applyTone() {
+  if (!ctx || !toneNodes) return;
+  const tone = getToneShaping();
+  const t = ctx.currentTime;
+  const n = toneNodes;
+  n.bass.gain.setTargetAtTime(tone.bassDb, t, 0.03);
+  n.presence.gain.setTargetAtTime(tone.presenceDb, t, 0.03);
+  const { direct, cross } = widthMatrix(tone.width);
+  n.ll.gain.setTargetAtTime(direct, t, 0.03);
+  n.rr.gain.setTargetAtTime(direct, t, 0.03);
+  n.lr.gain.setTargetAtTime(cross, t, 0.03);
+  n.rl.gain.setTargetAtTime(cross, t, 0.03);
+  n.pan?.pan.setTargetAtTime(tone.balance, t, 0.03);
+  // Volumen parejo: compresor 3:1 desde −20 dB y +6 dB de compensación; apagado = transparente.
+  n.comp.threshold.setTargetAtTime(tone.leveler ? -20 : 0, t, 0.03);
+  n.comp.ratio.setTargetAtTime(tone.leveler ? 3 : 1, t, 0.03);
+  n.comp.knee.setTargetAtTime(tone.leveler ? 6 : 0, t, 0.03);
+  n.comp.attack.setTargetAtTime(0.01, t, 0.03);
+  n.comp.release.setTargetAtTime(0.25, t, 0.03);
+  n.makeup.gain.setTargetAtTime(tone.leveler ? dbToGain(6) : 1, t, 0.03);
+}
+subscribeToneShaping(applyTone);
 
 const dbToGain = (db: number) => Math.pow(10, db / 20);
 
@@ -168,7 +233,9 @@ function ensureCtx(): AudioContext | null {
       return f;
     });
     for (let i = 0; i < chain.length - 1; i++) chain[i].connect(chain[i + 1]);
-    chain[chain.length - 1].connect(ac.destination);
+    ctx = ac;
+    toneIn = buildToneChain(ac);
+    chain[chain.length - 1].connect(toneIn);
     pre = ac.createGain();
     pre.gain.value = dbToGain(effectivePreamp());
     pre.connect(chain[0]);
@@ -202,7 +269,7 @@ function wireAll() {
     try {
       src.disconnect();
       if (state.enabled && pre) src.connect(pre);
-      else if (!state.enabled) src.connect(ctx.destination);
+      else if (!state.enabled) src.connect(toneIn ?? ctx.destination);
     } catch {
       /* noop */
     }
@@ -226,7 +293,7 @@ export function attachEQElement(el: HTMLAudioElement): void {
     sources.set(el, src);
     try {
       if (state.enabled && pre) src.connect(pre);
-      else if (!state.enabled) src.connect(ac.destination);
+      else if (!state.enabled) src.connect(toneIn ?? ac.destination);
     } catch {
       /* noop */
     }

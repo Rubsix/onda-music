@@ -1,5 +1,6 @@
 "use client";
 
+import { getToneShaping } from "@/lib/tone-shaping";
 import { useDataSaver } from "@/lib/data-saver";
 import { registerMixConfigSink } from "@/lib/transitions";
 import { registerListeningControlsSink } from "@/lib/listening-controls";
@@ -249,6 +250,8 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
       setReady(true);
       void Onda.control({ action: "autoplay", value: localStorage.getItem("onda.autoplay") !== "0" ? 1 : 0 });
       syncNativeEqualizer();
+      // Carácter del sonido: el servicio lo guarda, pero la app es la fuente de verdad.
+      void Promise.resolve().then(() => Onda.setToneShaping(getToneShaping())).catch(() => undefined);
       // Playlists con Mix: el servicio aplica sus transiciones al reproducirlas.
       registerMixConfigSink((config) => { void Onda.setMixConfig({ config }).catch(() => undefined); });
       // Ocultas y pospuestas: el servicio las salta también en segundo plano.

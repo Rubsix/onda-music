@@ -10,7 +10,7 @@ final class VideoMatchStore {
     // Una coincidencia (≈80 bytes) evita repetir la búsqueda, el paso más lento del arranque.
     // Con la búsqueda adelantada de resultados, 300 entradas echaban canciones que sí se
     // escuchan; un video casi nunca cambia, y si falla, «Reintentar» vuelve a buscar.
-    static final int CAPACITY = 2000;
+    static final int CAPACITY = 5000;
     static final long TTL = 180L * 24 * 3600 * 1000;
     private final SharedPreferences preferences;
     private final JSONObject values;

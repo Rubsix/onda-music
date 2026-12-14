@@ -26,6 +26,7 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -132,6 +133,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
     /** Efecto 8D: un procesador por baraja; los dos suenan con el mismo ajuste. */
     private final Spatial8dAudioProcessor spatialDeckA = new Spatial8dAudioProcessor();
     private final Spatial8dAudioProcessor spatialDeckB = new Spatial8dAudioProcessor();
+    /* Carácter del sonido (graves, claridad, amplitud, balance, volumen parejo), uno por deck. */
+    private final ToneShapingAudioProcessor toneDeckA = new ToneShapingAudioProcessor();
+    private final ToneShapingAudioProcessor toneDeckB = new ToneShapingAudioProcessor();
+    private float toneBassDb, tonePresenceDb, toneWidth = 1f, toneBalance;
+    private boolean toneLeveler;
     private final ReverbAudioProcessor reverbDeckA = new ReverbAudioProcessor();
     private final ReverbAudioProcessor reverbDeckB = new ReverbAudioProcessor();
     private int reverbType = ReverbAudioProcessor.OFF;
@@ -231,6 +237,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 prefs.getFloat("reverbDecay", 0.5f), prefs.getFloat("reverbPreDelayMs", 0f),
                 prefs.getFloat("reverbBrightness", 0.5f));
         setCreativeFx(prefs.getInt("creativeFxType", CreativeFxAudioProcessor.OFF), prefs.getFloat("creativeFxAmount", 0.75f));
+        setToneShaping(prefs.getFloat("toneBassDb", 0f), prefs.getFloat("tonePresenceDb", 0f), prefs.getFloat("toneWidth", 1f),
+                prefs.getFloat("toneBalance", 0f), prefs.getBoolean("toneLeveler", false));
         sleepAt = prefs.getLong("sleepAt", 0);
         if (sleepAt > 0 && sleepAt <= System.currentTimeMillis()) sleepAt = 0;
         applySleepPauseAtEnd();
@@ -308,12 +316,35 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false);
         // Cada instancia lleva su propio contador; el reproductor entrante también necesita telemetría antes del crossfade.
         http.setTransferListener(context.metrics);
-        ResolvingDataSource.Factory data = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(this, http), spec -> {
+        DefaultDataSource.Factory plain = new DefaultDataSource.Factory(this, http);
+        // Caché en disco: lo que ya sonó vuelve a sonar al instante y sin datos.
+        CacheDataSource.Factory cached = new CacheDataSource.Factory()
+                .setCache(AudioCache.get(this))
+                .setUpstreamDataSourceFactory(plain)
+                .setCacheKeyFactory(spec -> spec.customData instanceof AudioCache.Tag ? ((AudioCache.Tag) spec.customData).cacheKey : spec.uri.toString())
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+        ResolvingDataSource.Factory data = new ResolvingDataSource.Factory(() -> new SelectiveCacheDataSource(plain.createDataSource(), cached.createDataSource()), spec -> {
             if (!"onda".equals(spec.uri.getScheme())) return spec;
             String key = spec.uri.getLastPathSegment();
             if (key == null) throw new java.io.IOException("Canción inválida.");
             String requestKey = context.metrics.requestKey(key);
             if (requestKey != null) context.metrics.buffering(key); // la resolución de la fuente también pertenece al BUFFERING inicial
+            boolean downloaded = DownloadStore.completedFile(OndaPlaybackService.this, key) != null;
+            if (!downloaded && !bypassOfflineKeys.contains(key)) {
+                String full = AudioCache.completeKey(OndaPlaybackService.this, key);
+                if (full != null && key.equals(retriedKey)) {
+                    // Un reintento no vuelve a confiar en la copia guardada: puede estar dañada.
+                    AudioCache.remove(OndaPlaybackService.this, full);
+                } else if (full != null) {
+                    context.resolutionPaths.put(key, "cache");
+                    if (requestKey != null) context.metrics.aliasRequest(full);
+                    // Completa en disco: sin buscar la URL ni tocar la red.
+                    DataSpec.Builder fromCache = spec.withUri(Uri.parse("https://onda-cache.invalid/" + Uri.encode(key))).buildUpon()
+                            .setCustomData(new AudioCache.Tag(full));
+                    if (requestKey != null) fromCache.setKey(requestKey);
+                    return fromCache.build();
+                }
+            }
             long resolvingStarted = SystemClock.elapsedRealtime();
             SongResolver.SourceResolution sourceResolution;
             // Solo el reproductor audible y en el primer intento arranca sin probe previo; el deck de
@@ -361,6 +392,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
             headers.putAll(spec.httpRequestHeaders);
             DataSpec.Builder resolved = spec.withUri(Uri.parse(source.url)).buildUpon().setHttpRequestHeaders(headers);
             if (requestKey != null) resolved.setKey(requestKey);
+            String cacheKey = "offline".equals(source.resolutionPath) || downloaded ? null : AudioCache.cacheKey(key, source.url);
+            if (cacheKey != null) {
+                resolved.setCustomData(new AudioCache.Tag(cacheKey));
+                if (requestKey != null) context.metrics.aliasRequest(cacheKey);
+            }
             return resolved.build();
         });
         context.crossfadeGain.setPreampDb(preampTargetDb());
@@ -375,8 +411,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
             @Override protected AudioSink buildAudioSink(android.content.Context sinkContext, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
                 boolean primary = context == playerContext;
                 AudioProcessor[] chain = primary
-                        ? new AudioProcessor[]{ context.pitchShift, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }
-                        : new AudioProcessor[]{ context.pitchShift, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain };
+                        ? new AudioProcessor[]{ context.pitchShift, toneDeckA, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }
+                        : new AudioProcessor[]{ context.pitchShift, toneDeckB, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain };
                 return new DefaultAudioSink.Builder(sinkContext)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
@@ -1351,6 +1387,21 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     .putFloat("spatial8dCycle", spatial8dCycle)
                     .putFloat("spatial8dRoom", spatial8dRoom)
                     .putBoolean("spatial8dRealism", spatial8dRealism).apply();
+        }
+    }
+
+    void setToneShaping(double bassDb, double presenceDb, double width, double balance, boolean leveler) {
+        toneBassDb = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_BASS_DB, Double.isFinite(bassDb) ? bassDb : 0));
+        tonePresenceDb = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_PRESENCE_DB, Double.isFinite(presenceDb) ? presenceDb : 0));
+        toneWidth = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_WIDTH, Double.isFinite(width) ? width : 1));
+        toneBalance = (float) Math.max(-1, Math.min(1, Double.isFinite(balance) ? balance : 0));
+        toneLeveler = leveler;
+        toneDeckA.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler);
+        toneDeckB.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler);
+        if (prefs != null) {
+            prefs.edit().putFloat("toneBassDb", toneBassDb).putFloat("tonePresenceDb", tonePresenceDb)
+                    .putFloat("toneWidth", toneWidth).putFloat("toneBalance", toneBalance)
+                    .putBoolean("toneLeveler", toneLeveler).apply();
         }
     }
 

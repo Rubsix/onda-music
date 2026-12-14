@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePlayer } from "@/hooks/player";
 import { artistLine } from "@/lib/types";
+import { getDjHostMode, shouldAnnounce } from "@/lib/dj-live";
 import {
   getSavedVoiceOn,
   registerLiviDuck,
@@ -10,7 +11,7 @@ import {
   stopLiviSpeech,
 } from "@/components/DjLivi";
 
-/** Cuñas de locutor para las sesiones de DJ Livi (cada 3 canciones). */
+/** Cuñas de locutor para las sesiones de DJ Livi (cada 3 canciones, cada una o nunca). */
 const INTROS = [
   "Seguimos en DJ Livi con {title} de {artist}.",
   "Esto es {title}, de {artist}. Pura candela.",
@@ -101,7 +102,7 @@ export function LiviAnnouncer() {
     if (!key || key === lastKey.current) return;
 
     const idx = queueIndex;
-    if (idx <= 0 || idx % 3 !== 0 || !getSavedVoiceOn()) {
+    if (!shouldAnnounce(getDjHostMode(), idx) || !getSavedVoiceOn()) {
       lastKey.current = key;
       return;
     }

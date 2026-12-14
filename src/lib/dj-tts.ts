@@ -60,6 +60,41 @@ export const LIVI_VOICE_PRESETS: Record<string, LiviVoicePreset> = {
     rate: "+6%",
     pitch: "+2Hz",
   },
+  ava: {
+    id: "ava",
+    label: "Ava · Natural y expresiva",
+    voice: "en-US-AvaMultilingualNeural",
+    rate: "+4%",
+    pitch: "+0Hz",
+  },
+  emma: {
+    id: "emma",
+    label: "Emma · Alegre y conversacional",
+    voice: "en-US-EmmaMultilingualNeural",
+    rate: "+4%",
+    pitch: "+0Hz",
+  },
+  andrew: {
+    id: "andrew",
+    label: "Andrew · Cálido y seguro",
+    voice: "en-US-AndrewMultilingualNeural",
+    rate: "+3%",
+    pitch: "+0Hz",
+  },
+  brian: {
+    id: "brian",
+    label: "Brian · Relajado y casual",
+    voice: "en-US-BrianMultilingualNeural",
+    rate: "+3%",
+    pitch: "+0Hz",
+  },
+  thalita: {
+    id: "thalita",
+    label: "Thalita · Amigable",
+    voice: "pt-BR-ThalitaMultilingualNeural",
+    rate: "+3%",
+    pitch: "+0Hz",
+  },
 };
 
 export const DEFAULT_LIVI_VOICE = "salome";

@@ -14,6 +14,7 @@ import {
 } from "@/lib/listening-archive";
 import { announceMusicDataChanged } from "@/lib/music-data-events";
 import { LISTENING_HISTORY_LIMIT } from "@/lib/listening-constants";
+import { clearLoggedHistory, forgetLoggedEntry, logListeningEntries, useExtendedListeningHistory } from "@/lib/listening-log";
 export { LISTENING_HISTORY_LIMIT } from "@/lib/listening-constants";
 
 const STORAGE_PREFIX = "onda.listening_history.v1:";
@@ -278,6 +279,7 @@ export function recordListeningTrack(
   }
   emit();
   recordListeningArchiveEntries([entry], current);
+  logListeningEntries(scopeId(), [entry]);
   announceMusicDataChanged();
 }
 
@@ -296,6 +298,7 @@ export function removeListeningEntry(id: string): void {
     return;
   }
   addHistoryDeletion(removedEntry.id);
+  forgetLoggedEntry(scopeId(), removedEntry.id);
   emit();
   removeListeningArchiveEntry(removedEntry, current);
   announceMusicDataChanged();
@@ -310,6 +313,7 @@ export function clearListeningHistory(): void {
   }
   snapshots.set(scope, { raw: null, entries: emptySnapshot });
   persistDeletionState({ deletedIds: [], clearedAt: Date.now() });
+  clearLoggedHistory(scope);
   emit();
   clearListeningArchive();
   announceMusicDataChanged();
@@ -407,6 +411,7 @@ function countArchiveDayUpdates(incoming: unknown): number {
 function planHistoryMerge(incoming: ListeningEntry[]): {
   merged: ListeningEntry[];
   addedEntries: ListeningEntry[];
+  uniqueImported: ListeningEntry[];
   added: number;
   duplicates: number;
   droppedByLimit: number;
@@ -432,6 +437,7 @@ function planHistoryMerge(incoming: ListeningEntry[]): {
   return {
     merged,
     addedEntries,
+    uniqueImported,
     added,
     duplicates: incoming.length - uniqueImported.length,
     droppedByLimit: uniqueImported.length - added,
@@ -452,7 +458,7 @@ export function previewListeningHistoryBackup(json: string): ListeningHistoryBac
   };
 }
 
-/** Combina escuchas verificadas con las actuales y conserva las 5.000 más recientes. */
+/** Combina escuchas verificadas con las actuales: 5.000 recientes aquí y hasta 50.000 para estadísticas. */
 export function importListeningHistoryEntries(entries: unknown[]): ListeningHistoryImportResult {
   if (!entries.every(isBackupEntry)) {
     throw new Error("El respaldo contiene escuchas incompletas o dañadas; no se importó ningún cambio.");
@@ -460,6 +466,8 @@ export function importListeningHistoryEntries(entries: unknown[]): ListeningHist
   const current = getListeningHistory();
   ensureListeningArchive(current);
   const plan = planHistoryMerge(entries);
+  // Las estadísticas guardan hasta 50.000: lo que no cabe en las 5.000 recientes también cuenta.
+  logListeningEntries(scopeId(), plan.uniqueImported);
   if (plan.added === 0) {
     return {
       added: 0,
@@ -500,4 +508,16 @@ subscribeClientSession(emit);
 
 export function useListeningHistory(): ListeningEntry[] {
   return useSyncExternalStore(subscribe, getListeningHistory, () => emptySnapshot);
+}
+
+const emptyDeletions: ListeningHistoryDeletionState = { deletedIds: [], clearedAt: 0 };
+
+/**
+ * Historial para estadísticas: hasta 50.000 escuchas (registro ampliado en
+ * IndexedDB) en vez de las 5.000 recientes.
+ */
+export function useStatsListeningHistory(): { entries: ListeningEntry[]; loaded: boolean } {
+  const recent = useListeningHistory();
+  const deletions = useSyncExternalStore(subscribe, getListeningHistoryDeletionState, () => emptyDeletions);
+  return useExtendedListeningHistory(typeof window === "undefined" ? "anonymous" : scopeId(), recent, deletions);
 }

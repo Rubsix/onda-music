@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { isDjMixEnabled, readMixConfig, setDjMixEnabled, subscribeMixConfig } from "@/lib/transitions";
 import { DjSelectionPreview, type DjPreviewSelection } from "@/components/DjSelectionPreview";
+import DjLiveBar from "@/components/DjLiveBar";
 import { cleanDjTracks, readRecentDjSongs, refinementMessage, rememberDjSongs, type DjRefinementId } from "@/lib/dj-session";
 import { filterOutLiked } from "@/hooks/useLikes";
 import { readListeningControls } from "@/lib/listening-controls";
@@ -98,6 +99,11 @@ export const DJ_VOICE_OPTIONS = [
   { id: "jorge", label: "Jorge · DJ Urbano MX" },
   { id: "elena", label: "Elena · Vibra Nocturna AR" },
   { id: "ximena", label: "Ximena · Estudio ES" },
+  { id: "ava", label: "Ava · Natural (nueva)" },
+  { id: "emma", label: "Emma · Conversacional (nueva)" },
+  { id: "andrew", label: "Andrew · Cálido (nueva)" },
+  { id: "brian", label: "Brian · Casual (nueva)" },
+  { id: "thalita", label: "Thalita · Amigable (nueva)" },
 ] as const;
 
 export type DjVoiceId = (typeof DJ_VOICE_OPTIONS)[number]["id"];
@@ -456,6 +462,12 @@ const BROWSER_VOICE_HINTS: Record<DjVoiceId, { locales: string[]; male?: boolean
   jorge: { locales: ["es-MX", "es-US", "es-ES", "es"], male: true },
   elena: { locales: ["es-AR", "es-US", "es-MX", "es-ES", "es"] },
   ximena: { locales: ["es-ES", "es-MX", "es"] },
+  // Las voces Multilingual hablan español: el respaldo usa una voz española.
+  ava: { locales: ["es-MX", "es-US", "es-ES", "es"] },
+  emma: { locales: ["es-MX", "es-US", "es-ES", "es"] },
+  andrew: { locales: ["es-MX", "es-US", "es-ES", "es"], male: true },
+  brian: { locales: ["es-MX", "es-US", "es-ES", "es"], male: true },
+  thalita: { locales: ["es-US", "es-MX", "es-ES", "es"] },
 };
 
 async function loadBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -1888,6 +1900,19 @@ export default function DjLiviView({
           </form>
         </div>
       </div>
+
+      {/* Livi en vivo: reacciones mientras suena la sesión */}
+      {!pendingSelection && (
+        <div className="mt-7">
+          <DjLiveBar
+            speak={(text) => {
+              // Con la voz apagada, Livi responde por escrito.
+              if (voiceEnabled) void speakLiviSpanish(text, true, selectedVoice);
+              else player.flash(text);
+            }}
+          />
+        </div>
+      )}
 
       {/* Modos rápidos de cola + Lista en vivo */}
       <div className="mt-7">

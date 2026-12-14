@@ -15,6 +15,8 @@ final class PlaybackMetrics implements TransferListener {
     private final Clock clock;
     private String key = "";
     private String activeRequestKey = "";
+    /** Con caché, la capa HTTP ve la clave de caché en vez de la del pedido: se acepta como alias. */
+    private String activeCacheKey = "";
     private String resolutionPath = "", searchPath = "", failedResolutionPath = "", failedErrorCode = "";
     private Map<String, Long> resolutionTiming = Collections.emptyMap(), failedResolutionTiming = Collections.emptyMap();
     private long failedResolutionMs = -1;
@@ -116,7 +118,7 @@ final class PlaybackMetrics implements TransferListener {
 
     synchronized void begin(String currentKey) {
         key = currentKey == null ? "" : currentKey;
-        activeRequestKey = "onda-playback-" + (++generation);
+        activeRequestKey = "onda-playback-" + (++generation); activeCacheKey = "";
         commandedAt = clock.elapsedRealtime();
         preloadLeadMs = -1; preloadedBeforePlayback = false;
         resolutionPath = ""; searchPath = ""; failedResolutionPath = ""; failedErrorCode = "";
@@ -148,6 +150,7 @@ final class PlaybackMetrics implements TransferListener {
         httpOpenStartedMs = mediaOpenMs = firstByteMs = -1;
     }
 
+    synchronized void aliasRequest(String cacheKey) { activeCacheKey = cacheKey == null ? "" : cacheKey; }
     synchronized String requestKey(String currentKey) {
         return !key.isEmpty() && key.equals(currentKey) ? activeRequestKey : null;
     }
@@ -167,7 +170,7 @@ final class PlaybackMetrics implements TransferListener {
         }
         sourceRetries++;
         failedErrorCode = errorCode == null ? "" : errorCode;
-        activeRequestKey = "onda-playback-" + (++generation);
+        activeRequestKey = "onda-playback-" + (++generation); activeCacheKey = "";
         resolutionPath = ""; searchPath = ""; resolutionTiming = Collections.emptyMap();
         resolutionMs = -1; cacheHit = false; warmupJoin = false;
         httpOpenStartedMs = mediaOpenMs = firstByteMs = -1;
@@ -272,7 +275,7 @@ final class PlaybackMetrics implements TransferListener {
         return key.equals(currentKey) && isActiveRequest(requestKey);
     }
     private boolean isActiveRequest(String requestKey) {
-        return requestKey != null && !requestKey.isEmpty() && activeRequestKey.equals(requestKey);
+        return requestKey != null && !requestKey.isEmpty() && (activeRequestKey.equals(requestKey) || activeCacheKey.equals(requestKey));
     }
     private static Long difference(Long start, Long end) { return start == null || end == null || end < start ? null : end - start; }
     private Long nullable(long value) { return value < 0 ? null : value; }

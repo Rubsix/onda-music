@@ -648,7 +648,7 @@ function HomeExperienceContent({
     <div className="mt-6" data-tour="home-discover">
       <ScrollReveal><LiveSleeve seed={seed} blindDuelActive={blindDuelActive} /></ScrollReveal>
       <ScrollReveal delay={0.02}><FunCorner tracks={seeds} /></ScrollReveal>
-      <section id="onda-experiences" className="mb-8 scroll-mt-20" aria-label="Experiencias de ONDA">
+      <section id="onda-experiences" data-tour="home-experiences" className="mb-8 scroll-mt-20" aria-label="Experiencias de ONDA">
         <div role="tablist" aria-label="Elige una experiencia" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
           {EXPERIENCE_TABS.map((item) => (
             <button

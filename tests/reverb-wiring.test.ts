@@ -12,8 +12,8 @@ describe("Reverb nativo", () => {
 
   it("el ajuste llega a los dos decks de Media3 y se conserva entre arranques", () => {
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
-    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }");
-    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain }");
+    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, toneDeckA, spatialDeckA, reverbDeckA, creativeFxDeckA, context.transitionFx, context.crossfadeGain }");
+    expect(service).toContain("new AudioProcessor[]{ context.pitchShift, toneDeckB, spatialDeckB, reverbDeckB, creativeFxDeckB, context.transitionFx, context.crossfadeGain }");
     expect(service).toContain("putInt(\"reverbType\", reverbType)");
   });
 
