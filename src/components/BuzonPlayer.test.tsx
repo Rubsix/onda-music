@@ -176,7 +176,7 @@ describe("BuzonPlayer preview fallback", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("No se pudo cargar el audio");
   });
 
-  it("muestra un reproductor de YouTube visible cuando el modo es YouTube", async () => {
+  it("oculta el video de YouTube y lo controla con botones propios", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
       ok: true,
       audioMode: "youtube",
@@ -194,8 +194,69 @@ describe("BuzonPlayer preview fallback", () => {
 
     const iframe = container.querySelector<HTMLIFrameElement>('iframe[title="Reproductor de YouTube"]');
     expect(iframe?.src).toContain("youtube.com/embed/abcdefghijk");
-    expect(iframe?.allowFullscreen).toBe(true);
-    expect(container.querySelector('button[aria-label="Reproducir"]')).toBeNull();
+    const engine = iframe?.closest<HTMLElement>(".buzon-yt-engine");
+    expect(engine?.dataset.visible).toBe("false");
+    expect(engine?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.textContent).not.toContain("reproductor visible");
+    expect(container.querySelector('button[aria-label="Reproducir"]')).not.toBeNull();
+  });
+
+  it("el botón propio reproduce y pausa el video oculto, y solo lo muestra si el navegador lo bloquea", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      ok: true,
+      audioMode: "youtube",
+      videoId: "abcdefghijk",
+      audiusPreviewAvailable: false,
+      message: "Para ti, con cariño",
+      excerpt: null,
+      lyrics: null,
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    let onStateChange: ((event: { data: number }) => void) | null = null;
+    const playVideo = vi.fn();
+    const pauseVideo = vi.fn();
+    const Player = vi.fn(function PlayerMock(
+      this: Record<string, unknown>,
+      _iframe: HTMLIFrameElement,
+      options: { events: { onReady: () => void; onStateChange: (event: { data: number }) => void } },
+    ) {
+      Object.assign(this, { playVideo, pauseVideo, seekTo: vi.fn(), getCurrentTime: () => 0, getDuration: () => 200, destroy: vi.fn() });
+      onStateChange = options.events.onStateChange;
+      queueMicrotask(options.events.onReady);
+    });
+    vi.stubGlobal("YT", { Player, PlayerState: { PLAYING: 1, PAUSED: 2, BUFFERING: 3, ENDED: 0, CUED: 5 } });
+
+    await act(async () => {
+      root.render(<BuzonPlayer code="ABC123" />);
+      await flushPromises();
+    });
+    expect(container.querySelector("blockquote")?.getAttribute("aria-label")).toBe("Para ti, con cariño");
+
+    vi.useFakeTimers();
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Reproducir"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await flushPromises();
+    });
+    expect(playVideo).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      onStateChange?.({ data: 1 });
+      await flushPromises();
+    });
+    expect(container.querySelector<HTMLElement>(".buzon-record-stage")?.dataset.playing).toBe("true");
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Pausar"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(pauseVideo).toHaveBeenCalledTimes(1);
+    expect(container.querySelector<HTMLElement>(".buzon-yt-engine")?.dataset.visible).toBe("false");
+
+    // Un navegador que ignora el play programático: se deja ver el reproductor.
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="Reproducir"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(4_100);
+    });
+    expect(container.querySelector<HTMLElement>(".buzon-yt-engine")?.dataset.visible).toBe("true");
+    expect(container.textContent).toContain("pulsa play en el reproductor");
   });
 
   it("mantiene cerrada una dedicatoria programada sin solicitar sus canciones", async () => {

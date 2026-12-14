@@ -93,6 +93,9 @@ export default function BuzonPlayer({ code }: { code: string }) {
   const [guessInput, setGuessInput] = useState("");
   const [guessError, setGuessError] = useState("");
   const [guessBusy, setGuessBusy] = useState(false);
+  /** Video cuyo arranque bloqueó el navegador: solo entonces se deja ver el reproductor para tocarlo. */
+  const [youtubeTapVideoId, setYoutubeTapVideoId] = useState<string | null>(null);
+  const youtubeStartTimerRef = useRef<number | null>(null);
   const youtubeOrigin = typeof window === "undefined" ? "" : window.location.origin;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -734,6 +737,73 @@ export default function BuzonPlayer({ code }: { code: string }) {
     setTime(target);
   };
 
+  const youtubeBounds = useMemo(() => {
+    if (phase.k !== "ready" || phase.audioMode !== "youtube") return { start: 0, end: duration };
+    return phase.excerpt
+      ? { start: phase.excerpt.startMs / 1_000, end: phase.excerpt.endMs / 1_000 }
+      : { start: 0, end: duration };
+  }, [duration, phase]);
+
+  useEffect(() => () => {
+    if (youtubeStartTimerRef.current !== null) window.clearTimeout(youtubeStartTimerRef.current);
+  }, []);
+
+  /** Controles propios sobre el reproductor oculto: se oye la canción, no se ve el video. */
+  const toggleYoutube = () => {
+    if (phase.k !== "ready" || !phase.videoId) return;
+    const player = youtubePlayerRef.current;
+    if (youtubeStartTimerRef.current !== null) {
+      window.clearTimeout(youtubeStartTimerRef.current);
+      youtubeStartTimerRef.current = null;
+    }
+    if (play === "playing") {
+      try {
+        player?.pauseVideo?.();
+      } catch {
+        // El reproductor puede estar cambiando de canción.
+      }
+      setPlay("paused");
+      return;
+    }
+    const videoId = phase.videoId;
+    voiceNoteRef.current?.pause();
+    audioRef.current?.pause();
+    if (!player?.playVideo) {
+      setYoutubeTapVideoId(videoId);
+      return;
+    }
+    try {
+      if (youtubeBounds.end > youtubeBounds.start && time >= youtubeBounds.end - 0.2) {
+        player.seekTo?.(youtubeBounds.start, true);
+        setTime(youtubeBounds.start);
+      }
+      player.playVideo();
+      setPlay("loading");
+    } catch {
+      setYoutubeTapVideoId(videoId);
+      return;
+    }
+    if (youtubeStartTimerRef.current !== null) window.clearTimeout(youtubeStartTimerRef.current);
+    youtubeStartTimerRef.current = window.setTimeout(() => {
+      youtubeStartTimerRef.current = null;
+      // Solo si nunca llegó a sonar (no tras una pausa o un final normales).
+      if (playRef.current !== "loading" && playRef.current !== "idle") return;
+      // Algunos navegadores (sobre todo iOS) exigen tocar el propio reproductor.
+      setPlay((current) => (current === "loading" ? "idle" : current));
+      setYoutubeTapVideoId(videoId);
+    }, 4_000);
+  };
+
+  const seekYoutubeTo = (target: number) => {
+    const next = Math.max(youtubeBounds.start, Math.min(youtubeBounds.end, target));
+    try {
+      youtubePlayerRef.current?.seekTo?.(next, true);
+    } catch {
+      return;
+    }
+    setTime(next);
+  };
+
   const fmt = (seconds: number) => {
     if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
     const minutes = Math.floor(seconds / 60);
@@ -906,9 +976,12 @@ export default function BuzonPlayer({ code }: { code: string }) {
     unknown: "Algo salió mal al abrir la dedicatoria.",
   };
 
-  const progress = bounds.end > bounds.start
-    ? Math.max(0, Math.min(100, ((time - bounds.start) / (bounds.end - bounds.start)) * 100))
+  const controlBounds = showYoutubePlayer ? youtubeBounds : bounds;
+  const progress = controlBounds.end > controlBounds.start
+    ? Math.max(0, Math.min(100, ((time - controlBounds.start) / (controlBounds.end - controlBounds.start)) * 100))
     : 0;
+  const youtubeNeedsTap = showYoutubePlayer && youtubeTapVideoId !== null && phase.k === "ready"
+    && youtubeTapVideoId === phase.videoId && play !== "playing";
   const activeTrackIsResolving = phase.k === "ready" && resolvingTrackIndex === phase.activeTrackIndex;
 
   return (
@@ -958,11 +1031,13 @@ export default function BuzonPlayer({ code }: { code: string }) {
             </p>
           </div>
 
-          <div className="mt-8 h-px w-48 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-2/5 animate-pulse rounded-full bg-gradient-to-r from-transparent via-green-hi to-transparent" />
+          <div className="buzon-opening-progress mt-8 h-[3px] w-52 overflow-hidden rounded-full bg-white/10">
+            <span />
           </div>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/35">
-            Preparando tu sorpresa
+          <p className="buzon-opening-status mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40" aria-live="polite">
+            <span>Abriendo el sobre</span>
+            <span aria-hidden="true">Afinando la canción</span>
+            <span aria-hidden="true">Preparando tu sorpresa</span>
           </p>
         </div>
       )}
@@ -1064,19 +1139,9 @@ export default function BuzonPlayer({ code }: { code: string }) {
 
       {phase.k === "ready" && (
         <div className="buzon-card-reveal relative z-10 w-full max-w-md">
-          <div className="rounded-[2rem] border border-white/[0.12] bg-[#070a08]/75 p-6 text-center shadow-[0_28px_100px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:p-8">
-            <span className="relative mx-auto mb-5 grid h-16 w-16 place-items-center">
-              {play === "playing" && (
-                <span className="absolute inset-0 animate-ping rounded-full bg-green/20 [animation-duration:2s]" />
-              )}
-              <span className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-2xl border border-green/30 bg-gradient-to-br from-green/25 to-white/5 shadow-[0_0_35px_rgba(29,185,84,0.18)]">
-                {phase.coverUrl && (
-                  <img src={phase.coverUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
-                )}
-                <span className="absolute inset-0 bg-black/35" />
-                <Heart className={`relative z-[1] h-8 w-8 text-green drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] ${play === "playing" ? "fill-green/45" : ""}`} />
-              </span>
-            </span>
+          <RevealBurst theme={theme} />
+          <div className="buzon-gift-card relative rounded-[2rem] border border-white/[0.12] bg-[#070a08]/75 p-6 text-center shadow-[0_28px_100px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:p-8">
+            <RecordHero coverUrl={phase.coverUrl} playing={play === "playing"} loading={play === "loading"} />
 
             <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.22em] buzon-theme-text">
               {phase.tracks ? "Una mini-mixtape para ti" : "Una canción para ti"}
@@ -1089,7 +1154,9 @@ export default function BuzonPlayer({ code }: { code: string }) {
                 : showCustomAudio
                   ? "Escucha el audio que te compartieron."
                   : showYoutubePlayer
-                    ? "Reproduce la canción desde el reproductor visible de YouTube."
+                    ? phase.excerpt
+                      ? "Te dejaron escuchar un fragmento especial."
+                      : "Dale play y escúchala con calma."
                     : showingShortPreview
                       ? "Escucha una muestra de audio de hasta 30 segundos."
                       : phase.excerpt
@@ -1140,11 +1207,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
               </p>
             )}
 
-            {phase.message && (
-              <p className="mx-auto mt-5 max-w-xs rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm italic leading-relaxed text-white/90">
-                “{phase.message}”
-              </p>
-            )}
+            {phase.message && <LetterMessage text={phase.message} />}
 
             {phase.voiceNoteAvailable && (
               <section className="mt-6 rounded-2xl border border-green/20 bg-green/[0.055] p-4 text-left">
@@ -1237,22 +1300,23 @@ export default function BuzonPlayer({ code }: { code: string }) {
             {showYoutubePlayer && phase.k === "ready" && phase.videoId && (
               <>
                 <ExternalScript src="https://www.youtube.com/iframe_api" />
-                <div className="mt-7 overflow-hidden rounded-2xl border border-white/10 bg-black">
-                  <div className="relative aspect-video w-full">
-                    <iframe
-                      key={`${phase.activeTrackIndex}:${phase.videoId}`}
-                      ref={youtubeIframeRef}
-                      title="Reproductor de YouTube"
-                      src={`https://www.youtube.com/embed/${phase.videoId}?controls=1&rel=0&playsinline=1&enablejsapi=1&autoplay=${autoplayTrackIndex === phase.activeTrackIndex ? "1" : "0"}&origin=${encodeURIComponent(youtubeOrigin)}${phase.excerpt ? `&start=${Math.floor(phase.excerpt.startMs / 1_000)}` : ""}`}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                      className="absolute inset-0 h-full w-full"
-                    />
-                  </div>
-                  <p className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-white/45">
-                    Reproductor de YouTube
+                {youtubeNeedsTap && (
+                  <p className="mt-6 text-xs leading-relaxed text-white/60" role="status">
+                    Tu navegador pide un toque directo: pulsa play en el reproductor para empezar.
                   </p>
+                )}
+                <div className="buzon-yt-engine" data-visible={youtubeNeedsTap ? "true" : "false"} aria-hidden={youtubeNeedsTap ? undefined : true}>
+                  <iframe
+                    key={`${phase.activeTrackIndex}:${phase.videoId}`}
+                    ref={youtubeIframeRef}
+                    title="Reproductor de YouTube"
+                    tabIndex={youtubeNeedsTap ? 0 : -1}
+                    src={`https://www.youtube.com/embed/${phase.videoId}?controls=1&rel=0&playsinline=1&enablejsapi=1&autoplay=${autoplayTrackIndex === phase.activeTrackIndex ? "1" : "0"}&origin=${encodeURIComponent(youtubeOrigin)}${phase.excerpt ? `&start=${Math.floor(phase.excerpt.startMs / 1_000)}` : ""}`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                    className="h-full w-full"
+                  />
                 </div>
               </>
             )}
@@ -1268,14 +1332,16 @@ export default function BuzonPlayer({ code }: { code: string }) {
               </p>
             )}
 
-            {!showYoutubePlayer && !showCustomAudio && (
+            {!showCustomAudio && (
             <div className="mt-7">
               <div className="mb-3 flex items-center justify-center gap-4">
                 <span className="w-10 text-right text-xs tabular-nums text-white/55">{fmt(time)}</span>
                 <button
                   type="button"
-                  onClick={toggle}
-                  disabled={play === "loading" || streamPreparation === "preparing" || activeTrackIsResolving}
+                  onClick={showYoutubePlayer ? toggleYoutube : toggle}
+                  disabled={showYoutubePlayer
+                    ? activeTrackIsResolving
+                    : play === "loading" || streamPreparation === "preparing" || activeTrackIsResolving}
                   aria-label={play === "playing" ? "Pausar" : "Reproducir"}
                   className="buzon-theme-cta grid h-16 w-16 place-items-center rounded-full text-black shadow-[0_8px_35px_rgba(29,185,84,0.25)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
                 >
@@ -1287,23 +1353,37 @@ export default function BuzonPlayer({ code }: { code: string }) {
                     <Play className="ml-1 h-7 w-7 fill-current" />
                   )}
                 </button>
-                <span className="w-10 text-xs tabular-nums text-white/55">{fmt(bounds.end)}</span>
+                <span className="w-10 text-xs tabular-nums text-white/55">{fmt(controlBounds.end)}</span>
               </div>
               {streamPreparation === "preparing" && (
                 <p className="mb-3 text-xs text-white/45" role="status">Preparando el audio…</p>
               )}
 
               <div
-                className="group h-1.5 w-full cursor-pointer rounded-full bg-white/15"
-                onClick={seek}
+                className="buzon-progress group relative h-1.5 w-full cursor-pointer rounded-full bg-white/15"
+                onClick={(e) => {
+                  if (!showYoutubePlayer) {
+                    seek(e);
+                    return;
+                  }
+                  if (youtubeBounds.end <= youtubeBounds.start) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  seekYoutubeTo(youtubeBounds.start + ratio * (youtubeBounds.end - youtubeBounds.start));
+                }}
                 role="slider"
                 aria-label="Progreso"
-                aria-valuemin={Math.floor(bounds.start)}
-                aria-valuemax={Math.floor(bounds.end)}
+                aria-valuemin={Math.floor(controlBounds.start)}
+                aria-valuemax={Math.floor(controlBounds.end)}
                 aria-valuenow={Math.floor(time)}
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                  if (showYoutubePlayer) {
+                    e.preventDefault();
+                    seekYoutubeTo(time + (e.key === "ArrowRight" ? 5 : -5));
+                    return;
+                  }
                   const audio = audioRef.current;
                   const current = Number(audio?.currentTime);
                   if (!Number.isFinite(current) || !audio) return;
@@ -1315,7 +1395,7 @@ export default function BuzonPlayer({ code }: { code: string }) {
                 }}
               >
                 <div
-                  className="h-full rounded-full bg-green transition-[width] duration-200"
+                  className="buzon-progress-fill h-full rounded-full transition-[width] duration-200"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -1349,6 +1429,85 @@ export default function BuzonPlayer({ code }: { code: string }) {
         </div>
       )}
     </main>
+  );
+}
+
+const BURST_PIECES = Array.from({ length: 18 }, (_, index) => ({
+  x: Math.round(Math.cos((index / 18) * Math.PI * 2) * (120 + (index % 3) * 34)),
+  y: Math.round(Math.sin((index / 18) * Math.PI * 2) * (90 + (index % 4) * 22) - 40),
+  delay: (index % 6) * 45,
+  rotate: (index * 47) % 360,
+}));
+
+function burstGlyph(theme: MailTheme, index: number): string {
+  if (theme === "love") return index % 3 === 0 ? "✦" : "♥";
+  if (theme === "birthday" || theme === "celebration") return index % 2 === 0 ? "■" : "●";
+  if (theme === "friendship") return index % 2 === 0 ? "✿" : "✦";
+  if (theme === "nostalgia") return index % 2 === 0 ? "✧" : "♪";
+  return index % 2 === 0 ? "♪" : "✦";
+}
+
+/** Estallido breve al abrir la tarjeta, con la forma del tema elegido. */
+function RevealBurst({ theme }: { theme: MailTheme }) {
+  return (
+    <div aria-hidden="true" className="buzon-burst pointer-events-none absolute left-1/2 top-24 z-20">
+      {BURST_PIECES.map((piece, index) => (
+        <span
+          key={index}
+          className="buzon-burst-piece"
+          style={{
+            "--burst-x": `${piece.x}px`,
+            "--burst-y": `${piece.y}px`,
+            "--burst-rotate": `${piece.rotate}deg`,
+            animationDelay: `${piece.delay}ms`,
+          } as React.CSSProperties}
+        >
+          {burstGlyph(theme, index)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Vinilo con la portada como etiqueta: gira solo mientras suena. */
+function RecordHero({ coverUrl, playing, loading }: { coverUrl: string | null; playing: boolean; loading: boolean }) {
+  return (
+    <div aria-hidden="true" className="buzon-record-stage relative mx-auto mb-6 h-44 w-52 sm:w-56" data-playing={playing ? "true" : "false"}>
+      <span className="buzon-record-glow" />
+      <span className="buzon-record-sleeve">
+        {coverUrl ? <img src={coverUrl} alt="" className="h-full w-full object-cover" /> : <Heart className="h-10 w-10" />}
+      </span>
+      <span className={`buzon-record ${loading ? "buzon-record-loading" : ""}`}>
+        <span className="buzon-record-label">
+          {coverUrl ? <img src={coverUrl} alt="" className="h-full w-full object-cover" /> : <Heart className="h-6 w-6 fill-current" />}
+        </span>
+      </span>
+      <span className="buzon-tonearm" />
+      <span className="buzon-eq">
+        <i /><i /><i /><i /><i />
+      </span>
+    </div>
+  );
+}
+
+/** El mensaje aparece palabra a palabra, como una carta que se escribe sola. */
+function LetterMessage({ text }: { text: string }) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const step = Math.max(18, Math.min(70, 1_800 / Math.max(1, words.length)));
+  return (
+    <figure className="buzon-letter-note mx-auto mt-6 max-w-sm text-left">
+      <span className="buzon-letter-note-pin" aria-hidden="true"><Heart className="h-3.5 w-3.5 fill-current" /></span>
+      <blockquote className="text-[15px] leading-relaxed" aria-label={text}>
+        <span aria-hidden="true">
+          {words.map((word, index) => (
+            <span key={index} className="buzon-letter-word" style={{ animationDelay: `${600 + index * step}ms` }}>
+              {word}{" "}
+            </span>
+          ))}
+        </span>
+      </blockquote>
+      <figcaption className="mt-3 text-right text-[11px] font-bold uppercase tracking-[0.2em] opacity-60">— alguien que pensó en ti</figcaption>
+    </figure>
   );
 }
 
