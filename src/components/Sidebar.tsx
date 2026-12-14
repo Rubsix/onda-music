@@ -4,7 +4,7 @@ import { AudioWaveform, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Dow
 import AiPlaylistSheet from "@/components/AiPlaylistSheet";
 import { arrangeLibrary, createFolder, deleteFolder, folderOf, moveToFolder, renameFolder, togglePin, useLibraryOrganization, type LibraryFolder } from "@/lib/library-organization";
 import { useOfflineIndex } from "@/lib/offline";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useSWR from "swr";
 import { sp, spAllFast } from "@/lib/api";
@@ -27,6 +27,31 @@ import { Chip, Cover } from "@/components/ui";
 import { SpotifyLogo } from "@/components/Login";
 
 export const myPlaylistsFetcher = () => spAllFast<SpPlaylist>("me/playlists?limit=100", 500);
+
+/** Clave en localStorage para el alto elegido de «Tu biblioteca» (en px). */
+export const LIBRARY_HEIGHT_STORAGE_KEY = "onda.sidebar-library-height.v1";
+/** Alto mínimo de la sección «Tu biblioteca»: cabecera + filtros + un par de filas. */
+export const LIBRARY_MIN_HEIGHT = 160;
+/** Tope cuando aún no se puede medir el layout (p. ej. jsdom o primer render). */
+export const LIBRARY_MAX_FALLBACK = 1200;
+
+/** Limita un alto pedido entre el mínimo y el máximo disponible. */
+export function clampLibraryHeight(height: number, maxHeight: number): number {
+  const max = Number.isFinite(maxHeight) && maxHeight >= LIBRARY_MIN_HEIGHT ? maxHeight : LIBRARY_MAX_FALLBACK;
+  return Math.min(Math.max(Math.round(height), LIBRARY_MIN_HEIGHT), max);
+}
+
+function loadLibraryHeight(): number | null {
+  try {
+    const raw = window.localStorage.getItem(LIBRARY_HEIGHT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= LIBRARY_MIN_HEIGHT ? Math.round(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
 
 type Filter = "playlists" | "albums" | "artists";
 
@@ -166,6 +191,165 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const { trash } = useTrash();
   const [filter, setFilter] = useState<Filter>("playlists");
   const [collapsed, setCollapsed] = useState(false);
+
+  /* Alto vertical de «Tu biblioteca»: null = automático (ocupa todo el
+     espacio restante del sidebar). Al arrastrar el tirador se fija un alto
+     en px que se guarda en localStorage; doble clic lo restablece. */
+  const asideRef = useRef<HTMLElement | null>(null);
+  const navRef = useRef<HTMLDivElement | null>(null);
+  const libraryRef = useRef<HTMLDivElement | null>(null);
+  const [libraryHeight, setLibraryHeight] = useState<number | null>(() =>
+    typeof window === "undefined" ? null : loadLibraryHeight(),
+  );
+  const [libraryLimits, setLibraryLimits] = useState({ max: LIBRARY_MAX_FALLBACK, natural: LIBRARY_MAX_FALLBACK });
+  const [draggingLibrary, setDraggingLibrary] = useState(false);
+  const libraryDragRef = useRef<{ startY: number; startHeight: number; pointerId: number; lastHeight: number } | null>(null);
+
+  /** Topes de alto de la biblioteca, medidos con rects:
+      · `max`: todo el alto del sidebar (menos el gap superior de 8px). La
+        biblioteca puede subir hasta ahí y, al hacerlo, cubre el menú de
+        navegación como un cajón.
+      · `natural`: el espacio que queda por debajo del menú. Se usa para saber
+        cuándo la biblioteca está tapando la navegación. */
+  const measureLibraryLimits = useCallback(() => {
+    const aside = asideRef.current;
+    const nav = navRef.current;
+    if (!aside || aside.clientHeight <= 0) return { max: LIBRARY_MAX_FALLBACK, natural: LIBRARY_MAX_FALLBACK };
+    const max = aside.clientHeight - 8 >= LIBRARY_MIN_HEIGHT ? aside.clientHeight - 8 : LIBRARY_MAX_FALLBACK;
+    const natural =
+      nav != null
+        ? aside.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom - 8
+        : LIBRARY_MAX_FALLBACK;
+    return { max, natural: natural >= LIBRARY_MIN_HEIGHT ? natural : LIBRARY_MAX_FALLBACK };
+  }, []);
+
+  useEffect(() => {
+    const update = () => setLibraryLimits(measureLibraryLimits());
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [measureLibraryLimits, collapsed]);
+
+  /* Alto que realmente se renderiza: si la ventana se achica, el alto
+     guardado se limita al espacio disponible sin perder el valor elegido
+     (al volver a agrandar la ventana, la sección recupera su tamaño). */
+  const effectiveLibraryHeight =
+    libraryHeight != null ? clampLibraryHeight(libraryHeight, libraryLimits.max) : null;
+
+  /* La biblioteca tapa el menú de navegación cuando supera el espacio libre
+     bajo él (modo cajón). Entonces ofrecemos una salida clara. */
+  const libraryCoversNav = effectiveLibraryHeight != null && effectiveLibraryHeight > libraryLimits.natural;
+
+  /* Limpia el cursor/selección global si el componente se desmonta a mitad de un arrastre. */
+  useEffect(
+    () => () => {
+      if (libraryDragRef.current) {
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+      }
+    },
+    [],
+  );
+
+  const applyLibraryHeight = useCallback(
+    (height: number | null) => {
+      const next = height === null ? null : clampLibraryHeight(height, measureLibraryLimits().max);
+      setLibraryHeight(next);
+      try {
+        if (next === null) window.localStorage.removeItem(LIBRARY_HEIGHT_STORAGE_KEY);
+        else window.localStorage.setItem(LIBRARY_HEIGHT_STORAGE_KEY, String(next));
+      } catch {
+        /* almacenamiento no disponible */
+      }
+    },
+    [measureLibraryLimits],
+  );
+
+  /* Esc cierra el modo cajón: la biblioteca vuelve al espacio bajo el menú. */
+  useEffect(() => {
+    if (!libraryCoversNav) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        applyLibraryHeight(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [libraryCoversNav, applyLibraryHeight]);
+
+  const onLibraryResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    const current = effectiveLibraryHeight ?? (libraryRef.current?.offsetHeight || LIBRARY_MIN_HEIGHT);
+    libraryDragRef.current = { startY: e.clientY, startHeight: current, pointerId: e.pointerId, lastHeight: current };
+    setDraggingLibrary(true);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* jsdom / navegadores sin captura: el move sigue llegando al tirador */
+    }
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+  };
+
+  const onLibraryResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = libraryDragRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    /* El tirador está en el borde superior: subir el ratón agranda, bajarlo achica. */
+    const next = clampLibraryHeight(drag.startHeight + (drag.startY - e.clientY), measureLibraryLimits().max);
+    drag.lastHeight = next;
+    setLibraryHeight(next);
+  };
+
+  const endLibraryResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = libraryDragRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    libraryDragRef.current = null;
+    setDraggingLibrary(false);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* sin captura activa */
+    }
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    try {
+      window.localStorage.setItem(LIBRARY_HEIGHT_STORAGE_KEY, String(drag.lastHeight));
+    } catch {
+      /* almacenamiento no disponible */
+    }
+  };
+
+  const onLibraryResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = effectiveLibraryHeight ?? (libraryRef.current?.offsetHeight || LIBRARY_MIN_HEIGHT);
+    const step = e.shiftKey ? 40 : 16;
+    let next: number;
+    switch (e.key) {
+      case "ArrowUp":
+        next = current + step;
+        break;
+      case "ArrowDown":
+        next = current - step;
+        break;
+      case "PageUp":
+        next = current + 80;
+        break;
+      case "PageDown":
+        next = current - 80;
+        break;
+      case "Home":
+        next = LIBRARY_MIN_HEIGHT;
+        break;
+      case "End":
+        next = measureLibraryLimits().max;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    applyLibraryHeight(next);
+  };
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -330,12 +514,13 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   return (
     <>
     <aside
+      ref={asideRef}
       aria-label="Navegación principal"
-      className={`hidden min-h-0 shrink-0 flex-col gap-2 transition-[width] duration-200 lg:flex ${
+      className={`relative hidden min-h-0 shrink-0 flex-col gap-2 transition-[width] duration-200 lg:flex ${
         collapsed ? "w-[80px]" : "w-[300px] xl:w-[340px]"
       }`}
     >
-      <div data-tour="navigation" className={`rounded-lg bg-panel py-3 ${collapsed ? "px-2" : "px-3"}`}>
+      <div ref={navRef} data-tour="navigation" className={`rounded-lg bg-panel py-3 ${collapsed ? "px-2" : "px-3"}`}>
         <div className={`mb-1 flex items-center py-2 ${collapsed ? "justify-center gap-1" : "justify-between px-3"}`}>
           <div className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}>
             <SpotifyLogo className={`${collapsed ? "h-6 w-6" : "h-7 w-7"} shrink-0 text-green`} />
@@ -494,7 +679,74 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
         </button>
       </div>
 
-      <div className={`flex min-h-0 flex-1 flex-col rounded-lg bg-panel pt-4 ${collapsed ? "px-1" : ""}`}>
+      {/* La biblioteca se ancla abajo y puede subir por encima del menú:
+          cuando lo supera, se dibuja delante (modo cajón) con sombra. */}
+      <div
+        ref={libraryRef}
+        data-testid="library-panel"
+        style={effectiveLibraryHeight != null ? { height: effectiveLibraryHeight } : undefined}
+        className={`z-20 flex flex-col rounded-lg bg-panel pt-1 ${
+          effectiveLibraryHeight != null
+            ? /* Anclado al fondo del sidebar: al aumentar el alto crece hacia
+                 ARRIBA (el borde superior sigue al ratón), nunca desborda
+                 por debajo. */
+              "absolute inset-x-0 bottom-0 flex-none"
+            : "min-h-0 flex-1"
+        } ${libraryCoversNav ? "shadow-[0_-14px_30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" : ""} ${collapsed ? "px-1" : ""}`}
+      >
+        {/* Tirador vertical: arrastra para hacer «Tu biblioteca» más grande
+            (hacia arriba) o más pequeña (hacia abajo). Doble clic restablece
+            el tamaño automático. También funciona con el teclado. */}
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Ajustar tamaño de Tu biblioteca"
+          aria-valuemin={LIBRARY_MIN_HEIGHT}
+          aria-valuemax={libraryLimits.max}
+          aria-valuenow={effectiveLibraryHeight ?? libraryLimits.natural}
+          aria-valuetext={
+            effectiveLibraryHeight != null
+              ? `Alto de Tu biblioteca: ${effectiveLibraryHeight} píxeles${libraryCoversNav ? " (cubre el menú)" : ""}`
+              : "Tu biblioteca ocupa todo el espacio disponible"
+          }
+          tabIndex={0}
+          title="Arrastra para hacer Tu biblioteca más grande o más pequeña · Doble clic para restablecer"
+          data-testid="library-resize-handle"
+          onPointerDown={onLibraryResizePointerDown}
+          onPointerMove={onLibraryResizePointerMove}
+          onPointerUp={endLibraryResize}
+          onPointerCancel={endLibraryResize}
+          onKeyDown={onLibraryResizeKeyDown}
+          onDoubleClick={(e) => {
+            e.preventDefault();
+            applyLibraryHeight(null);
+          }}
+          className="group relative z-10 flex h-4 shrink-0 cursor-ns-resize touch-none select-none items-center justify-center outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-1 w-10 rounded-full transition-colors ${
+              draggingLibrary
+                ? "bg-green"
+                : "bg-white/25 group-hover:bg-green/80 group-focus-visible:bg-green"
+            }`}
+          />
+        </div>
+        {libraryCoversNav && !collapsed && (
+          <div
+            data-testid="library-covers-nav"
+            className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-sub"
+          >
+            <span>La biblioteca cubre el menú</span>
+            <button
+              type="button"
+              onClick={() => applyLibraryHeight(null)}
+              className="shrink-0 font-bold text-green transition-colors hover:text-white"
+            >
+              Restablecer
+            </button>
+          </div>
+        )}
         <div className={`mb-3 flex items-center text-sub ${collapsed ? "justify-center gap-1 px-1" : "justify-between px-5"}`}>
           <div className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5"}`} title={collapsed ? "Tu biblioteca" : undefined}>
             <Library className="h-6 w-6 shrink-0" />
