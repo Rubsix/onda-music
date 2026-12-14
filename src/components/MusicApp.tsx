@@ -42,6 +42,7 @@ import { DedicateHost } from "@/components/DedicateModal";
 import { MailHistoryButton, MailHistoryHost } from "@/components/MailHistoryModal";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { SpotifyLogo } from "@/components/Login";
+import { useWebDesktop } from "@/lib/surface";
 import dynamic from "@/lib/lazy-view"; // shell Vite: sin runtime Next
 import JamManager from "@/components/Jam";
 import { CreditsHost } from "@/components/CreditsSheet";
@@ -396,6 +397,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
      («¿Qué quieres escuchar?») → pantalla completa de Recientes; escribir →
      sugerencias. La flecha «←» (o el botón atrás) vuelve a la exploración. */
   const [searchActive, setSearchActive] = useState(false);
+  const webDesktop = useWebDesktop();
   const typeSearch = (q: string) => {
     setSearchQ(q);
     setSearchSubmitted(false);
@@ -810,8 +812,25 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   // Atrás en el modo búsqueda (Recientes/sugerencias/resultados) → exploración.
   useAndroidBack(view.type === "search" && searchActive, () => { exitSearch(); return true; }, 40);
 
+  const topTools = (
+    <div data-tour="community-tools" className="ml-auto flex items-center gap-2">
+      <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
+        <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
+      </button>
+      <MailHistoryButton />
+      <JamManager me={me} />
+      <CreditsHost navigate={navigate} />
+      <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
+    </div>
+  );
+  const openWebSearch = () => {
+    if (view.type !== "search") navigate({ type: "search" });
+    setSearchActive(true);
+  };
+
   return (
     <div
+      data-surface={webDesktop ? "web" : "app"}
       className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-base p-0 md:p-2"
       // Evita el menú nativo del navegador en toda la app (como Spotify Desktop).
       // Los elementos con menú propio ya hacen stopPropagation.
@@ -821,6 +840,45 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
         e.preventDefault();
       }}
     >
+      {webDesktop && (
+        /* Web de escritorio: barra global arriba con el buscador al centro, como Spotify web. */
+        <header className="onda-web-topbar relative z-40 flex h-14 shrink-0 items-center gap-2 pl-3 pr-1">
+          <button type="button" aria-label="ONDA: ir al inicio" onClick={() => { exitSearch(); navigate({ type: "home" }); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition-transform hover:scale-105">
+            <SpotifyLogo className="h-8 w-8 text-white" />
+          </button>
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Atrás" onClick={() => go(-1)} disabled={index === 0} className="grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80 transition-colors hover:text-white disabled:opacity-35">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button type="button" aria-label="Adelante" onClick={() => go(1)} disabled={index >= stack.length - 1} className="grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80 transition-colors hover:text-white disabled:opacity-35">
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="absolute left-1/2 flex w-[min(560px,42vw)] -translate-x-1/2 items-center gap-2">
+            <button
+              type="button"
+              aria-label="Inicio"
+              title="Inicio"
+              onClick={() => { exitSearch(); navigate({ type: "home" }); }}
+              className={`grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#1f1f1f] transition-transform hover:scale-105 ${view.type === "home" ? "text-white" : "text-white/60 hover:text-white"}`}
+            >
+              <Home className={`h-6 w-6 ${view.type === "home" ? "fill-current" : ""}`} />
+            </button>
+            <div data-tour="search" className="min-w-0 flex-1">
+              <SearchAutocomplete
+                variant="web"
+                autoFocus={false}
+                query={searchQ}
+                onQueryChange={(q) => { typeSearch(q); if (view.type !== "search") navigate({ type: "search" }); }}
+                onSubmit={(q) => { submitSearch(q); if (view.type !== "search") navigate({ type: "search" }); }}
+                onFocus={openWebSearch}
+              />
+            </div>
+          </div>
+          {topTools}
+        </header>
+      )}
+
       <div className="flex min-h-0 flex-1 gap-2">
         <Sidebar view={view} onNavigate={navigate} />
 
@@ -830,7 +888,8 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
           className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-panel md:rounded-lg"
         >
           <PullToRefresh scrollRef={scrollRef} />
-          {/* Barra superior */}
+          {/* Barra superior (app y web estrecha; la web de escritorio usa la barra global) */}
+          {!webDesktop && (
           <div className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors ${scrolled ? "bg-panel/95 backdrop-blur-xl" : ""}`}>
             <div className="hidden items-center gap-2 md:flex">
               <button type="button" aria-label="Atrás" onClick={() => go(-1)} disabled={index === 0} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 disabled:opacity-40">
@@ -871,16 +930,9 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
             ) : (
               <SpotifyLogo className="h-7 w-7 text-green md:hidden" />
             )}
-            <div data-tour="community-tools" className="ml-auto flex items-center gap-2">
-              <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
-                <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
-              </button>
-              <MailHistoryButton />
-              <JamManager me={me} />
-              <CreditsHost navigate={navigate} />
-              <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
-            </div>
+            {topTools}
           </div>
+          )}
 
           <AnimatePresence mode="wait">
             <motion.div

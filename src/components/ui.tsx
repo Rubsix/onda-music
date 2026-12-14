@@ -38,6 +38,7 @@ import { primeVideoIds, usePlayer } from "@/hooks/player";
 import { canLike, useLikes } from "@/hooks/useLikes";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
+import { useWebDesktop } from "@/lib/surface";
 import { msToTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { openDedicate } from "@/components/DedicateModal";
@@ -606,8 +607,63 @@ export function sortTracks(
   return l;
 }
 
+const CARD_MIN_WIDTH = 160;
+const CARD_GAP = 8;
+
 export function CardGrid({ children }: { children: ReactNode }) {
-  return <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">{children}</div>;
+  const webDesktop = useWebDesktop();
+  if (!webDesktop) {
+    return <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">{children}</div>;
+  }
+  return <WebShelfGrid>{children}</WebShelfGrid>;
+}
+
+/** Web de escritorio: un estante de una sola fila con «Mostrar todo», como Spotify web. */
+function WebShelfGrid({ children }: { children: ReactNode }) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [columns, setColumns] = useState(0);
+  const [headHasAction, setHeadHasAction] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const count = Array.isArray(children) ? children.flat().filter(Boolean).length : children ? 1 : 0;
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setColumns(Math.max(1, Math.floor((node.clientWidth + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP))));
+    measure();
+    // Si el título de la sección ya tiene un botón a la derecha, el «Mostrar todo» va debajo.
+    setHeadHasAction((wrapperRef.current?.previousElementSibling?.children.length ?? 0) > 1);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const overflowing = columns > 0 && count > columns;
+  const toggle = overflowing ? (
+    <button
+      type="button"
+      onClick={() => setExpanded((value) => !value)}
+      className={`text-sm font-bold text-sub transition-colors hover:text-white hover:underline ${headHasAction ? "mt-2 block w-full px-1 text-right" : "absolute -top-11 right-1"}`}
+    >
+      {expanded ? "Mostrar menos" : "Mostrar todo"}
+    </button>
+  ) : null;
+  return (
+    <div ref={wrapperRef} className="relative">
+      {!headHasAction && toggle}
+      <div
+        ref={ref}
+        data-web-shelf={expanded ? "expanded" : "row"}
+        className="stagger grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2"
+        style={expanded ? undefined : { gridTemplateRows: "auto", gridAutoRows: 0, rowGap: 0, overflow: "hidden" }}
+      >
+        {children}
+      </div>
+      {headHasAction && toggle}
+    </div>
+  );
 }
 
 export function Chip({
@@ -859,7 +915,7 @@ export function EntityCard({
           y: Math.min(e.clientY, window.innerHeight - 320),
         });
       }}
-      className={`group relative rounded-lg bg-card p-3.5 transition-all duration-300 hover:-translate-y-1 hover:bg-cardh hover:shadow-[0_14px_34px_rgba(0,0,0,0.5)] active:scale-[0.99] ${
+      className={`onda-entity-card group relative rounded-lg bg-card p-3.5 transition-all duration-300 hover:-translate-y-1 hover:bg-cardh hover:shadow-[0_14px_34px_rgba(0,0,0,0.5)] active:scale-[0.99] ${
         onOpen ? "cursor-pointer" : ""
       }`}
     >

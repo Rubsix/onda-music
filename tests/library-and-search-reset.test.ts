@@ -21,7 +21,7 @@ describe("Al cambiar de pestaña, la búsqueda no se queda", () => {
 
   it("con el overlay de Biblioteca (mobileLib) el campo de Buscar no se ve", () => {
     expect(musicApp).toContain('view.type === "search" && !mobileLib');
-    const header = musicApp.slice(musicApp.indexOf("{/* Barra superior */}"));
+    const header = musicApp.slice(musicApp.indexOf("{/* Barra superior (app y web estrecha"));
     expect(
       header.indexOf('view.type === "search" && !mobileLib'),
       "la condición del header decide antes de renderizar el input",

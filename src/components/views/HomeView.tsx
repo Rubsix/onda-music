@@ -29,7 +29,16 @@ import type { HomeSection } from "@/lib/spotui-engine";
 import { DjLiviHomeSection } from "@/components/DjLivi";
 import { myPlaylistsFetcher } from "@/components/Sidebar";
 import HomeExperiences from "@/components/HomeExperiences";
-import { CardGrid, CardsSkeleton, Cover, EntityCard, QuickTile, SectionHead, SortSelect, TrackTable } from "@/components/ui";
+import { CardGrid, CardsSkeleton, Chip, Cover, EntityCard, QuickTile, SectionHead, SortSelect, TrackTable } from "@/components/ui";
+import { useWebDesktop } from "@/lib/surface";
+
+/** Filtros del inicio en la web de escritorio (como los chips de Spotify web). */
+type HomeFilter = "all" | "music" | "foryou";
+const HOME_FILTERS: { id: HomeFilter; label: string }[] = [
+  { id: "all", label: "Todo" },
+  { id: "music", label: "Música" },
+  { id: "foryou", label: "Hecho para ti" },
+];
 
 const MIX_COLORS = ["#e8115b", "#1e3264", "#8d67ab", "#148a08", "#dc148c", "#e13300", "#0d73ec", "#b49bc8"];
 
@@ -81,6 +90,11 @@ export default function HomeView({
 }) {
   const player = usePlayer();
   const privateSession = usePrivateSession();
+  const webDesktop = useWebDesktop();
+  const [homeFilter, setHomeFilter] = useState<HomeFilter>("all");
+  /** Qué bloques se ven con el filtro activo (en la app siempre se ven todos). */
+  const showMusic = !webDesktop || homeFilter !== "foryou";
+  const showForYou = !webDesktop || homeFilter !== "music";
   const blindDuelActive = player.contextId?.startsWith("home-blind-duel:") ?? false;
   const taste = useTasteProfile();
   const [linkInput, setLinkInput] = useState("");
@@ -337,8 +351,18 @@ export default function HomeView({
   };
 
   return (
-    <div className="px-4 pt-2 md:px-6">
-      <div className="mb-5 animate-fade-up flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+    <div className={`px-4 pt-2 md:px-6 ${webDesktop ? "onda-web-home relative" : ""}`}>
+      {webDesktop && <div aria-hidden="true" className="onda-web-home-wash pointer-events-none absolute inset-x-0 -top-16 h-80" />}
+      {webDesktop && (
+        <div className="relative mb-6 flex items-center gap-2" role="toolbar" aria-label="Filtrar el inicio">
+          {HOME_FILTERS.map((filter) => (
+            <Chip key={filter.id} active={homeFilter === filter.id} onClick={() => setHomeFilter(filter.id)}>
+              {filter.label}
+            </Chip>
+          ))}
+        </div>
+      )}
+      <div className="relative mb-5 animate-fade-up flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
           {homeFeed?.greeting || greeting()}
           {me.display_name && me.display_name !== "Spotify"
@@ -383,7 +407,7 @@ export default function HomeView({
         </div>
       )}
 
-      <div className="stagger mb-10 grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <div className="stagger relative mb-10 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <QuickTile
           image={null}
           liked
@@ -439,8 +463,63 @@ export default function HomeView({
         ))}
       </div>
 
+      {webDesktop && showForYou && (
+        <section className="mb-10" data-tour="weekly-playlists">
+          <SectionHead title="Hecho para ti" />
+          <CardGrid>
+            <DaylistCard variant="tile" />
+            {dailyPlaylist && (
+              <EntityCard
+                image={dailyPlaylist.image}
+                title="Descubrimientos diarios"
+                subtitle="Canciones nuevas según tus gustos · se renueva cada día"
+                onOpen={() => navigate({ type: "playlist", id: dailyPlaylist.id })}
+                onPlay={() => toggleCollection(dailyPlaylist.tracks, dailyPlaylist.id, () => navigate({ type: "playlist", id: dailyPlaylist.id }), { name: dailyPlaylist.name, image: dailyPlaylist.image })}
+                playing={player.contextId === dailyPlaylist.id && !player.paused}
+              />
+            )}
+            {weeklyPlaylists.map((playlist) => (
+              <EntityCard
+                key={playlist.id}
+                image={playlist.image}
+                title={playlist.name}
+                subtitle={`${playlist.managed === "release-radar" ? "Lo nuevo de tus artistas" : "Nuevas para ti"} · se renueva el lunes`}
+                onOpen={() => navigate({ type: "playlist", id: playlist.id })}
+                onPlay={() => player.play(playlist.tracks, 0, playlist.id)}
+                playing={player.contextId === playlist.id && !player.paused}
+              />
+            ))}
+            <EntityCard
+              image={null}
+              title="Explorar"
+              subtitle="Desliza y escucha el gancho de canciones nuevas"
+              onOpen={() => navigate({ type: "explore" })}
+              badge={<span aria-hidden className="absolute inset-0 grid place-items-center rounded-md bg-gradient-to-br from-fuchsia-500 via-violet-600 to-cyan-500 text-5xl text-white/90">✦</span>}
+            />
+            {taste.topArtists.length > 0 && (
+              <EntityCard
+                image={taste.topArtists[0]?.image ?? null}
+                title="Tu perfil musical"
+                subtitle={tasteNames.join(", ")}
+                onOpen={() => navigate({ type: "taste" })}
+                badge={<span aria-hidden className="absolute inset-0 flex items-end rounded-md bg-gradient-to-t from-black/80 via-black/10 to-transparent p-3"><BarChart3 className="h-7 w-7 text-green" /></span>}
+              />
+            )}
+            {(queueUpcoming > 0 || player.current) && (
+              <EntityCard
+                image={player.current?.image ?? null}
+                title="Cola de reproducción"
+                subtitle={queueUpcoming > 0 ? `Siguen ${queueUpcoming} ${queueUpcoming === 1 ? "canción" : "canciones"}` : "Ver qué sigue"}
+                onOpen={() => navigate({ type: "queue" })}
+                badge={<span aria-hidden className="absolute inset-0 flex items-end rounded-md bg-gradient-to-t from-black/80 via-black/10 to-transparent p-3"><ListMusic className="h-7 w-7 text-white" /></span>}
+              />
+            )}
+          </CardGrid>
+        </section>
+      )}
+
       {/* Accesos: cola de reproducción y perfil musical */}
-      {(queueUpcoming > 0 || player.current || taste.topArtists.length > 0) && (
+      {!webDesktop && (queueUpcoming > 0 || player.current || taste.topArtists.length > 0) && (
         <div className="stagger mb-10 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(queueUpcoming > 0 || player.current) && (
             <button
@@ -510,8 +589,9 @@ export default function HomeView({
         </div>
       )}
 
-      <DaylistCard />
+      {!webDesktop && <DaylistCard />}
 
+      {!webDesktop && (
       <button
         type="button"
         onClick={() => navigate({ type: "explore" })}
@@ -524,8 +604,9 @@ export default function HomeView({
         </span>
         <span className="text-[11px] font-black uppercase tracking-wider text-fuchsia-200">Abrir</span>
       </button>
+      )}
 
-      {weeklyPlaylists.length > 0 && (
+      {!webDesktop && weeklyPlaylists.length > 0 && (
         <div data-tour="weekly-playlists" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {weeklyPlaylists.map((playlist) => (
             <div key={playlist.id} className={`flex items-center gap-3 rounded-2xl border border-white/10 p-3 ${playlist.managed === "release-radar" ? "bg-gradient-to-r from-amber-500/20 to-rose-500/10" : "bg-gradient-to-r from-emerald-500/20 to-sky-500/10"}`}>
@@ -551,9 +632,10 @@ export default function HomeView({
         </div>
       )}
 
-      <HomeMixes />
+      {showForYou && <HomeMixes />}
 
       {/* DJ Livi · IA Musical personalizada según gustos y clima/tema + Chat */}
+      {showForYou && (
       <DjLiviHomeSection
         me={me}
         favoriteArtists={artists}
@@ -567,9 +649,10 @@ export default function HomeView({
           else navigate({ type: "dj" });
         }}
       />
+      )}
 
       {/* Secciones reales del Home de Spotify (GQL home: Daily Mix, Discover Weekly, etc.) */}
-      {(homeFeed?.sections ?? []).map((sec) => (
+      {showMusic && (homeFeed?.sections ?? []).map((sec) => (
         <section key={sec.title} className="mb-10">
           <SectionHead title={sec.title} />
           <CardGrid>
@@ -596,7 +679,7 @@ export default function HomeView({
         </section>
       ))}
 
-      {mixes.length > 0 && (
+      {showForYou && mixes.length > 0 && (
         <section className="mb-10">
           <SectionHead title="Mixes de tus artistas" />
           <CardGrid>
@@ -621,7 +704,7 @@ export default function HomeView({
         </section>
       )}
 
-      {(recent?.length ?? 0) > 0 && (
+      {showMusic && (recent?.length ?? 0) > 0 && (
         <section className="mb-10">
           <SectionHead
             title="Escuchado recientemente"
@@ -660,7 +743,7 @@ export default function HomeView({
         </section>
       )}
 
-      {freshReleases && freshReleases.length > 0 && (
+      {showMusic && freshReleases && freshReleases.length > 0 && (
         <section className="mb-10">
           <SectionHead title="Nuevos lanzamientos" />
           <CardGrid>
@@ -677,6 +760,7 @@ export default function HomeView({
         </section>
       )}
 
+      {showForYou && (
       <section className="mb-10">
         <SectionHead
           title="Descubrimientos diarios"
@@ -731,8 +815,9 @@ export default function HomeView({
           </div>
         )}
       </section>
+      )}
 
-      {topTrackList.length > 0 && (
+      {showMusic && topTrackList.length > 0 && (
         <section className="mb-10">
           <SectionHead
             title="Tus canciones más escuchadas"
@@ -761,7 +846,7 @@ export default function HomeView({
         </section>
       )}
 
-      {artists.length > 0 && (
+      {showMusic && artists.length > 0 && (
         <section className="mb-10">
           <SectionHead title="Tus artistas favoritos" />
           <CardGrid>
@@ -779,7 +864,7 @@ export default function HomeView({
         </section>
       )}
 
-      {(localPlaylists.length > 0 || (playlists?.length ?? 0) > 0) && (
+      {showMusic && (localPlaylists.length > 0 || (playlists?.length ?? 0) > 0) && (
         <section className="mb-10">
           <SectionHead title="Tus playlists" />
           <CardGrid>
@@ -815,7 +900,7 @@ export default function HomeView({
         </section>
       )}
 
-      {(albums?.length ?? 0) > 0 && (
+      {showMusic && (albums?.length ?? 0) > 0 && (
         <section className="mb-6">
           <SectionHead title="Tus álbumes" />
           <CardGrid>
@@ -836,13 +921,13 @@ export default function HomeView({
       )}
 
       {/* Experiencias de ONDA al final: primero tu música. */}
-      <HomeExperiences
+      {(!webDesktop || homeFilter === "all") && <HomeExperiences
         seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}
         spotifyPlaylists={playlists ?? []}
         localPlaylists={localPlaylists}
         onRecognized={onRecognized}
         onOpenHistory={() => navigate({ type: "history" })}
-      />
+      />}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
 } from "@/lib/types";
 import { Chip, Cover } from "@/components/ui";
 import { SpotifyLogo } from "@/components/Login";
+import { useWebDesktop } from "@/lib/surface";
 
 export const myPlaylistsFetcher = () => spAllFast<SpPlaylist>("me/playlists?limit=100", 500);
 
@@ -186,6 +187,8 @@ function LocalPlaylistMenu({ pl, title, libId, folderId, x, y, onClose }: { pl?:
 }
 
 export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
+  // En la web de escritorio el logo, Inicio y Buscar viven en la barra superior global.
+  const webDesktop = useWebDesktop();
   const offlineCount = useOfflineIndex().length;
   const unreadNotifications = useUnreadArtistNotificationCount();
   const { trash } = useTrash();
@@ -523,8 +526,8 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
       <div ref={navRef} data-tour="navigation" className={`rounded-lg bg-panel py-3 ${collapsed ? "px-2" : "px-3"}`}>
         <div className={`mb-1 flex items-center py-2 ${collapsed ? "justify-center gap-1" : "justify-between px-3"}`}>
           <div className={`flex min-w-0 items-center ${collapsed ? "justify-center" : "gap-2.5"}`}>
-            <SpotifyLogo className={`${collapsed ? "h-6 w-6" : "h-7 w-7"} shrink-0 text-green`} />
-            {!collapsed && <span className="text-lg font-extrabold tracking-tight">ONDA</span>}
+            {!webDesktop && <SpotifyLogo className={`${collapsed ? "h-6 w-6" : "h-7 w-7"} shrink-0 text-green`} />}
+            {!collapsed && <span className="text-lg font-extrabold tracking-tight">{webDesktop ? "Menú" : "ONDA"}</span>}
           </div>
           <button
             type="button"
@@ -546,7 +549,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
             { type: "search", label: "Buscar", Icon: Search },
             { type: "notifications", label: "Notificaciones", Icon: Bell },
           ] as const
-        ).map(({ type, label, Icon }) => (
+        ).filter(({ type }) => !webDesktop || (type !== "home" && type !== "search")).map(({ type, label, Icon }) => (
           <button
             key={type}
             type="button"

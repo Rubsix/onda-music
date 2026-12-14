@@ -10,7 +10,7 @@ import { daySlot, daylistTitle, interleaveDaylist, nextSlotChange, slotFavorites
 import { Cover } from "@/components/ui";
 
 /** Tarjeta de inicio «daylist»: cambia sola de nombre y vibra varias veces al día. */
-export default function DaylistCard() {
+export default function DaylistCard({ variant = "banner" }: { variant?: "banner" | "tile" } = {}) {
   const player = usePlayer();
   const history = useListeningHistory();
   const taste = useTasteProfile();
@@ -49,6 +49,24 @@ export default function DaylistCard() {
       setBusy(false);
     }
   };
+
+  const playIcon = busy ? <Loader2 className="h-5 w-5 animate-spin" /> : playing && !player.paused ? <span className="text-xs font-black">❚❚</span> : <Play className="ml-0.5 h-5 w-5 fill-current" />;
+
+  if (variant === "tile") {
+    // Web de escritorio: tarjeta cuadrada dentro del estante «Hecho para ti».
+    return (
+      <button type="button" onClick={() => void play()} aria-label={`Tu daylist: ${title}`} className="onda-web-card group flex flex-col rounded-md p-3 text-left">
+        <span className="relative mb-3 flex aspect-square w-full flex-col justify-end overflow-hidden rounded-md bg-gradient-to-br from-[#f7a541] via-[#e5577e] to-[#7b4bd8] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+          <Sun className="absolute right-3 top-3 h-7 w-7 text-white/85" />
+          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white/85">daylist</span>
+          <span className="line-clamp-3 text-lg font-black leading-tight text-white">{title}</span>
+          <span className="onda-web-card-play absolute bottom-2 right-2 grid h-12 w-12 place-items-center rounded-full bg-green text-black shadow-xl">{playIcon}</span>
+        </span>
+        <span className="truncate text-sm font-bold">Tu daylist</span>
+        <span className="line-clamp-2 text-xs text-sub">Cambia a las {changeAt}</span>
+      </button>
+    );
+  }
 
   return (
     <section className="mb-6 px-1" aria-label="Tu daylist">

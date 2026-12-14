@@ -1010,3 +1010,46 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .np-backdrop-layer { animation: none; }
 }
+
+/* ───────── Web de escritorio (estilo Spotify web). La app Android no usa nada de esto. ───────── */
+[data-surface="web"] .onda-entity-card,
+[data-surface="web"] .onda-web-card {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 0.2s ease;
+}
+[data-surface="web"] .onda-entity-card:hover,
+[data-surface="web"] .onda-entity-card:focus-visible,
+[data-surface="web"] .onda-web-card:hover,
+[data-surface="web"] .onda-web-card:focus-visible {
+  background: #1f1f1f;
+  box-shadow: none;
+  transform: none;
+}
+[data-surface="web"] .onda-entity-card:active,
+[data-surface="web"] .onda-web-card:active {
+  background: #000;
+}
+[data-surface="web"] .onda-entity-card .aspect-square {
+  transition: none;
+}
+[data-surface="web"] .onda-entity-card:hover .aspect-square {
+  transform: none;
+}
+.onda-web-card-play {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.onda-web-card:hover .onda-web-card-play,
+.onda-web-card:focus-visible .onda-web-card-play {
+  opacity: 1;
+  transform: translateY(0);
+}
+.onda-web-home-wash {
+  background: linear-gradient(180deg, rgba(29, 185, 84, 0.24) 0%, rgba(29, 185, 84, 0.08) 45%, transparent 100%);
+}
+[data-surface="web"] .onda-web-topbar .onda-web-search input::-webkit-search-cancel-button {
+  display: none;
+}
