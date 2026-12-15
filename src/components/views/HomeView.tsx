@@ -632,6 +632,15 @@ export default function HomeView({
         </div>
       )}
 
+      {/* Experiencias de ONDA arriba, como en la app original. */}
+      {(!webDesktop || homeFilter === "all") && <HomeExperiences
+        seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}
+        spotifyPlaylists={playlists ?? []}
+        localPlaylists={localPlaylists}
+        onRecognized={onRecognized}
+        onOpenHistory={() => navigate({ type: "history" })}
+      />}
+
       {showForYou && <HomeMixes />}
 
       {/* DJ Livi · IA Musical personalizada según gustos y clima/tema + Chat */}
@@ -920,14 +929,6 @@ export default function HomeView({
         </section>
       )}
 
-      {/* Experiencias de ONDA al final: primero tu música. */}
-      {(!webDesktop || homeFilter === "all") && <HomeExperiences
-        seedTracks={[...(recent ?? []), ...topTrackList, ...dailyTracks]}
-        spotifyPlaylists={playlists ?? []}
-        localPlaylists={localPlaylists}
-        onRecognized={onRecognized}
-        onOpenHistory={() => navigate({ type: "history" })}
-      />}
     </div>
   );
 }
