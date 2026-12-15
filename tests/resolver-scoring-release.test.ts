@@ -89,9 +89,12 @@ describe("APK release firmada", () => {
     expect(gradle).toContain("signingConfig signingConfigs.release");
   });
 
-  it("el CI compila y publica ONDA-Android-release", () => {
+  it("el CI compila y publica el APK release como Release, sin depender de artefactos", () => {
     const workflow = read(".github/workflows/android.yml");
     expect(workflow).toContain(":app:assembleRelease");
-    expect(workflow).toContain("ONDA-Android-release");
+    expect(workflow).toContain('cp android/app/build/outputs/apk/release/app-release.apk "update-feed/ONDA-$code.apk"');
+    expect(workflow).toContain("gh release create");
+    // GitHub no admite aritmética en sus expresiones: el código de versión se calcula en el shell.
+    expect(workflow).not.toMatch(/\$\{\{[^}]*\+[^}]*\}\}/);
   });
 });
