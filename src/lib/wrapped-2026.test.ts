@@ -74,3 +74,13 @@ describe("Wrapped 2026", () => {
     expect(listeningReceipt([], () => false, "x", "y", 7).plays).toBe(7);
   });
 });
+
+describe("edad musical", () => {
+  it("usa el año mediano ponderado por reproducciones", async () => {
+    const { musicalAge } = await import("@/lib/wrapped-2026");
+    const result = musicalAge([{ year: 2021, weight: 50 }, { year: 2022, weight: 10 }, { year: 1999, weight: 5 }, { year: 2024, weight: 3 }], 2026);
+    expect(result).toEqual({ age: 22, medianYear: 2021, eraLabel: "principios de la década de 2020" });
+    expect(musicalAge([{ year: 1987, weight: 9 }, { year: 1988, weight: 1 }, { year: 1985, weight: 1 }], 2026)?.eraLabel).toBe("finales de los 80");
+    expect(musicalAge([{ year: 2020, weight: 1 }], 2026)).toBeNull();
+  });
+});

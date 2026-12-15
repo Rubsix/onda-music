@@ -1593,3 +1593,161 @@
 }
 .wrapped-party-button { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; border-radius: 999px; background: linear-gradient(90deg, #f078ff, #78dcff); color: #0a0a0b; padding: .7rem 1.1rem; font-size: .82rem; font-weight: 900; box-shadow: 0 12px 34px rgba(240,120,255,.35); animation: wrapped26-rise .6s .2s cubic-bezier(.2,.8,.2,1) both; }
 .wrapped-party-button:disabled { opacity: .6; }
+
+/* ================= Edición 2026 · parte 2: como el video ================= */
+
+/* La lámina sigue al dedo con resistencia (se suelta con resorte). */
+.wrapped-story-content { translate: 0 var(--wrapped-drag-y, 0px); transition: translate 260ms cubic-bezier(.2, .9, .25, 1.2); }
+
+/* ---- Ondas luminosas arriba y abajo ---- */
+.wrapped-waves { overflow: hidden; }
+.wrapped-waves__band { position: absolute; left: 50%; width: 170%; height: 46%; translate: -50% 0; filter: blur(7px) saturate(1.35); }
+.wrapped-waves__band--top { top: -14%; }
+.wrapped-waves__band--bottom { bottom: -14%; rotate: 180deg; }
+.wrapped-waves__band span {
+  --wave-color: #7c5cff;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--wave-i) * 11%);
+  width: calc(100% - var(--wave-i) * 15%);
+  aspect-ratio: 2.4;
+  translate: -50% 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  border: clamp(9px, 2.6vw, 18px) solid var(--wave-color);
+  border-top: 0;
+  opacity: calc(.95 - var(--wave-i) * .1);
+  animation: wrapped-wave-breathe 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--wave-i) * -.32s);
+}
+.wrapped-waves__band span:nth-child(3n + 2) { --wave-color: #b9f45a; }
+.wrapped-waves__band span:nth-child(3n + 3) { --wave-color: #4ec8ff; }
+.wrapped-waves__band span:nth-child(1) { --wave-color: var(--wrapped-accent); }
+.wrapped-waves[data-playing="true"] .wrapped-waves__band span { animation-duration: 1.9s; }
+@keyframes wrapped-wave-breathe {
+  0%, 100% { scale: 1 1; }
+  50% { scale: 1.05 1.18; }
+}
+
+/* ---- Arranque ---- */
+.wrapped-preroll { background: #08070b; color: #fff; text-align: center; cursor: pointer; transition: opacity 460ms ease, filter 460ms ease; }
+.wrapped-preroll[data-leaving="true"] { opacity: 0; filter: blur(12px); pointer-events: none; }
+.wrapped-story-root[data-wrapped-preroll="true"] .wrapped-story-footer,
+.wrapped-story-root[data-wrapped-preroll="true"] .wrapped-receipt-button { visibility: hidden; }
+.wrapped-preroll .wrapped-waves { opacity: 0; transition: opacity 900ms ease; }
+.wrapped-preroll[data-phase="1"] .wrapped-waves,
+.wrapped-preroll[data-phase="2"] .wrapped-waves,
+.wrapped-preroll[data-phase="3"] .wrapped-waves { opacity: 1; }
+.wrapped-preroll__ring { position: relative; z-index: 3; width: 3rem; height: 3rem; border: 3px solid rgba(255,255,255,.16); border-top-color: var(--wrapped-accent); border-radius: 50%; animation: wrapped-spin 900ms linear infinite; }
+@keyframes wrapped-spin { to { rotate: 360deg; } }
+.wrapped-preroll__logo {
+  position: relative; z-index: 3; display: grid; width: clamp(8rem, 38vw, 11rem); aspect-ratio: 1; place-items: center; border-radius: 50%;
+  background: conic-gradient(from 200deg, #f5e663, #b9f45a, #4ec8ff, #7c5cff, #f5e663);
+  color: #0a0a0d; box-shadow: 0 0 80px rgba(124, 92, 255, .55);
+  animation: wrapped-logo-pop 1.4s cubic-bezier(.2, 1.4, .3, 1) both;
+}
+.wrapped-preroll__logo svg { width: 46%; height: 46%; margin-top: 12%; }
+.wrapped-preroll__logo span { margin-top: -28%; font-size: .9rem; font-weight: 1000; letter-spacing: .3em; }
+@keyframes wrapped-logo-pop { 0% { scale: .2; rotate: -40deg; opacity: 0; } 60% { scale: 1.08; rotate: 6deg; opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
+.wrapped-preroll__hello { position: relative; z-index: 3; margin: 0; padding: 0 1.5rem; color: #b8a8ff; font-size: clamp(1.5rem, 6.6vw, 2.3rem); font-weight: 500; letter-spacing: -.03em; animation: wrapped-blur-in 900ms ease both; }
+.wrapped-preroll__ready { position: relative; z-index: 3; display: grid; justify-items: center; gap: .4rem; padding: 0 1.5rem; animation: wrapped-blur-in 700ms ease both; }
+.wrapped-preroll__count { margin: 0; color: #b8a8ff; font-size: clamp(2rem, 9vw, 3rem); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.wrapped-preroll__caption { margin: 0; color: rgba(255,255,255,.75); font-size: .92rem; line-height: 1.35; }
+.wrapped-preroll__hint { display: inline-flex; flex-direction: column; align-items: center; gap: .5rem; margin-top: 2.2rem; font-size: .92rem; font-weight: 800; }
+.wrapped-preroll__hint svg { width: 2.4rem; height: 2.4rem; padding: .45rem; border-radius: 50%; background: rgba(255,255,255,.92); color: #111; animation: wrapped-swipe-hint 1.6s ease-in-out infinite; }
+@keyframes wrapped-swipe-hint { 0%, 100% { translate: 0 10px; opacity: .6; } 50% { translate: 0 -14px; opacity: 1; } }
+@keyframes wrapped-blur-in { from { opacity: 0; filter: blur(14px); translate: 0 12px; } to { opacity: 1; filter: blur(0); translate: 0 0; } }
+
+/* ---- Textos «lead» y cifras grandes ---- */
+.wrapped26-lead { max-width: 22rem; text-align: center; }
+.wrapped26-lead h2 { margin: 0; color: var(--wrapped-accent); font-size: clamp(1.5rem, 6.6vw, 2.2rem); font-weight: 500; line-height: 1.15; letter-spacing: -.04em; text-wrap: balance; animation: wrapped-blur-in 800ms ease both; }
+.wrapped26-lead p { margin: .8rem 0 0; color: color-mix(in srgb, var(--wrapped-accent) 80%, white); font-size: 1rem; animation: wrapped-blur-in 800ms 350ms ease both; }
+.wrapped26-praise { margin: 0 0 .3rem; color: var(--wrapped-accent); font-size: clamp(1rem, 4.4vw, 1.3rem); font-weight: 600; animation: wrapped-blur-in 420ms ease both; }
+.wrapped26-big-number {
+  margin: 0; font-size: clamp(4.4rem, 22vw, 8.5rem) !important; font-weight: 1000 !important; line-height: .9; letter-spacing: -.06em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff 0%, var(--wrapped-accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent !important;
+  filter: drop-shadow(0 6px 30px color-mix(in srgb, var(--wrapped-accent) 45%, transparent));
+}
+
+/* ---- Edad musical ---- */
+.wrapped26-age { display: grid; max-width: 23rem; justify-items: center; gap: .35rem; text-align: center; }
+.wrapped26-age__kicker { margin: 0; color: var(--wrapped-accent); font-size: clamp(1rem, 4.4vw, 1.3rem); font-weight: 600; }
+.wrapped26-age__value { font-size: clamp(7rem, 40vw, 12rem) !important; }
+.wrapped26-age__label { margin: 0; font-size: .8rem; font-weight: 900; letter-spacing: .22em; text-transform: uppercase; }
+.wrapped26-age__note { margin: .6rem 0 0; color: rgba(255,255,255,.82); font-size: .92rem; line-height: 1.4; text-wrap: balance; }
+
+/* ---- Boleto y portal ---- */
+.wrapped26-portal { position: relative; display: grid; width: min(78vw, 20rem); aspect-ratio: .52; place-items: center; }
+.wrapped26-portal__ring {
+  position: absolute; inset: 0; border-radius: 999px;
+  border: 6px solid transparent;
+  background: linear-gradient(#0b0a10, #0b0a10) padding-box, conic-gradient(from 0deg, #ff5f8f, #b9f45a, #4ec8ff, #7c5cff, #ff5f8f) border-box;
+  box-shadow: 0 0 60px rgba(255, 95, 143, .45), inset 0 0 40px rgba(124, 92, 255, .35);
+  animation: wrapped-portal 1.2s cubic-bezier(.2, 1.2, .3, 1) both, wrapped-portal-glow 2.4s ease-in-out infinite;
+}
+@keyframes wrapped-portal { from { scale: .2 .05; opacity: 0; } to { scale: 1 1; opacity: 1; } }
+@keyframes wrapped-portal-glow { 50% { box-shadow: 0 0 90px rgba(78, 200, 255, .55), inset 0 0 50px rgba(185, 244, 90, .3); } }
+.wrapped26-portal__copy { position: relative; padding: 0 1.4rem; text-align: center; }
+.wrapped26-portal__copy h2 { margin: 0; color: #d8ff8a; font-size: clamp(1.15rem, 5vw, 1.5rem); font-weight: 600; line-height: 1.2; animation: wrapped-blur-in 800ms 300ms ease both; }
+.wrapped26-portal__copy p { margin: .6rem 0 0; color: rgba(255,255,255,.75); font-size: .85rem; animation: wrapped-blur-in 600ms ease both; }
+.wrapped26-pass { margin-top: 1rem; overflow: hidden; border-radius: 1.1rem; background: #f6f1e7; color: #17151c; text-align: left; box-shadow: 0 18px 40px rgba(0,0,0,.45); animation: wrapped-pass-print 900ms cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes wrapped-pass-print { from { clip-path: inset(0 0 100% 0); translate: 0 -12px; } to { clip-path: inset(0 0 0 0); translate: 0 0; } }
+.wrapped26-pass small { display: block; font-size: .55rem; font-weight: 900; letter-spacing: .18em; opacity: .55; }
+.wrapped26-pass strong { display: block; font-size: 1.05rem; font-weight: 1000; letter-spacing: -.02em; }
+.wrapped26-pass__route { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .9rem 1rem; border-bottom: 2px dashed rgba(23,21,28,.25); }
+.wrapped26-pass__route strong { font-size: 1.7rem; }
+.wrapped26-pass__plane { font-size: 1.3rem; animation: wrapped-plane 2.4s ease-in-out infinite; }
+@keyframes wrapped-plane { 50% { translate: 8px -3px; } }
+.wrapped26-pass__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; padding: .7rem 1rem; }
+.wrapped26-pass__grid strong { overflow: hidden; font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
+.wrapped26-pass__barcode { height: 2rem; margin: 0 1rem .9rem; background: repeating-linear-gradient(90deg, #17151c 0 2px, transparent 2px 4px, #17151c 4px 5px, transparent 5px 8px); opacity: .85; }
+
+/* ---- Sobre de artistas: se rasga al deslizar ---- */
+.wrapped-artist-envelope-wrap { position: relative; }
+.wrapped-artist-envelope__tear {
+  position: absolute; z-index: 3; top: 0; left: -2%; right: -2%; height: 9%;
+  background: linear-gradient(90deg, #d8ffff, #fff 40%, #c9b8ff 70%, #f5d8ad);
+  box-shadow: 0 3px 0 rgba(15, 15, 20, .25);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 96% 100%, 92% 80%, 88% 100%, 84% 80%, 80% 100%, 76% 80%, 72% 100%, 68% 80%, 64% 100%, 60% 80%, 56% 100%, 52% 80%, 48% 100%, 44% 80%, 40% 100%, 36% 80%, 32% 100%, 28% 80%, 24% 100%, 20% 80%, 16% 100%, 12% 80%, 8% 100%, 4% 80%, 0 100%);
+  transform-origin: 0% 100%;
+  transform: translateY(calc(var(--wrapped-tear, 0) * -26px)) rotate(calc(var(--wrapped-tear, 0) * -14deg));
+  transition: transform 180ms ease;
+}
+.wrapped-artist-envelope { transform: translateY(calc(var(--wrapped-tear, 0) * 10px)); transition: transform 200ms ease; }
+.wrapped-artist-envelope-peek { position: absolute; z-index: 0; top: 4%; left: 50%; display: flex; gap: .4rem; translate: -50% 0; opacity: 0; }
+.wrapped-artist-envelope-peek span { display: block; width: 4.2rem; height: 4.2rem; overflow: hidden; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope__tear { animation: wrapped-tear-off 520ms cubic-bezier(.5, 0, .7, .4) both; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope { animation: wrapped-envelope-drop 700ms 120ms cubic-bezier(.5, 0, .7, .4) both; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope-peek { animation: wrapped-peek-rise 700ms cubic-bezier(.2, 1.2, .3, 1) both; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope-peek span { animation: wrapped-peek-card 700ms cubic-bezier(.2, 1.2, .3, 1) both; animation-delay: calc(var(--peek-i) * 70ms); }
+@keyframes wrapped-tear-off { to { transform: translate(60%, -180%) rotate(-28deg); opacity: 0; } }
+@keyframes wrapped-envelope-drop { to { transform: translateY(42vh) rotate(4deg); opacity: .2; } }
+@keyframes wrapped-peek-rise { from { opacity: 0; translate: -50% 120%; } to { opacity: 1; translate: -50% -20%; } }
+@keyframes wrapped-peek-card { from { rotate: 0deg; } to { rotate: calc((var(--peek-i) - 1) * 12deg); } }
+.wrapped-artist-envelope__hint small { color: rgba(255,255,255,.6); font-size: .75em; font-weight: 600; }
+/* Brillo holográfico que recorre el sobre. */
+.wrapped-artist-envelope__brand::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.75) 48%, transparent 60%); background-size: 260% 100%; animation: wrapped-holo 3.2s ease-in-out infinite; mix-blend-mode: overlay; }
+@keyframes wrapped-holo { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* ---- Tu yo musical ---- */
+.wrapped26-self { display: grid; width: min(100%, 23rem); justify-items: center; gap: .8rem; }
+.wrapped26-self__kicker { margin: 0; color: var(--wrapped-accent); font-size: 1rem; font-weight: 700; }
+.wrapped26-self__card {
+  position: relative; width: 100%; padding: 1.2rem 1.1rem 1rem; overflow: hidden; border-radius: 1.6rem;
+  background: radial-gradient(circle at 20% 0%, rgba(124,92,255,.55), transparent 55%), radial-gradient(circle at 100% 100%, rgba(78,200,255,.4), transparent 50%), #121019;
+  border: 1px solid rgba(255,255,255,.18); box-shadow: 0 24px 60px rgba(0,0,0,.5);
+}
+.wrapped26-self__art { width: 7.5rem; height: 7.5rem; margin: 0 auto 1rem; padding: 4px; border-radius: 50%; background: conic-gradient(#ff5f8f, #b9f45a, #4ec8ff, #7c5cff, #ff5f8f); animation: wrapped-spin 12s linear infinite; }
+.wrapped26-self__art > * { animation: wrapped-spin 12s linear infinite reverse; }
+.wrapped26-self__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem .9rem; margin: 0; text-align: left; }
+.wrapped26-self__grid dt { font-size: .58rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.wrapped26-self__grid dd { margin: .15rem 0 0; overflow: hidden; color: #fff; font-size: .95rem; font-weight: 900; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wrapped26-self__brand { margin: 1rem 0 0; padding-top: .7rem; border-top: 1px solid rgba(255,255,255,.14); font-size: .6rem; font-weight: 900; letter-spacing: .2em; color: rgba(255,255,255,.65); text-align: center; }
+
+/* ---- TOP 20: periodo ---- */
+.wrapped-ranking-range { margin: .1rem 0 0; font-size: .72rem; font-weight: 600; color: rgba(255,255,255,.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-waves__band span, .wrapped-preroll__hint svg, .wrapped26-self__art, .wrapped26-self__art > *, .wrapped-artist-envelope__brand::after, .wrapped26-pass__plane { animation: none; }
+}
+.wrapped-artist-envelope-peek { top: 16%; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope__hint { opacity: 0; transition: opacity 200ms ease; }

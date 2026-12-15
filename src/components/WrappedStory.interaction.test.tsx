@@ -702,6 +702,27 @@ describe("WrappedStory interaction and global playback", () => {
     expect(card?.className).toContain("wrapped-artist-profile-card--top-one");
   });
 
+  it("shows the listening place as a boarding pass and the musical self card before the outro", async () => {
+    await act(async () => root.render(<WrappedStory stats={multipleAlbumStats} onClose={vi.fn()} />));
+    const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
+    const next = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
+    const seen: string[] = [];
+    let guard = 0;
+    while (story.dataset.wrappedSlide !== "outro" && guard < 40) {
+      seen.push(story.dataset.wrappedSlide ?? "");
+      if (story.dataset.wrappedSlide === "listening-place") {
+        expect(document.body.querySelector('[aria-label^="Pase de abordar a"]')).not.toBeNull();
+      }
+      if (story.dataset.wrappedSlide === "music-self") {
+        expect(document.body.textContent).toContain("Tu yo musical");
+      }
+      await act(async () => click(next));
+      guard += 1;
+    }
+    expect(seen).toContain("listening-place");
+    expect(seen.at(-1)).toBe("music-self");
+  });
+
   it("plays from the active genre row, advances its queue, and switches genres", async () => {
     await act(async () => root.render(<WrappedStory stats={multipleAlbumStats} onClose={vi.fn()} />));
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;

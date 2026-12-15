@@ -268,3 +268,37 @@ export function hourLabel(hour: number): string {
   if (hour < 19) return "en la tarde";
   return "en la noche";
 }
+
+/* ---------- Edad musical ---------- */
+
+export interface MusicAge {
+  /** Edad de alguien para quien esta música sería la de su adolescencia. */
+  age: number;
+  /** Año de lanzamiento mediano, ponderado por reproducciones. */
+  medianYear: number;
+  /** «principios de la década de 2020», «finales de los 90»… */
+  eraLabel: string;
+}
+
+/**
+ * Edad musical: la música que más nos marca es la que sale cuando tenemos ~17 años,
+ * así que la edad es (año actual − año mediano de lo que escuchas) + 17.
+ */
+export function musicalAge(items: readonly { year: number; weight: number }[], nowYear: number): MusicAge | null {
+  const valid = items.filter((item) => Number.isInteger(item.year) && item.year >= 1900 && item.year <= nowYear && item.weight > 0)
+    .sort((a, b) => a.year - b.year);
+  const total = valid.reduce((sum, item) => sum + item.weight, 0);
+  if (valid.length < 3 || total <= 0) return null;
+  let running = 0;
+  let medianYear = valid[valid.length - 1].year;
+  for (const item of valid) {
+    running += item.weight;
+    if (running >= total / 2) { medianYear = item.year; break; }
+  }
+  const age = Math.max(10, Math.min(99, nowYear - medianYear + 17));
+  const decade = Math.floor(medianYear / 10) * 10;
+  const offset = medianYear - decade;
+  const part = offset <= 3 ? "principios" : offset <= 6 ? "mediados" : "finales";
+  const decadeName = decade >= 2000 ? `la década de ${decade}` : `los ${String(decade).slice(2)}`;
+  return { age, medianYear, eraLabel: `${part} de ${decadeName}` };
+}

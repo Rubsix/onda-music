@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/backend";
 import { getClientSession } from "@/lib/session-client";
 import { publicWebUrl } from "@/lib/public-web";
 import { buildPartyQuestions } from "@/lib/wrapped-party";
-import { ArrowDown, ArrowLeft, AudioLines, BookOpen, Clock3, PartyPopper, Globe2, HeartHandshake, Receipt, ChevronDown, ChevronLeft, ChevronRight, Flame, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AudioLines, BookOpen, Clock3, PartyPopper, Globe2, HeartHandshake, Receipt, ChevronDown, ChevronLeft, ChevronRight, Flame, Hand, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { sp, spAllFast } from "@/lib/api";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -26,9 +26,10 @@ import { useStatsListeningHistory } from "@/lib/listening-history";
 import { useListeningArchive } from "@/lib/listening-archive";
 import {
   entriesInPeriod, hourLabel, introTrack as findIntroTrack, listeningPlace, listeningReceipt, soundStatus as findSoundStatus,
-  timeMachine as buildTimeMachine, wrappedPeriod, yearAsBook, type ListeningReceipt,
+  musicalAge, timeMachine as buildTimeMachine, wrappedPeriod, yearAsBook, type ListeningReceipt, type MusicAge,
 } from "@/lib/wrapped-2026";
 import { sharePngImage } from "@/lib/share-image";
+import { useReleaseYears } from "@/lib/release-years";
 import { toast } from "@/lib/toast";
 import {
   getCachedWrappedHighlightRange,
@@ -94,6 +95,9 @@ function sentenceCase(label: string): string {
   return first ? `${first.toLocaleUpperCase("es-CO")}${label.slice(first.length)}` : label;
 }
 
+/** Láminas de texto con el fondo de «ondas» luminosas (el resto usa las curvas de nivel). */
+const WRAPPED_WAVE_SLIDES = new Set(["intro", "minutes", "music-age", "genre-intro", "artist-count", "month-activity", "best-month", "music-self", "outro"]);
+
 function wrappedPaletteForSlide(slideId: string, annual: boolean): "coral" | "lime" | "violet" | "cyan" {
   if (slideId.startsWith("top-album-")) return "violet";
   if (slideId.startsWith("top-track-")) return "cyan";
@@ -118,6 +122,8 @@ function wrappedPaletteForSlide(slideId: string, annual: boolean): "coral" | "li
     case "year-book": return "lime";
     case "sound-status": return "coral";
     case "listening-place": return "violet";
+    case "music-age": return "violet";
+    case "music-self": return "cyan";
     default: return "coral";
   }
 }
@@ -858,6 +864,223 @@ function WrappedTopo({ playing, seed }: { playing: boolean; seed: string }) {
   );
 }
 
+/**
+ * «Ondas»: arcos concéntricos luminosos arriba y abajo de la pantalla, como en la
+ * edición 2026. Laten más fuerte mientras suena la música del Wrapped.
+ */
+function WrappedWaves({ playing }: { playing: boolean }) {
+  const arcs = [0, 1, 2, 3, 4, 5];
+  return (
+    <div aria-hidden="true" data-playing={playing ? "true" : "false"} className="wrapped-waves pointer-events-none absolute inset-0 z-[2]">
+      {(["top", "bottom"] as const).map((side) => (
+        <div key={side} className={`wrapped-waves__band wrapped-waves__band--${side}`}>
+          {arcs.map((index) => <span key={index} style={{ "--wave-i": index } as CSSProperties} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Arranque: anillo de carga → logo con ondas → «Prepárate, Nombre» → «Desliza hacia arriba». */
+function WrappedPreroll({ name, plays, annual, onDone }: { name: string; plays: number; annual: boolean; onDone: () => void }) {
+  const [phase, setPhase] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const pressY = useRef<number | null>(null);
+  useEffect(() => {
+    const timers = [
+      window.setTimeout(() => setPhase((current) => Math.max(current, 1)), 750),
+      window.setTimeout(() => setPhase((current) => Math.max(current, 2)), 2300),
+      window.setTimeout(() => setPhase((current) => Math.max(current, 3)), 4300),
+    ];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+  const leave = () => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(onDone, 480);
+  };
+  const advance = () => {
+    if (phase < 3) setPhase(3);
+    else leave();
+  };
+  return (
+    <div
+      data-wrapped-overlay="true"
+      data-phase={phase}
+      data-leaving={leaving ? "true" : "false"}
+      role="button"
+      tabIndex={0}
+      aria-label="Empezar tu Wrapped"
+      className="wrapped-preroll absolute inset-0 z-[35] grid place-items-center"
+      onPointerDown={(event) => { pressY.current = event.clientY; }}
+      onPointerUp={(event) => {
+        const start = pressY.current;
+        pressY.current = null;
+        if (start !== null && start - event.clientY > 40) leave();
+        else advance();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown" || event.key === "ArrowRight") {
+          event.preventDefault();
+          advance();
+        }
+      }}
+    >
+      <WrappedWaves playing={phase >= 1} />
+      {phase === 0 && <span className="wrapped-preroll__ring" />}
+      {phase === 1 && (
+        <span className="wrapped-preroll__logo">
+          <AudioLines aria-hidden="true" />
+          <span>ONDA</span>
+        </span>
+      )}
+      {phase === 2 && <p className="wrapped-preroll__hello">Prepárate{name ? `, ${name}` : ""}</p>}
+      {phase === 3 && (
+        <div className="wrapped-preroll__ready">
+          <p className="wrapped-preroll__count"><WrappedCountUp value={plays} durationMs={1300} /></p>
+          <p className="wrapped-preroll__caption">canciones sonaron en tu {annual ? "año" : "mes"}.<br />Te toca a ti.</p>
+          <span className="wrapped-preroll__hint"><Hand aria-hidden="true" /> Desliza hacia arriba para descubrir más</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Primero «Escuchaste mucho…» y luego la cifra que sube mientras cambian los elogios. */
+const WRAPPED_PRAISE = ["Bien hecho", "Bravo", "Estupendo"];
+function WrappedMinutesReveal({ minutes, annual, note, footnote }: { minutes: number; annual: boolean; note: string; footnote: string }) {
+  const still = useContext(WrappedStillContext);
+  const [animate] = useState(() => !still && minutes > 0 && wrappedMotionAllowed());
+  const [phase, setPhase] = useState<"lead" | "count">(animate ? "lead" : "count");
+  const [praise, setPraise] = useState(animate ? 0 : WRAPPED_PRAISE.length - 1);
+  useEffect(() => {
+    if (!animate) return;
+    const timers = [
+      window.setTimeout(() => setPhase("count"), 1800),
+      window.setTimeout(() => setPraise(1), 1800 + 500),
+      window.setTimeout(() => setPraise(2), 1800 + 1050),
+    ];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [animate]);
+  if (phase === "lead") {
+    return (
+      <div className="wrapped26-lead">
+        <h2>Escuchaste mucho este {annual ? "año" : "mes"}</h2>
+        <p>Llevamos la cuenta.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="wrapped-story-stat wrapped-story-stat--minutes">
+      <p key={praise} className="wrapped26-praise">{WRAPPED_PRAISE[praise]}</p>
+      <p className="wrapped-metric__value wrapped26-big-number"><WrappedCountUp value={minutes} durationMs={1500} /></p>
+      <p className="wrapped-metric__label">{annual ? "minutos escuchados" : "minutos"}</p>
+      <p className="wrapped-metric__note">{note}</p>
+      <p className="wrapped-metric__footnote">{footnote}</p>
+    </div>
+  );
+}
+
+/** Edad musical: «¿edad nueva?» y luego la edad, según la época de lo que escuchas. */
+function WrappedMusicAge({ age, eraLabel, annual }: { age: MusicAge; eraLabel: string; annual: boolean }) {
+  const still = useContext(WrappedStillContext);
+  const [animate] = useState(() => !still && wrappedMotionAllowed());
+  const [phase, setPhase] = useState<"lead" | "age">(animate ? "lead" : "age");
+  useEffect(() => {
+    if (!animate) return;
+    const timer = window.setTimeout(() => setPhase("age"), 1900);
+    return () => window.clearTimeout(timer);
+  }, [animate]);
+  if (phase === "lead") {
+    return (
+      <div className="wrapped26-lead">
+        <h2>{annual ? "Año nuevo" : "Mes nuevo"}, ¿edad nueva?</h2>
+        <p>Vamos a averiguarlo.</p>
+      </div>
+    );
+  }
+  const young = age.age < 30;
+  return (
+    <div className="wrapped26-age">
+      <p className="wrapped26-age__kicker">{young ? "Te ves un poco más joven" : "Tienes alma de clásico"}</p>
+      <p className="wrapped26-big-number wrapped26-age__value"><WrappedCountUp value={age.age} durationMs={1300} /></p>
+      <p className="wrapped26-age__label">es tu edad musical</p>
+      <p className="wrapped26-age__note">
+        {young ? "Más juvenil, como si te hubieras hecho un tratamiento. " : "Tus oídos tienen recorrido. "}
+        Escuchaste sobre todo música de {eraLabel}.
+      </p>
+    </div>
+  );
+}
+
+/** Boleto: primero el portal «Te reservamos un boleto…» y después el destino con pase de abordar. */
+function WrappedTicketReveal({ city, country, why, gate }: { city: string; country: string; why: string; gate: string }) {
+  const still = useContext(WrappedStillContext);
+  const [animate] = useState(() => !still && wrappedMotionAllowed());
+  const [phase, setPhase] = useState<"portal" | "seat" | "place">(animate ? "portal" : "place");
+  useEffect(() => {
+    if (!animate) return;
+    const timers = [window.setTimeout(() => setPhase("seat"), 1500), window.setTimeout(() => setPhase("place"), 3300)];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [animate]);
+  if (phase !== "place") {
+    return (
+      <div className="wrapped26-portal">
+        <div className="wrapped26-portal__ring" aria-hidden="true" />
+        <div className="wrapped26-portal__copy">
+          <h2>Te reservamos un boleto de ida a tu lugar musical</h2>
+          {phase === "seat" && <p>Te tocó el asiento del medio, perdón.</p>}
+        </div>
+      </div>
+    );
+  }
+  const code = city.normalize("NFD").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "OND";
+  return (
+    <div className="wrapped26-card wrapped26-place">
+      <p className="wrapped26-kicker"><Globe2 className="h-4 w-4" /> Tu lugar musical</p>
+      <h2 className="wrapped26-title wrapped26-title--xl">{city}</h2>
+      <p className="wrapped26-sub">{country}</p>
+      <div className="wrapped26-pass" aria-label={`Pase de abordar a ${city}`}>
+        <div className="wrapped26-pass__route">
+          <span><small>DESDE</small><strong>ONDA</strong></span>
+          <span className="wrapped26-pass__plane" aria-hidden="true">✈</span>
+          <span><small>HACIA</small><strong>{code}</strong></span>
+        </div>
+        <div className="wrapped26-pass__grid">
+          <span><small>PUERTA</small><strong>{gate}</strong></span>
+          <span><small>ASIENTO</small><strong>17B</strong></span>
+          <span><small>CLASE</small><strong>Ida</strong></span>
+        </div>
+        <div className="wrapped26-pass__barcode" aria-hidden="true" />
+      </div>
+      <p className="wrapped26-note">{why}</p>
+    </div>
+  );
+}
+
+/** «Tu yo musical»: la tarjeta resumen para compartir antes del cierre. */
+function WrappedMusicSelf({ rows, image, periodLabel }: { rows: { label: string; value: string }[]; image: string | null; periodLabel: string }) {
+  return (
+    <div className="wrapped26-self">
+      <p className="wrapped26-self__kicker">Tu yo musical</p>
+      <div className="wrapped26-self__card">
+        <div className="wrapped26-self__art">
+          <Cover src={image} alt="" className="h-full w-full" rounded="rounded-full" />
+        </div>
+        <dl className="wrapped26-self__grid">
+          {rows.map((row) => (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="wrapped26-self__brand">ONDA · WRAPPED {periodLabel}</p>
+      </div>
+    </div>
+  );
+}
+
 function formatReceiptDate(time: number | null): string {
   if (time === null) return "—";
   return new Date(time).toLocaleDateString("es-CO", { day: "numeric", month: "long" });
@@ -966,6 +1189,23 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     topGenre: genreRanking.genres[0]?.name ?? null,
     status: relationship,
   }), [annual, genreRanking.genres, periodKey, relationship, stats]);
+  const ageTracks = useMemo(() => stats.topTracks.map((item) => item.track), [stats.topTracks]);
+  const releaseYears = useReleaseYears(ageTracks);
+  const musicAgeInfo = useMemo(() => musicalAge(
+    stats.topTracks.flatMap((item) => {
+      const year = releaseYears.get(item.track.key);
+      return year ? [{ year, weight: item.plays }] : [];
+    }),
+    new Date().getFullYear(),
+  ), [releaseYears, stats.topTracks]);
+  const rankingRangeLabel = useMemo(() => {
+    if (!period) return null;
+    const format = (time: number) => new Date(time).toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+    return `${format(period.start)} – ${format(Math.min(Date.now(), period.end - 1))}`;
+  }, [period]);
+  const [envelopeOpening, setEnvelopeOpening] = useState(false);
+  const [prerollDone, setPrerollDone] = useState(() => !wrappedMotionAllowed());
+  const storyContentRef = useRef<HTMLDivElement>(null);
   const [receipt, setReceipt] = useState<ListeningReceipt | null>(null);
   const [partyBusy, setPartyBusy] = useState(false);
   const [partyLink, setPartyLink] = useState<string | null>(null);
@@ -1397,17 +1637,21 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       id: "minutes",
       song: topN(1),
       body: (
-        <div className="wrapped-story-stat wrapped-story-stat--minutes">
-          <p className="wrapped-slide-kicker">{annual ? "TU AÑO EN CIFRAS" : "ESCUCHASTE MÚSICA"}</p>
-          <p className="wrapped-metric__value"><WrappedCountUp value={stats.totalMinutes} /></p>
-          <p className="wrapped-metric__label">{annual ? "minutos escuchados" : "minutos"}</p>
-          <p className="wrapped-metric__note">
-            {stats.totalPlays.toLocaleString("es-CO")} reproducciones · {stats.uniqueTracks.toLocaleString("es-CO")} canciones distintas
-          </p>
-          <p className="wrapped-metric__footnote">Tiempo estimado a partir de la duración de las canciones guardadas.</p>
-        </div>
+        <WrappedMinutesReveal
+          minutes={stats.totalMinutes}
+          annual={annual}
+          note={`${stats.totalPlays.toLocaleString("es-CO")} reproducciones · ${stats.uniqueTracks.toLocaleString("es-CO")} canciones distintas`}
+          footnote="Tiempo estimado a partir de la duración de las canciones guardadas."
+        />
       ),
     });
+    if (musicAgeInfo) {
+      list.push({
+        id: "music-age",
+        song: topN(2),
+        body: <WrappedMusicAge age={musicAgeInfo} eraLabel={musicAgeInfo.eraLabel} annual={annual} />,
+      });
+    }
     if (annual) {
       list.push({
         id: "year-activity",
@@ -1499,14 +1743,22 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         id: "artist-intro",
         song: topArtist.topTrack ?? topN(0),
         body: (
-          <div className="wrapped-artist-envelope-wrap">
-            <div className="wrapped-artist-envelope" aria-label={`ONDA Wrapped ${periodLabel}: sobre de tarjetas de artistas`}>
+          <div className="wrapped-artist-envelope-wrap" data-opening={envelopeOpening ? "true" : "false"}>
+            <div className="wrapped-artist-envelope-peek" aria-hidden="true">
+              {artistCards.slice(0, 3).map((artist, index) => (
+                <span key={`${artist.name}-${index}`} style={{ "--peek-i": index } as CSSProperties}>
+                  <Cover src={(artist.id ? artistProfiles[artist.id]?.image : null) ?? artist.image} alt="" className="h-full w-full" rounded="rounded-full" />
+                </span>
+              ))}
+            </div>
+            <div data-envelope="true" className="wrapped-artist-envelope" aria-label={`ONDA Wrapped ${periodLabel}: sobre de tarjetas de artistas`}>
+              <span className="wrapped-artist-envelope__tear" aria-hidden="true" />
               <div className="wrapped-artist-envelope__brand"><span>ONDA</span><span>WRAPPED · {periodLabel}</span></div>
               <div className="wrapped-artist-envelope__title">Tu<br />artista<br />top</div>
               <div className="wrapped-artist-envelope__seal" aria-hidden="true">✦</div>
               <div className="wrapped-artist-envelope__footer"><span>SOBRE DE TARJETAS</span><span>N.º 1–5</span></div>
             </div>
-            <p className="wrapped-artist-envelope__hint">Desliza para abrir <span aria-hidden="true">✦</span></p>
+            <p className="wrapped-artist-envelope__hint">Desliza hacia arriba para abrirlo <span aria-hidden="true">✦</span><br /><small>*momento ASMR*</small></p>
           </div>
         ),
       });
@@ -1769,13 +2021,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         id: "listening-place",
         song: topN(2),
         body: (
-          <div className="wrapped26-card wrapped26-place">
-            <p className="wrapped26-kicker"><Globe2 className="h-4 w-4" /> Tu lugar de escucha</p>
-            <div className="wrapped26-place__globe" aria-hidden="true"><span /><span /><span /><span /></div>
-            <h2 className="wrapped26-title wrapped26-title--xl">{place.city}</h2>
-            <p className="wrapped26-sub">{place.country}</p>
-            <p className="wrapped26-note">{place.why}</p>
-          </div>
+          <WrappedTicketReveal city={place.city} country={place.country} why={place.why} gate={(genreRanking.genres[0]?.name ?? "A1").slice(0, 14)} />
         ),
       });
     }
@@ -2101,6 +2347,22 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         ),
       });
     }
+    const selfRows = [
+      topArtist ? { label: "Artista top", value: topArtist.name } : null,
+      topTrack ? { label: "Canción top", value: topTrack.track.title } : null,
+      { label: "Minutos", value: stats.totalMinutes.toLocaleString("es-CO") },
+      genreRanking.genres[0] ? { label: "Género top", value: genreRanking.genres[0].name } : null,
+      relationship ? { label: "Estado sonoro", value: relationship.label } : null,
+      musicAgeInfo ? { label: "Edad musical", value: String(musicAgeInfo.age) } : null,
+      place ? { label: "Lugar musical", value: place.city } : null,
+    ].filter((row): row is { label: string; value: string } => Boolean(row)).slice(0, 6);
+    if (topArtist && selfRows.length >= 3) {
+      list.push({
+        id: "music-self",
+        song: topN(0),
+        body: <WrappedMusicSelf rows={selfRows} image={(topArtist.id ? artistProfiles[topArtist.id]?.image : null) ?? topArtist.image} periodLabel={periodLabel} />,
+      });
+    }
     list.push({
       id: "outro",
       song: topN(0),
@@ -2230,12 +2492,25 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     genreRanking.pending,
     savingWrappedPlaylist,
     savedWrappedPlaylist,
+    musicAgeInfo,
+    envelopeOpening,
   ]);
 
   const last = slides.length - 1;
   const navigateSlide = (direction: 1 | -1, axis: "x" | "y" = "y") => {
     const target = Math.max(0, Math.min(last, slide + direction));
     if (target === slide) return;
+    // El sobre de artistas se abre (la tira se rasga y asoman las tarjetas) antes de pasar.
+    if (slides[slide]?.id === "artist-intro" && direction > 0 && motionAllowed) {
+      if (envelopeOpening) return;
+      setEnvelopeOpening(true);
+      window.setTimeout(() => {
+        setEnvelopeOpening(false);
+        setSlideMotion({ axis, direction });
+        setSlide(target);
+      }, 700);
+      return;
+    }
     const targetPlaylistRank = /^top-playlist-(\d+)$/.exec(slides[target]?.id ?? "");
     if (targetPlaylistRank) setPlaylistPickerIndex(Number(targetPlaylistRank[1]) - 1);
     setSlideMotion({ axis, direction });
@@ -2373,13 +2648,27 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const movePress = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current;
     if (!press || press.pointerId !== event.pointerId) return;
-    if (Math.abs(event.clientX - press.x) > 14 || Math.abs(event.clientY - press.y) > 14) press.moved = true;
+    const deltaX = event.clientX - press.x;
+    const deltaY = event.clientY - press.y;
+    if (Math.abs(deltaX) > 14 || Math.abs(deltaY) > 14) press.moved = true;
+    // La lámina sigue al dedo (con resistencia) y el sobre se va rasgando al subir.
+    if (!rankingOpen && Math.abs(deltaY) > Math.abs(deltaX)) {
+      storyContentRef.current?.style.setProperty("--wrapped-drag-y", `${Math.max(-140, Math.min(140, deltaY)) * 0.45}px`);
+      if (active.id === "artist-intro") {
+        storyContentRef.current?.style.setProperty("--wrapped-tear", String(Math.max(0, Math.min(1, -deltaY / 160))));
+      }
+    }
+  };
+  const resetDragFollow = () => {
+    storyContentRef.current?.style.setProperty("--wrapped-drag-y", "0px");
+    storyContentRef.current?.style.setProperty("--wrapped-tear", "0");
   };
 
   const finishPress = (pointer: { pointerId: number; clientX: number; clientY: number }, cancelled = false) => {
     const press = pressRef.current;
     if (!press || press.pointerId !== pointer.pointerId) return;
     pressRef.current = null;
+    resetDragFollow();
     if (cancelled || rankingOpen) return;
     const deltaX = pointer.clientX - press.x;
     const deltaY = pointer.clientY - press.y;
@@ -2745,6 +3034,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       data-wrapped-kind={annual ? "annual" : "monthly"}
       data-wrapped-slide={active.id}
       data-wrapped-palette={wrappedPaletteForSlide(active.id, annual)}
+      data-wrapped-preroll={prerollDone ? undefined : "true"}
       className={`wrapped-story-root fixed inset-0 z-[150] overflow-hidden overscroll-none text-white select-none ${annual ? "wrapped-story-root--annual" : "wrapped-story-root--monthly"} ${rankingOpen ? "touch-auto" : "touch-none"}`}
       role="dialog"
       aria-modal="true"
@@ -2772,7 +3062,9 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         style={active.song?.image ? { backgroundImage: `url(${JSON.stringify(active.song.image)})` } : undefined}
       />
       <div aria-hidden="true" className="wrapped-aurora z-[2]" />
-      <WrappedTopo playing={soundtrackPlaying} seed={active.id} />
+      {WRAPPED_WAVE_SLIDES.has(active.id)
+        ? <WrappedWaves playing={soundtrackPlaying} />
+        : <WrappedTopo playing={soundtrackPlaying} seed={active.id} />}
       <div aria-hidden="true" className="wrapped-contrast-wash pointer-events-none absolute inset-0 z-[3]" />
       <div aria-hidden="true" className="wrapped-story-grain pointer-events-none absolute inset-0 z-[4]" />
       <div className="absolute inset-x-3 top-[max(env(safe-area-inset-top),0.75rem)] z-40 flex items-center gap-2 sm:inset-x-5">
@@ -2849,8 +3141,17 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         </button>
       )}
       {receipt && <WrappedReceiptSheet receipt={receipt} periodLabel={periodLabel} onClose={() => setReceipt(null)} />}
+      {!prerollDone && (
+        <WrappedPreroll
+          name={(getClientSession()?.userName ?? "").split(/\s+/)[0] ?? ""}
+          plays={stats.totalPlays}
+          annual={annual}
+          onDone={() => setPrerollDone(true)}
+        />
+      )}
       <div
         key={`story-content-${active.id}`}
+        ref={storyContentRef}
         data-wrapped-story-content="true"
         data-transition-axis={slideMotion.axis}
         data-transition-direction={slideMotion.direction > 0 ? "forward" : "back"}
@@ -2929,6 +3230,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
                 <div className="min-w-0 flex-1">
                   <p className="text-[9px] font-extrabold uppercase tracking-[0.24em] text-lime-200">ONDA · RANKING</p>
                   <h2 className="truncate text-xl font-black">TOP 20 <span className="font-semibold text-white">· {periodLabel}</span></h2>
+                  {rankingRangeLabel && <p className="wrapped-ranking-range">{rankingRangeLabel}</p>}
                 </div>
                 <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-white">{annual ? "Año" : "Mes"}</span>
               </header>
