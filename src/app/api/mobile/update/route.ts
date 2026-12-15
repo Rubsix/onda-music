@@ -8,6 +8,7 @@ import {
   type AndroidUpdateConfig,
   type UpdateChannel,
 } from "@/lib/android-update-config";
+import { getPrivateReleasesConfig, privateReleaseManifest } from "@/lib/private-releases";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,11 @@ async function publishedManifest(channel: UpdateChannel): Promise<AndroidUpdateC
 export async function GET(request: NextRequest) {
   const channel = parseUpdateChannel(request.nextUrl.searchParams.get("channel"));
   // Las variables manuales mandan en el canal estable; si no hay, la última Release.
-  const config = (channel === "stable" ? getAndroidUpdateConfig() : null) ?? await publishedManifest(channel);
+  // Repo privado (token de solo lectura en el servidor): el APK se sirve por /api/mobile/apk.
+  const privateReleases = getPrivateReleasesConfig();
+  const config = (channel === "stable" ? getAndroidUpdateConfig() : null)
+    ?? (privateReleases ? await privateReleaseManifest(privateReleases, channel, new URL("/api/mobile/apk", request.nextUrl.origin).toString()) : null)
+    ?? await publishedManifest(channel);
   if (!config) {
     return NextResponse.json(
       { configured: false, available: false },
