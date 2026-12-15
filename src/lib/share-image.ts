@@ -1,7 +1,7 @@
 "use client";
 
 import { Capacitor } from "@capacitor/core";
-import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 
 export type PngShareResult = "shared" | "downloaded" | "cancelled";
@@ -95,5 +95,42 @@ export async function sharePngImage(
   }
 
   downloadPng(blob, fileName);
+  return "downloaded";
+}
+
+/**
+ * Guarda un archivo de texto (p. ej. el respaldo del historial). En la app instalada
+ * el WebView de Android no descarga enlaces blob, así que se escribe en caché y se abre
+ * el menú de compartir para guardarlo en Archivos, Drive o enviarlo.
+ */
+export async function saveTextFile(
+  text: string,
+  options: { fileName: string; mimeType: string; title: string },
+): Promise<PngShareResult> {
+  if (Capacitor.isNativePlatform()) {
+    const { uri } = await Filesystem.writeFile({
+      path: `share/${options.fileName}`,
+      data: text,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+      recursive: true,
+    });
+    try {
+      await Share.share({ title: options.title, files: [uri], dialogTitle: options.title });
+      return "shared";
+    } catch (error) {
+      if (isCancelled(error)) return "cancelled";
+      throw error;
+    }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: options.mimeType }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = options.fileName;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return "downloaded";
 }

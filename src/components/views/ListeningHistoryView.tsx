@@ -26,6 +26,7 @@ import WrappedStory from "@/components/WrappedStory";
 import { useClientSession } from "@/lib/session-client";
 import { deleteSavedMoment, useSavedMoments, type SavedMoment } from "@/lib/saved-moments";
 import { msToTime } from "@/lib/format";
+import { saveTextFile } from "@/lib/share-image";
 import {
   checkMusicCloudSyncAvailability,
   deleteMusicCloudCopy,
@@ -281,15 +282,19 @@ export default function ListeningHistoryView() {
     toast("Sincronización desactivada; la copia remota se conserva");
   };
 
-  const exportBackup = () => {
-    const blob = new Blob([exportListeningHistoryBackup()], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `onda-historial-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("Respaldo del historial descargado");
+  const exportBackup = async () => {
+    try {
+      // En Android se abre el menú de compartir (guardar en Archivos, Drive…): el WebView no descarga blobs.
+      const result = await saveTextFile(exportListeningHistoryBackup(), {
+        fileName: `onda-historial-${new Date().toISOString().slice(0, 10)}.json`,
+        mimeType: "application/json;charset=utf-8",
+        title: "Respaldo del historial de ONDA",
+      });
+      if (result === "downloaded") toast("Respaldo del historial descargado");
+      else if (result === "shared") toast("Respaldo listo: guárdalo donde prefieras");
+    } catch (error) {
+      toast((error as Error).message || "No se pudo exportar el respaldo.");
+    }
   };
 
   const importBackup = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -407,7 +412,7 @@ export default function ListeningHistoryView() {
           </button>
           <button
             type="button"
-            onClick={exportBackup}
+            onClick={() => void exportBackup()}
             disabled={history.length === 0}
             title={history.length === 0 ? "Todavía no hay escuchas para respaldar" : "Descargar un archivo JSON con tu historial"}
             className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/80 transition-colors hover:border-green/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
