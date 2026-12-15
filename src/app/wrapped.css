@@ -1591,3 +1591,5 @@
   .wrapped26-card, .wrapped26-intro-track__cover, .wrapped26-meter__track span, .wrapped26-place__globe span,
   .wrapped26-time__list li, .wrapped26-book__cover, .wrapped-receipt { animation: none !important; }
 }
+.wrapped-party-button { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; border-radius: 999px; background: linear-gradient(90deg, #f078ff, #78dcff); color: #0a0a0b; padding: .7rem 1.1rem; font-size: .82rem; font-weight: 900; box-shadow: 0 12px 34px rgba(240,120,255,.35); animation: wrapped26-rise .6s .2s cubic-bezier(.2,.8,.2,1) both; }
+.wrapped-party-button:disabled { opacity: .6; }

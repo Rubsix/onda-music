@@ -4,7 +4,12 @@ import { createPortal } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { ArrowDown, ArrowLeft, AudioLines, BookOpen, Clock3, Globe2, HeartHandshake, Receipt, ChevronDown, ChevronLeft, ChevronRight, Flame, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Share } from "@capacitor/share";
+import { apiFetch } from "@/lib/backend";
+import { getClientSession } from "@/lib/session-client";
+import { publicWebUrl } from "@/lib/public-web";
+import { buildPartyQuestions } from "@/lib/wrapped-party";
+import { ArrowDown, ArrowLeft, AudioLines, BookOpen, Clock3, PartyPopper, Globe2, HeartHandshake, Receipt, ChevronDown, ChevronLeft, ChevronRight, Flame, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { sp, spAllFast } from "@/lib/api";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -962,6 +967,49 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     status: relationship,
   }), [annual, genreRanking.genres, periodKey, relationship, stats]);
   const [receipt, setReceipt] = useState<ListeningReceipt | null>(null);
+  const [partyBusy, setPartyBusy] = useState(false);
+  const [partyLink, setPartyLink] = useState<string | null>(null);
+  /** Wrapped Party: crea el quiz con este Wrapped y comparte el enlace (24 h para jugar). */
+  const startParty = async () => {
+    if (partyBusy) return;
+    if (partyLink) { void sharePartyLink(partyLink); return; }
+    setPartyBusy(true);
+    try {
+      const questions = buildPartyQuestions({
+        periodLabel,
+        totalMinutes: stats.totalMinutes,
+        topArtists: stats.topArtists.map((artist) => artist.name),
+        topTracks: stats.topTracks.map((item) => ({ title: item.track.title, artist: artistLine(item.track) })),
+        topGenre: genreRanking.genres[0]?.name ?? null,
+        soundStatus: relationship?.label ?? null,
+        firstTrack: firstTrack ? `${firstTrack.track.title} — ${artistLine(firstTrack.track)}` : null,
+      }, `${periodKey}:${Date.now()}`);
+      if (questions.length < 2) { toast("Escucha un poco más para armar el quiz."); return; }
+      const response = await apiFetch("/api/wrapped-party", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", hostName: getClientSession()?.userName ?? "Tu amigo", periodLabel, questions }),
+      });
+      const body = (await response.json()) as { ok?: boolean; code?: string };
+      if (!response.ok || !body.ok || !body.code) throw new Error();
+      const link = publicWebUrl(`/party/${body.code}`);
+      setPartyLink(link);
+      await sharePartyLink(link);
+    } catch {
+      toast("No pudimos crear la Wrapped Party. Revisa tu conexión.");
+    } finally {
+      setPartyBusy(false);
+    }
+  };
+  const sharePartyLink = async (link: string) => {
+    const text = `¿Cuánto sabes de lo que escuché en ${periodLabel}? Juega mi Wrapped Party en ONDA (24 h):`;
+    try {
+      if (isAndroid()) { await Share.share({ title: "Wrapped Party", text, url: link }); return; }
+      if (navigator.share) { await navigator.share({ title: "Wrapped Party", text, url: link }); return; }
+      await navigator.clipboard.writeText(`${text} ${link}`);
+      toast("Enlace de la Wrapped Party copiado");
+    } catch { /* el usuario canceló el menú de compartir */ }
+  };
   const genreTracklists = useMemo(
     () => new Map(genreRanking.genres.map((genre) => [
       genre.id,
@@ -2786,6 +2834,18 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
           className="wrapped-receipt-button absolute bottom-[calc(max(env(safe-area-inset-bottom),1rem)+5.25rem)] right-4 z-40"
         >
           <Receipt className="h-4 w-4" /> Recibo
+        </button>
+      )}
+      {(active.id === "outro" || active.id === "year-book") && (
+        <button
+          type="button"
+          data-wrapped-control="true"
+          onClick={() => void startParty()}
+          disabled={partyBusy}
+          className="wrapped-party-button absolute bottom-[calc(max(env(safe-area-inset-bottom),1rem)+5.25rem)] left-1/2 z-40 -translate-x-1/2"
+        >
+          {partyBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PartyPopper className="h-4 w-4" />}
+          {partyLink ? "Compartir la Wrapped Party" : "Reta a tus amigos: Wrapped Party"}
         </button>
       )}
       {receipt && <WrappedReceiptSheet receipt={receipt} periodLabel={periodLabel} onClose={() => setReceipt(null)} />}

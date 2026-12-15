@@ -40,6 +40,8 @@ import { pickImage, toTrack, viewKey, type Paging, type SearchResults, type SpAr
 import { CardsSkeleton, Cover, PickerHost, TableSkeleton } from "@/components/ui";
 import { DedicateHost } from "@/components/DedicateModal";
 import { MailHistoryButton, MailHistoryHost } from "@/components/MailHistoryModal";
+import { PartyModeButton, PartyModeHost } from "@/components/PartyMode";
+import { captureTasteTwinLink } from "@/components/TasteTwinPanel";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { SpotifyLogo } from "@/components/Login";
 import { useWebDesktop } from "@/lib/surface";
@@ -270,6 +272,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
         <PickerHost />
         <DedicateHost />
         <MailHistoryHost />
+        <PartyModeHost />
         <Toaster />
         <KeyboardShortcuts />
         <Shell me={me} onSwitchAccount={onSwitchAccount} />
@@ -812,11 +815,18 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   // Atrás en el modo búsqueda (Recientes/sugerencias/resultados) → exploración.
   useAndroidBack(view.type === "search" && searchActive, () => { exitSearch(); return true; }, 40);
 
+  // Enlace de «gemelo musical» (?gemelo=…): abre Tu perfil musical con la comparación lista.
+  useEffect(() => {
+    if (captureTasteTwinLink()) navigate({ type: "taste" });
+    // Solo al abrir la app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const topTools = (
     <div data-tour="community-tools" className="ml-auto flex items-center gap-2">
       <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
         <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>
+      <PartyModeButton />
       <MailHistoryButton />
       <JamManager me={me} />
       <CreditsHost navigate={navigate} />

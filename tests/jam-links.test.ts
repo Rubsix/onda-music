@@ -24,7 +24,7 @@ describe("Jam client links and session recovery", () => {
     // El alias de la rama de la app es el dominio que sirve assetlinks.json
     // con la huella del APK: solo allí los App Links se verifican de verdad.
     const link = buildJamInviteUrl("ab-c123", true, "https://spotv3.vercel.app");
-    expect(link).toBe("https://spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app/?jam=ABC123");
+    expect(link).toBe("https://spotv3.vercel.app/?jam=ABC123");
     expect(jamCodeFromAndroidUrl(link)).toBe("ABC123");
   });
 

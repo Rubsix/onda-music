@@ -19,16 +19,14 @@ const GUEST_SESSION_KEY = "onda:jam:guest:v1";
 const HOST_SESSION_CHANGE_EVENT = "onda:jam-host-session-change";
 const GUEST_SESSION_CHANGE_EVENT = "onda:jam-guest-session-change";
 /**
- * Origen de las invitaciones: el alias de Vercel de ESTA rama (despliegue de la app)
- * es el único dominio que publica /.well-known/assetlinks.json con la huella del APK,
- * requisito para que Android abra los enlaces directamente en la app (App Link verificado).
- * El dominio raíz (la web de master) no sirve ese archivo, así que allí la verificación
- * falla y el enlace abriría el navegador.
+ * Origen de las invitaciones: el dominio principal, que se actualiza con cada
+ * despliegue y publica /.well-known/assetlinks.json con la huella del APK (App Link
+ * verificado). El alias de la rama «arena» quedó congelado en una versión vieja.
  */
-export const JAM_APP_LINK_ORIGIN = "https://spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app";
+export const JAM_APP_LINK_ORIGIN = "https://spotv3.vercel.app";
 
-/** Dominio raíz histórico: se acepta al abrir invitaciones viejas compartidas antes del cambio. */
-const JAM_LEGACY_LINK_HOST = "spotv3.vercel.app";
+/** Alias histórico de la rama «arena»: se acepta al abrir invitaciones viejas. */
+const JAM_LEGACY_LINK_HOST = "spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app";
 
 export function subscribePersistedJamHost(listener: () => void): () => void {
   return subscribeSession(HOST_SESSION_CHANGE_EVENT, listener);

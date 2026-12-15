@@ -92,6 +92,15 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private static final long SILENT_READY_RESTART_PAUSE_MS = 120L;
     private static final int MAX_SILENT_READY_RECOVERIES_PER_TRACK = 2;
     static OndaPlaybackService instance;
+
+    /** Un widget recién agregado pide el estado actual (si el servicio está vivo). */
+    static void requestWidgetRefresh(android.content.Context context) {
+        OndaPlaybackService service = instance;
+        if (service == null) return;
+        service.handler.post(() -> {
+            if (service.player != null) OndaWidgetProvider.pushUpdate(service, service.player, service.isTrackLiked(service.currentTrackKey()));
+        });
+    }
     private MediaLibrarySession session;
     /** Lo que ve la sesión: anterior/siguiente fijos, letra en Android Auto y cola de ONDA. */
     private CarSessionPlayer sessionPlayer;

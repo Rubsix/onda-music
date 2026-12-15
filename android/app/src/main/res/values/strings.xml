@@ -20,4 +20,8 @@
     <string name="widget_toggle">Reproducir o pausar</string>
     <string name="widget_next">Siguiente</string>
     <string name="widget_like">Marcar como Me gusta</string>
+    <string name="widget_large_desc">Reproductor grande de ONDA: portada amplia y botones fáciles de tocar</string>
+    <string name="widget_large_label">ONDA grande</string>
+    <string name="widget_now_playing">SONANDO EN ONDA</string>
+    <string name="widget_open">Abrir ONDA</string>
 </resources>

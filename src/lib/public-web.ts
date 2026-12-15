@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Origen web público de ESTA app (alias de la rama Android en Vercel, con
- * paridad de funciones con la web de master).
+ * Origen web público de ONDA: el dominio principal de Vercel, que recibe cada
+ * despliegue. (Antes era el alias de una rama que dejó de actualizarse, por eso
+ * las dedicatorias abrían una versión vieja.)
  *
  * Dentro del shell Android el origen visible es `https://onda.local` (el
  * bundle local): cualquier enlace construido con `window.location.origin`
@@ -10,7 +11,7 @@
  * (regalos del Buzón, invitaciones) deben usar SIEMPRE este dominio, que es
  * además el que publica `/.well-known/assetlinks.json` con la huella del APK.
  */
-export const PUBLIC_WEB_ORIGIN = "https://spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app";
+export const PUBLIC_WEB_ORIGIN = "https://spotv3.vercel.app";
 
 export function publicWebUrl(path: `/${string}`): string {
   return `${PUBLIC_WEB_ORIGIN}${path}`;

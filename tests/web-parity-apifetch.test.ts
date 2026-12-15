@@ -57,16 +57,16 @@ describe("paridad web→app: nada de fetch relativo a /api en el shell compartid
   it("el origen de invitaciones Jam es el dominio verificable (assetlinks publicado)", () => {
     const links = read("src/lib/jam-links.ts");
     expect(links).toContain(
-      'JAM_APP_LINK_ORIGIN = "https://spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app"',
+      'JAM_APP_LINK_ORIGIN = "https://spotv3.vercel.app"',
     );
-    // Compatibilidad con invitaciones viejas del dominio raíz.
-    expect(links).toContain('"spotv3.vercel.app"');
+    // Compatibilidad con invitaciones viejas del alias de la rama «arena».
+    expect(links).toContain('"spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app"');
   });
 
   it("el manifiesto declara App Links verificables para el dominio de invitación", () => {
     const manifest = read("android/app/src/main/AndroidManifest.xml");
     expect(manifest).toContain('android:autoVerify="true"');
-    expect(manifest).toContain('android:host="spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app"');
+    expect(manifest).toContain('android:host="spotv3.vercel.app"');
     // El esquema propio sigue admitido como respaldo.
     expect(manifest).toContain('android:scheme="onda" android:host="jam"');
   });
@@ -87,7 +87,7 @@ describe("paridad web→app: nada de fetch relativo a /api en el shell compartid
     }
     const publicWeb = read("src/lib/public-web.ts");
     expect(publicWeb).toContain(
-      'PUBLIC_WEB_ORIGIN = "https://spotv3-git-arena-5ef6b9d3-spotv3-rubsix.vercel.app"',
+      'PUBLIC_WEB_ORIGIN = "https://spotv3.vercel.app"',
     );
   });
 

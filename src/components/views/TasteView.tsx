@@ -1,5 +1,6 @@
 "use client";
 
+import TasteTwinPanel from "@/components/TasteTwinPanel";
 import { BarChart3, CalendarDays, Clock3, Flame, ListMusic, Loader2, Play, Share2, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { usePlayer } from "@/hooks/player";
@@ -604,6 +605,7 @@ export default function TasteView({
         </p>
       </div>
 
+      <TasteTwinPanel entries={statsHistory} />
       <TasteRadarPanel entries={statsHistory} discoveries={discoveries} archive={archive} />
       <ListeningStatsPanel entries={statsHistory} />
       <MonthlyWrappedPanel archive={archive} />

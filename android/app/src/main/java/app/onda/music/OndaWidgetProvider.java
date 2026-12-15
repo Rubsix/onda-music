@@ -41,6 +41,7 @@ public final class OndaWidgetProvider extends AppWidgetProvider {
     private static final int[] TOGGLE = {R.id.widget_toggle_a, R.id.widget_toggle_b};
     private static final int[] NEXT = {R.id.widget_next_a, R.id.widget_next_b};
     private static final int[] LIKE = {R.id.widget_like_a, R.id.widget_like_b};
+    private static final int[] OPEN = {R.id.widget_open_a, R.id.widget_open_b};
 
     private static String lastMediaId = "";
     private static int lastContentChild = 0;
@@ -50,36 +51,64 @@ public final class OndaWidgetProvider extends AppWidgetProvider {
 
     /** IDs cacheados: getAppWidgetIds es una llamada IPC y pushUpdate corre en cada evento del reproductor. */
     private static int[] cachedIds;
+    private static int[] cachedLargeIds;
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
-        cachedIds = null;
-        lastWidgetSignature = "";
-        for (int id : appWidgetIds) manager.updateAppWidget(id, build(context, null, false));
+        refresh(context, manager, appWidgetIds, R.layout.widget_onda);
     }
 
-    @Override public void onEnabled(Context context) { cachedIds = null; lastWidgetSignature = ""; }
-    @Override public void onDisabled(Context context) { cachedIds = null; lastWidgetSignature = ""; }
-    @Override public void onDeleted(Context context, int[] appWidgetIds) { cachedIds = null; }
+    @Override public void onEnabled(Context context) { forget(); }
+    @Override public void onDisabled(Context context) { forget(); }
+    @Override public void onDeleted(Context context, int[] appWidgetIds) { forget(); }
+
+    static void forget() { cachedIds = null; cachedLargeIds = null; lastWidgetSignature = ""; }
+
+    /** Pinta los widgets recién agregados con el último estado conocido del reproductor. */
+    static void refresh(Context context, AppWidgetManager manager, int[] appWidgetIds, int layout) {
+        forget();
+        for (int id : appWidgetIds) manager.updateAppWidget(id, build(context, null, false, layout));
+        OndaPlaybackService.requestWidgetRefresh(context);
+    }
 
     /** Lo invoca OndaPlaybackService ante cualquier cambio del reproductor. */
     static void pushUpdate(Context context, Player player, boolean liked) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = cachedIds;
         if (ids == null) ids = cachedIds = manager.getAppWidgetIds(new ComponentName(context, OndaWidgetProvider.class));
-        if (ids.length == 0) { lastWidgetSignature = ""; return; }
+        int[] largeIds = cachedLargeIds;
+        if (largeIds == null) largeIds = cachedLargeIds = manager.getAppWidgetIds(new ComponentName(context, OndaWidgetLargeProvider.class));
+        if (ids.length == 0 && largeIds.length == 0) { lastWidgetSignature = ""; return; }
         MediaItem item = player == null ? null : player.getCurrentMediaItem();
         MediaMetadata metadata = player == null ? null : player.getMediaMetadata();
         String signature = (item == null ? "" : item.mediaId) + "|" + (metadata == null ? "" : metadata.title) + "|" + (metadata == null ? "" : metadata.artist)
                 + "|" + (player == null ? Player.STATE_IDLE : player.getPlaybackState())
                 + "|" + (player != null && player.isPlaying()) + "|" + liked;
         if (signature.equals(lastWidgetSignature)) return;
-        RemoteViews views = build(context, player, liked);
-        for (int id : ids) manager.updateAppWidget(id, views);
+        if (ids.length > 0) {
+            RemoteViews views = build(context, player, liked, R.layout.widget_onda);
+            for (int id : ids) manager.updateAppWidget(id, views);
+        }
+        if (largeIds.length > 0) {
+            // Mismo índice de cara que el widget compacto (build ya alternó si cambió la canción).
+            RemoteViews large = buildFace(context, player, liked, R.layout.widget_onda_large, lastContentChild);
+            for (int id : largeIds) manager.updateAppWidget(id, large);
+        }
         lastWidgetSignature = signature;
     }
 
-    private static RemoteViews build(Context context, Player player, boolean liked) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_onda);
+    private static RemoteViews build(Context context, Player player, boolean liked, int layout) {
+        MediaItem current = player == null ? null : player.getCurrentMediaItem();
+        String currentId = current == null ? "" : current.mediaId;
+        // Alternar entre las dos caras: el flip anima el cambio de canción.
+        if (player != null && player.getMediaItemCount() > 0 && !currentId.equals(lastMediaId)) {
+            lastMediaId = currentId;
+            lastContentChild = 1 - lastContentChild;
+        }
+        return buildFace(context, player, liked, layout, lastContentChild);
+    }
+
+    private static RemoteViews buildFace(Context context, Player player, boolean liked, int layout, int face) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
         Intent open = new Intent(context, MainActivity.class);
         views.setOnClickPendingIntent(R.id.widget_root,
                 PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -92,13 +121,8 @@ public final class OndaWidgetProvider extends AppWidgetProvider {
 
         MediaItem item = player.getCurrentMediaItem();
         String mediaId = item == null ? "" : item.mediaId;
-        // Alternar entre las dos caras: el flip anima el cambio de canción.
-        if (!mediaId.equals(lastMediaId)) {
-            lastMediaId = mediaId;
-            lastContentChild = 1 - lastContentChild;
-        }
-        views.setDisplayedChild(R.id.widget_flipper, lastContentChild);
-        int i = lastContentChild;
+        views.setDisplayedChild(R.id.widget_flipper, face);
+        int i = face;
 
         MediaMetadata meta = player.getMediaMetadata();
         CharSequence title = meta.title != null && meta.title.length() > 0 ? meta.title : "ONDA";
@@ -118,6 +142,10 @@ public final class OndaWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(TOGGLE[i], service(context, ACTION_TOGGLE, 2));
         views.setOnClickPendingIntent(NEXT[i], service(context, ACTION_NEXT, 3));
         views.setOnClickPendingIntent(LIKE[i], service(context, ACTION_LIKE, 4));
+        if (layout == R.layout.widget_onda_large) {
+            views.setOnClickPendingIntent(OPEN[i], PendingIntent.getActivity(context, 5, new Intent(context, MainActivity.class),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
         return views;
     }
 

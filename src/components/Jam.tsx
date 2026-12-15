@@ -18,8 +18,10 @@ import { ensureUnrestrictedBackground } from "@/lib/download-background";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
-import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, MessageCircle, Music, Radio, Send, Users, X } from "lucide-react";
-import { usePlayer } from "@/hooks/player";
+import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, MessageCircle, Mic2, Music, Radio, Repeat2, Send, Users, X } from "lucide-react";
+import { usePlayer, usePlayerClock } from "@/hooks/player";
+import { useLiveLyric } from "@/lib/live-lyrics";
+import { nextTurnRequest, turnStillPending } from "@/lib/jam-turns";
 import {
   buildJamAppIntentUri,
   isAndroidBrowser,
@@ -85,6 +87,28 @@ interface JamMessageRow {
   byName: string;
   at: number;
   host?: boolean;
+}
+
+/** Letra en vivo para toda la sala: la misma línea para anfitrión e invitados. */
+function JamLyricStrip({ onClose }: { onClose: () => void }) {
+  const player = usePlayer();
+  const position = usePlayerClock(250);
+  const lyric = useLiveLyric(player.current, position, player.durationMs);
+  if (!player.current) return null;
+  return createPortal(
+    <div role="status" aria-live="polite" className="jam-lyric-strip pointer-events-auto fixed bottom-[calc(8.4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[55] w-[min(94vw,34rem)] -translate-x-1/2 rounded-3xl border border-white/10 bg-black/80 px-5 py-3 text-center shadow-2xl backdrop-blur-xl md:bottom-36">
+      <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+      {lyric.status === "ready" ? (
+        <>
+          <p key={lyric.current ?? ""} className="jam-lyric-strip__now text-lg font-black leading-tight text-white sm:text-xl">{lyric.current}</p>
+          {lyric.next && <p className="mt-1 truncate text-xs font-semibold text-white/45">{lyric.next}</p>}
+        </>
+      ) : (
+        <p className="text-sm font-bold text-white/60">{lyric.status === "loading" ? "Buscando la letra…" : lyric.status === "instrumental" ? "♪ Instrumental ♪" : "Letra no disponible"}</p>
+      )}
+    </div>,
+    document.body,
+  );
 }
 
 /** Chat de la sala: mensajes cortos entre anfitrión e invitados, encima de las barras del Jam. */
@@ -220,6 +244,11 @@ export default function JamManager({ me }: { me: SpUser }) {
   const [floating, setFloating] = useState<{ key: string; emoji: string; byName: string }[]>([]);
   const [messages, setMessages] = useState<JamMessageRow[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
+  const [lyricsOn, setLyricsOn] = useState(false);
+  const [turnMode, setTurnMode] = useState(false);
+  const servedTurnsRef = useRef<Set<string>>(new Set());
+  const pendingTurnKeyRef = useRef<string | null>(null);
+  const turnBusyRef = useRef(false);
   const [readMessageId, setReadMessageId] = useState<string | null>(null);
   const knownGuestsRef = useRef<Set<string> | null>(null);
   const [guestView, setGuestView] = useState<{ title: string; artist: string; positionMs: number } | null>(null);
@@ -382,6 +411,19 @@ export default function JamManager({ me }: { me: SpUser }) {
     >
       <MessageCircle className="h-3.5 w-3.5" />
       {unreadMessages > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-black text-black">{unreadMessages}</span>}
+    </button>
+  );
+
+  const lyricsButton = (
+    <button
+      type="button"
+      onClick={() => setLyricsOn((on) => !on)}
+      aria-pressed={lyricsOn}
+      aria-label={lyricsOn ? "Ocultar letra en vivo" : "Ver letra en vivo"}
+      title="Letra en vivo para toda la sala"
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-extrabold ${lyricsOn ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"}`}
+    >
+      <Mic2 className="h-3.5 w-3.5" />
     </button>
   );
 
@@ -904,6 +946,32 @@ export default function JamManager({ me }: { me: SpUser }) {
     }
   };
 
+  // Turnos: con el modo activo, el anfitrión encola sola la siguiente petición,
+  // una por persona y por ronda, cuando ya sonó la anterior.
+  useEffect(() => {
+    if (!turnMode || !jam || jam.role !== "host" || requests.length === 0 || turnBusyRef.current) return;
+    const p = playerRef.current;
+    const upcoming = p.queue.slice(p.queueIndex + 1).map((item) => item.key);
+    if (turnStillPending(pendingTurnKeyRef.current, upcoming)) return;
+    const pick = nextTurnRequest(requests, servedTurnsRef.current);
+    if (!pick) return;
+    turnBusyRef.current = true;
+    if (pick.newRound) servedTurnsRef.current = new Set();
+    void jamPost<{ ok: boolean; track?: Track }>({ action: "playRequest", code: jam.code, hostToken: jam.token, requestId: pick.request.id })
+      .then((data) => {
+        if (!data.ok || !data.track) return;
+        servedTurnsRef.current.add(pick.request.byName);
+        pendingTurnKeyRef.current = data.track.key;
+        const current = playerRef.current;
+        if (!current.current) current.play([data.track], 0, `jam:${jam.code}`);
+        else current.addToQueue(data.track);
+        current.flash(`Turno de ${pick.request.byName}: «${data.track.title}» suena a continuación`);
+        setRequests((list) => list.filter((request) => request.id !== pick.request.id));
+      })
+      .catch(() => undefined)
+      .finally(() => { turnBusyRef.current = false; });
+  }, [turnMode, jam, requests, player.queueIndex]);
+
   const dismissRequest = async (id: string) => {
     if (!jam || jam.role !== "host") return;
     try {
@@ -1063,6 +1131,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             <span className="hidden sm:inline">{copied ? "¡Copiado!" : "Invitar"}</span>
           </button>
           {chatButton}
+          {lyricsButton}
           <div className="flex shrink-0 items-center gap-0 rounded-full bg-white/5 px-0.5 py-0.5 sm:gap-0.5 sm:px-1">
             {JAM_REACTIONS.map((emoji, index) => (
               <button
@@ -1111,6 +1180,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             )}
           </span>
           {chatButton}
+          {lyricsButton}
           <div className="flex shrink-0 items-center gap-0 rounded-full bg-white/5 px-0.5 py-0.5 sm:gap-0.5 sm:px-1">
             {JAM_REACTIONS.map((emoji, index) => (
               <button
@@ -1139,6 +1209,7 @@ export default function JamManager({ me }: { me: SpUser }) {
         </div>
       )}
 
+      {jam && lyricsOn && !chatOpen && typeof document !== "undefined" && <JamLyricStrip onClose={() => setLyricsOn(false)} />}
       {jam && chatOpen && typeof document !== "undefined" && (
         <JamChatPanel
           messages={messages}
@@ -1240,6 +1311,22 @@ export default function JamManager({ me }: { me: SpUser }) {
                 >
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   {copied ? "¡Enlace copiado!" : "Copiar enlace de invitación"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTurnMode((on) => !on);
+                    servedTurnsRef.current = new Set();
+                    pendingTurnKeyRef.current = null;
+                  }}
+                  aria-pressed={turnMode}
+                  className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${turnMode ? "border-amber-300/50 bg-amber-400/15" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"}`}
+                >
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${turnMode ? "bg-amber-300 text-black" : "bg-white/10 text-white"}`}><Repeat2 className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-extrabold text-white">Turnos {turnMode ? "activados" : "desactivados"}</span>
+                    <span className="block text-[11px] leading-snug text-sub">Cada invitado pone una canción por ronda; las peticiones entran solas a la cola.</span>
+                  </span>
                 </button>
                 <JamRequestsPanel
                   requests={requests}

@@ -94,6 +94,13 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda" />
         </receiver>
 
+        <receiver android:name=".OndaWidgetLargeProvider" android:exported="true" android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_large" />
+        </receiver>
+
         <service android:name=".OndaPlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaLibraryService" />
