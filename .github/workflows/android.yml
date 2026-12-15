@@ -26,9 +26,11 @@ jobs:
       # the main backend unless a manual workflow run explicitly overrides it.
       ONDA_BACKEND_URL: ${{ inputs.backend_url || 'https://spotv3.vercel.app' }}
       # Código de versión creciente: cada build publicada actualiza a la anterior.
-      ONDA_VERSION_CODE: ${{ github.run_number + 100 }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
+      # Las expresiones de GitHub no suman: el código de versión se calcula en el shell.
+      - name: Código de versión
+        run: echo "ONDA_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -245,9 +247,9 @@ jobs:
       - name: Publicar Release con APK y manifiestos
         env:
           GH_TOKEN: ${{ github.token }}
-          CODE: ${{ github.run_number + 100 }}
         run: |
           set -euo pipefail
+          CODE=$((GITHUB_RUN_NUMBER + 100))
           gh release create "android-$CODE" update-feed/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
