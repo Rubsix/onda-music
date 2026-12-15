@@ -343,9 +343,9 @@ describe("WrappedStory interaction and global playback", () => {
     let overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
     expect(overview?.textContent).toContain("Toca para explorar");
     expect(overview?.dataset.playlistRank).toBe("0");
-    expect(overview?.querySelectorAll(".wrapped-playlist-picker__cover")).toHaveLength(5);
+    expect(overview?.querySelectorAll(".w26-playlists__cover")).toHaveLength(5);
     expect(overview?.textContent).toContain("1 Palabras que no encontraron voz");
-    expect(overview?.querySelector(".wrapped-playlist-picker__image")?.getAttribute("data-src"))
+    expect(overview?.querySelector(".w26-playlists__image")?.getAttribute("data-src"))
       .toBe("https://images.example.test/playlist-1.jpg");
 
     const coverLeft = (rank: number) => document.body.querySelector<HTMLElement>(`button[aria-label^="Explorar playlist TOP ${rank}:"]`)?.style.left;
@@ -355,7 +355,7 @@ describe("WrappedStory interaction and global playback", () => {
     overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
     expect(story.dataset.wrappedSlide).toBe("playlists");
     expect(overview?.dataset.playlistRank).toBe("1");
-    expect(overview?.querySelector(".wrapped-playlist-picker__cover.is-focus")?.getAttribute("aria-label")).toContain("Palabras que no encontraron voz");
+    expect(overview?.querySelector(".w26-playlists__cover.is-focus")?.getAttribute("aria-label")).toContain("Palabras que no encontraron voz");
     expect(overview?.textContent).toContain("9 reproducciones totales");
     // Las demás conservan su lado del collage: la TOP 2 (arriba a la derecha) sigue a la derecha.
     const aroundLeft = parseFloat(coverLeft(2) ?? "0");
@@ -558,8 +558,17 @@ describe("WrappedStory interaction and global playback", () => {
     expect(story.dataset.wrappedSlide).toBe("artist-intro");
     expect(story.textContent).toContain("Tuartistatop");
     expect(story.textContent).toContain("SOBRE DE TARJETAS");
+    expect(story.textContent).toContain("Desliza a la derecha para abrir");
 
-    await act(async () => click(nextSlide));
+    // El sobre se abre deslizando a la derecha; a la izquierda no hace nada.
+    const envelope = story.querySelector('[data-envelope="true"]')!;
+    await act(async () => swipe(envelope, 120, 20));
+    expect(story.dataset.wrappedSlide).toBe("artist-intro");
+    await act(async () => {
+      swipe(envelope, 60, 240);
+      // El navegador emite el clic sintético del gesto, que la historia se traga.
+      click(envelope);
+    });
     expect(story.dataset.wrappedSlide).toBe("artists");
     const carousel = story.querySelector<HTMLElement>('[data-testid="wrapped-artist-carousel"]');
     expect(carousel?.dataset.artistPage).toBe("0");
@@ -754,6 +763,7 @@ describe("WrappedStory interaction and global playback", () => {
     const firstGenre = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-genre-row-1"]');
     const secondGenre = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-genre-row-2"]');
     expect(firstGenre?.getAttribute("aria-pressed")).toBe("true");
+    expect(story.dataset.wrappedPalette).toBe("coral");
     expect(firstGenre?.className).toContain("pointer-events-auto");
     expect(secondGenre?.textContent).toContain("rock alternativo");
 
@@ -769,6 +779,8 @@ describe("WrappedStory interaction and global playback", () => {
     await act(async () => click(document.body.querySelector('[data-testid="wrapped-genre-row-2"]')));
     expect(playerMock.play).toHaveBeenLastCalledWith(genreQueue, 0, "wrapped:2026-09:ranking:genre:rock alternativo");
     expect(document.body.querySelector('[data-testid="wrapped-genre-row-2"]')?.getAttribute("aria-pressed")).toBe("true");
+    // Cada género pinta la lámina con su color: el primero en coral, el segundo en verde lima.
+    expect(story.dataset.wrappedPalette).toBe("lime");
 
     await act(async () => click(document.body.querySelector('[data-testid="wrapped-genre-row-1"]')));
     expect(playerMock.play).toHaveBeenLastCalledWith(genreQueue, 0, firstContext);

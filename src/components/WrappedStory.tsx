@@ -104,7 +104,7 @@ const PLAYLIST_OVERVIEW_SLOTS = [
   { x: 79, y: 64, s: 36, r: 0 },
 ];
 /* Al explorar, la elegida crece al centro. */
-const PLAYLIST_FOCUS_SLOT = { x: 52, y: 50, s: 60, r: 0 };
+const PLAYLIST_FOCUS_SLOT = { x: 50, y: 50, s: 60, r: 0 };
 
 /**
  * Las demás no saltan a casillas fijas: cada una conserva su dirección en el collage
@@ -158,7 +158,7 @@ function WrappedPlaylistSelector({
               aria-label={`Explorar playlist TOP ${index + 1}: ${playlist.name}`}
               aria-pressed={index === selectedIndex}
               onClick={() => onSelect(index === selectedIndex ? -1 : index)}
-              className={`wrapped-playlist-picker__cover w26-playlists__cover pointer-events-auto ${index === selectedIndex ? "is-focus" : ""}`}
+              className={`w26-playlists__cover pointer-events-auto ${index === selectedIndex ? "is-focus" : ""}`}
               style={{
                 left: `${slot.x}%`,
                 top: `${slot.y}%`,
@@ -167,7 +167,7 @@ function WrappedPlaylistSelector({
                 "--cover-i": index,
               } as CSSProperties}
             >
-              <Cover src={playlist.image} alt="" className="wrapped-playlist-picker__image h-full w-full" rounded="rounded-none" />
+              <Cover src={playlist.image} alt="" className="w26-playlists__image h-full w-full" rounded="rounded-none" />
             </button>
           );
         })}
@@ -214,36 +214,84 @@ function songScanPath(seed: number, cols: number, rows: number) {
  * Cuenta regresiva de canciones: una cuadrícula tenue de portadas de lo que
  * escuchaste; un foco las recorre y se detiene en la elegida, que crece al centro.
  */
-function WrappedSongScan({ images, chosenImage, seed }: { images: (string | null)[]; chosenImage: string | null; seed: number }) {
+/**
+ * Cuadrícula que «elige» la canción y luego hace zoom de cámara sobre la casilla elegida
+ * hasta que esa casilla ES la portada grande: no hay cambio de imagen, es el mismo elemento.
+ */
+function WrappedSongScan({ images, chosenImage, seed, zoom, hidden }: { images: (string | null)[]; chosenImage: string | null; seed: number; zoom: boolean; hidden?: boolean }) {
   const cols = 6;
   const rows = 9;
   const path = useMemo(() => songScanPath(seed, cols, rows), [seed]);
-  const [step, setStep] = useState(0);
+  // Si la lámina ya llega revelada (movimiento reducido), el foco aterriza al instante.
+  const [step, setStep] = useState(() => (zoom ? path.length - 1 : 0));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [camera, setCamera] = useState<{ x: number; y: number; k: number; ox: number; oy: number } | null>(null);
   useEffect(() => {
+    if (step >= path.length - 1) return;
     const timer = window.setInterval(() => setStep((current) => {
       if (current >= path.length - 1) window.clearInterval(timer);
       return Math.min(path.length - 1, current + 1);
-    }), 260);
+    }), 240);
     return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   const spot = path[step] ?? path[0];
   const landed = step === path.length - 1;
+  const target = path[path.length - 1];
+  const targetIndex = target.r * cols + target.c;
+  useLayoutEffect(() => {
+    if (!zoom || !landed) return;
+    const root = rootRef.current;
+    const grid = gridRef.current;
+    const tile = grid?.children[targetIndex] as HTMLElement | undefined;
+    if (!root || !grid || !tile || tile.offsetWidth === 0) return;
+    // Destino: el tamaño y la posición de la portada grande (60vw / 15.5rem, centrada a un 40 % de alto).
+    const rootBox = root.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const coverWidth = Math.min(window.innerWidth * 0.6, 15.5 * rem);
+    const ox = tile.offsetLeft + tile.offsetWidth / 2;
+    const oy = tile.offsetTop + tile.offsetHeight / 2;
+    const gridLeft = grid.offsetLeft;
+    const gridTop = grid.offsetTop;
+    setCamera({
+      k: coverWidth / tile.offsetWidth,
+      ox,
+      oy,
+      x: rootBox.width / 2 - (gridLeft + ox),
+      y: rootBox.height * 0.4 - (gridTop + oy),
+    });
+  }, [zoom, landed, targetIndex]);
   // Pocas miniaturas únicas: se decodifican una vez y se reutilizan en toda la cuadrícula.
   const pool = useMemo(() => [...new Set(images.map(wrappedThumb).filter(Boolean) as string[])].slice(0, 24), [images]);
   return (
-    <div aria-hidden="true" className="w26-scan" data-landed={landed ? "true" : "false"}>
-      <div className="w26-scan__grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+    <div
+      ref={rootRef}
+      aria-hidden="true"
+      className="w26-scan"
+      data-landed={landed ? "true" : "false"}
+      data-zoomed={camera ? "true" : "false"}
+      data-hidden={hidden ? "true" : "false"}
+    >
+      <div
+        ref={gridRef}
+        className="w26-scan__grid"
+        style={{
+          gridTemplateColumns: `repeat(${cols}, 1fr)`,
+          ...(camera ? { transformOrigin: `${camera.ox}px ${camera.oy}px`, transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.k})` } : null),
+        }}
+      >
         {Array.from({ length: cols * rows }, (_, index) => {
           const c = index % cols;
           const r = Math.floor(index / cols);
           const lit = Math.abs(c - spot.c) <= 1 && Math.abs(r - spot.r) <= 1;
-          const chosen = landed && c === spot.c && r === spot.r;
-          const isTarget = c === path[path.length - 1].c && r === path[path.length - 1].r;
-          // La casilla donde aterriza el foco guarda la portada de la canción elegida.
+          const isTarget = index === targetIndex;
+          const chosen = landed && isTarget;
+          // La casilla donde aterriza el foco guarda la portada de la canción elegida (a tamaño completo).
           const image = isTarget && chosenImage ? chosenImage : pool.length > 0 ? pool[(index * 5 + seed) % pool.length] : null;
           return (
             <span key={index} className={`w26-scan__tile ${lit ? "is-lit" : ""} ${chosen ? "is-chosen" : ""}`}>
-              {/* Imagen precargada (no diferida): el foco salta cada 300 ms y debe verse al instante. */}
+              {/* Imagen precargada (no diferida): el foco salta cada 240 ms y debe verse al instante. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {image ? <img src={image} alt="" decoding="async" draggable={false} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" /> : null}
             </span>
@@ -453,7 +501,7 @@ function wrappedStoryCardContent(
         label: `ONDA WRAPPED  ·  ${period}`,
         headline: "Tu artista top",
         subtitle: "Un sobre con tus cinco artistas más escuchados.",
-        details: ["Desliza para abrir", "Tarjetas n.º 1–5"],
+        details: ["Desliza a la derecha para abrir", "Tarjetas n.º 1–5"],
         accent: "#aaa0ff",
       };
     case "artist-count":
@@ -889,6 +937,9 @@ function WrappedThermal({ seed, playing }: { seed: string; playing: boolean }) {
   );
 }
 
+/** Color de la lámina de géneros según el género que suena (rojo, verde, violeta, turquesa…). */
+const GENRE_TONES: WrappedSlideDef["tone"][] = ["coral", "lime", "violet", "cyan", "coral"];
+
 /** Fondo de la lámina según su escena. */
 function WrappedScene({ scene, seed, photo, playing }: { scene: WrappedSceneKind; seed: string; photo?: string | null; playing: boolean }) {
   return (
@@ -997,7 +1048,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const artistDeckPressRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean; captured: boolean } | null>(null);
   const artistDeckClickTimerRef = useRef<number | null>(null);
   const suppressArtistDeckClickRef = useRef(false);
-  const albumCardPressRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const albumCardPressRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean; lastX?: number; lastY?: number } | null>(null);
   const albumDragClickUntilRef = useRef(0);
   const suppressClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
@@ -1236,8 +1287,12 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Opcional en navegadores de prueba. */ }
       }
     }
+    press.lastX = event.clientX;
+    press.lastY = event.clientY;
     if (!press.moved) return;
     const offset = Math.max(-170, Math.min(170, deltaX));
+    // Detrás asoma el disco al que vas: el siguiente si arrastras a la izquierda, el anterior a la derecha.
+    event.currentTarget.dataset.dragDir = offset < 0 ? "next" : "previous";
     event.currentTarget.style.setProperty("--crate-drag-x", `${offset}px`);
     event.currentTarget.style.setProperty("--crate-drag-r", `${(offset / 28).toFixed(2)}deg`);
   };
@@ -1249,14 +1304,18 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     albumCardPressRef.current = null;
     const element = event.currentTarget;
     delete element.dataset.dragging;
+    delete element.dataset.dragDir;
     element.style.setProperty("--crate-drag-x", "0px");
     element.style.setProperty("--crate-drag-r", "0deg");
     if (typeof element.releasePointerCapture === "function" && element.hasPointerCapture?.(event.pointerId)) {
       try { element.releasePointerCapture(event.pointerId); } catch { /* Ya liberado. */ }
     }
-    if (cancelled) return;
-    const deltaX = event.clientX - press.x;
-    const deltaY = event.clientY - press.y;
+    // Si el sistema cancela el gesto a mitad (algunos WebView), usa la última posición conocida.
+    if (cancelled && !press.moved) return;
+    const endX = cancelled ? press.lastX ?? press.x : event.clientX;
+    const endY = cancelled ? press.lastY ?? press.y : event.clientY;
+    const deltaX = endX - press.x;
+    const deltaY = endY - press.y;
     if (Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
       // Ignora el clic que el navegador genera al soltar un arrastre con ratón.
       albumDragClickUntilRef.current = Date.now() + 400;
@@ -1536,7 +1595,8 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     list.push({
       id: "genres",
       song: topN(2),
-      tone: "coral",
+      // Como en el video: cada género pinta la lámina (letras y manchas) con su propio color.
+      tone: GENRE_TONES[Math.max(0, genreRanking.genres.slice(0, 5).findIndex((genre) => genre.id === activeGenreId)) % GENRE_TONES.length],
       scene: "thermal",
       render: () => (
         <div className="wrapped-genre-list w26-list-wrap" data-testid="wrapped-genre-list">
@@ -1656,31 +1716,40 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         scene: rank === 1 ? "photo" : "thermal",
         photo: rank === 1 ? item.track.image : null,
         phases: rank === 1 ? [0, 1900, 3100] : [0, 1900],
-        render: (phase) => phase === 0 ? (
-          <WrappedSongScan images={scanImages} chosenImage={item.track.image} seed={rank * 13 + stats.uniqueTracks} />
-        ) : (
-          <div
-            role="button"
-            tabIndex={0}
-            data-wrapped-control="true"
-            aria-label={`Escuchar TOP ${rank}: ${item.track.title}`}
-            onClick={play}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                play();
-              }
-            }}
-            className={`wrapped-track-spotlight w26-center pointer-events-auto cursor-pointer ${rank === 1 && phase >= 2 ? "w26-bottom" : ""}`}
-          >
-            {(rank > 1 || phase === 1) && <Cover src={item.track.image} alt="" className="w26-cover w26-cover--picked" rounded="rounded-none" />}
-            {(rank > 1 || phase >= 2) && (
-              <>
-                <span className="wrapped-slide-kicker w26-text w26-text--xs">{rank === 1 ? "Tu top canción" : `N.º ${rank}`}</span>
-                <span className="w26-title block">{item.track.title}</span>
-                <span className="w26-text w26-text--xs block">{artistLine(item.track)}</span>
-                <span className="w26-text w26-text--xs w26-fade-late block">{fact}</span>
-              </>
+        // Una sola escena continua: la cuadrícula elige, la cámara hace zoom a la casilla y esa casilla queda como portada.
+        render: (phase) => (
+          <div className="w26-pick">
+            <WrappedSongScan
+              images={scanImages}
+              chosenImage={item.track.image}
+              seed={rank * 13 + stats.uniqueTracks}
+              zoom={phase >= 1}
+              hidden={rank === 1 && phase >= 2}
+            />
+            {phase >= 1 && (
+              <div
+                role="button"
+                tabIndex={0}
+                data-wrapped-control="true"
+                aria-label={`Escuchar TOP ${rank}: ${item.track.title}`}
+                onClick={play}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    play();
+                  }
+                }}
+                className={`wrapped-track-spotlight w26-pick__info pointer-events-auto cursor-pointer ${rank === 1 && phase >= 2 ? "w26-pick__info--bottom" : ""}`}
+              >
+                {(rank > 1 || phase >= 2) && (
+                  <>
+                    <span className="wrapped-slide-kicker w26-text w26-text--xs">{rank === 1 ? "Tu top canción" : `N.º ${rank}`}</span>
+                    <span className="w26-title block">{item.track.title}</span>
+                    <span className="w26-text w26-text--xs block">{artistLine(item.track)}</span>
+                    <span className="w26-text w26-text--xs w26-fade-late block">{fact}</span>
+                  </>
+                )}
+              </div>
             )}
           </div>
         ),
@@ -1846,6 +1915,16 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
               : crateNote;
       }
       // Ciclo continuo, como en el video: caja → n.º 5 … n.º 1 → caja otra vez (y al revés).
+      // Lo que asoma detrás del disco: el siguiente (izquierda) o el anterior (derecha), en ciclo.
+      const crateItemAt = (step: number) => {
+        const wrapped = step > rankedAlbums.length - 1 ? -1 : step < -1 ? rankedAlbums.length - 1 : step;
+        return wrapped < 0 ? null : rankedAlbums[rankedAlbums.length - 1 - wrapped] ?? null;
+      };
+      const nextCrateItem = crateItemAt(crateStep + 1);
+      const previousCrateItem = crateItemAt(crateStep - 1);
+      const crateFace = (album: (typeof rankedAlbums)[number] | null) => album
+        ? <Cover src={album.image} alt="" className="h-full w-full" rounded="rounded-none" />
+        : <span className="w26-crate__vortex"><span>{crateYear}</span></span>;
       const moveCrate = (direction: 1 | -1) => {
         let target = crateStep + direction;
         if (target > rankedAlbums.length - 1) target = -1;
@@ -1878,17 +1957,17 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
               <span className="w26-crate__sleeve w26-crate__sleeve--3" aria-hidden="true" />
               <span className="w26-crate__sleeve w26-crate__sleeve--2" aria-hidden="true" />
               <span className="w26-crate__sleeve w26-crate__sleeve--1" aria-hidden="true" />
+              <span aria-hidden="true" className={`w26-crate__under w26-crate__under--next ${nextCrateItem ? "" : "w26-crate__under--box"}`}>{crateFace(nextCrateItem)}</span>
+              <span aria-hidden="true" className={`w26-crate__under w26-crate__under--previous ${previousCrateItem ? "" : "w26-crate__under--box"}`}>{crateFace(previousCrateItem)}</span>
               {crateAlbum ? (
-                <button
+                <div
                   key={crateAlbum.id}
-                  type="button"
-                  data-wrapped-control="true"
-                  aria-label={crateRank > 1 ? `Sacar el siguiente disco de la caja: TOP ${crateRank - 1}` : "Guardar los discos y volver a empezar"}
-                  onClick={() => { if (Date.now() >= albumDragClickUntilRef.current) moveCrate(1); }}
+                  role="img"
+                  aria-label={`Portada de ${crateAlbum.name}`}
                   className="w26-crate__record pointer-events-auto"
                 >
                   <Cover src={crateAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" />
-                </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -2017,7 +2096,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
               <div className="wrapped-artist-envelope__brand" aria-hidden="true"><span>ONDA</span><span>WRAPPED{annual ? periodLabel : ""}</span></div>
               <div className="wrapped-artist-envelope__footer"><span>SOBRE DE TARJETAS</span><span>N.º 1–5</span></div>
             </div>
-            <p className="wrapped-artist-envelope__hint">Desliza para abrir<br /><span>*momento ASMR*</span></p>
+            <p className="wrapped-artist-envelope__hint">Desliza a la derecha para abrir<br /><span>*momento ASMR*</span></p>
           </div>
         ),
       });
@@ -2360,6 +2439,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       if (envelopeOpening) return;
       setEnvelopeOpening(true);
       window.setTimeout(() => {
+        storyContentRef.current?.style.setProperty("--wrapped-tear", "0");
         setEnvelopeOpening(false);
         setSlideMotion({ axis, direction });
         setSlide(target);
@@ -2548,12 +2628,14 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     const deltaX = event.clientX - press.x;
     const deltaY = event.clientY - press.y;
     if (Math.abs(deltaX) > 14 || Math.abs(deltaY) > 14) press.moved = true;
-    // La lámina sigue al dedo (con resistencia) y el sobre se va rasgando al subir.
+    // El sobre se rasga siguiendo el dedo hacia la derecha, como en el video.
+    if (!rankingOpen && active.id === "artist-intro" && Math.abs(deltaX) > Math.abs(deltaY)) {
+      storyContentRef.current?.style.setProperty("--wrapped-tear", String(Math.max(0, Math.min(1, deltaX / 180))));
+      return;
+    }
+    // La lámina sigue al dedo (con resistencia).
     if (!rankingOpen && Math.abs(deltaY) > Math.abs(deltaX)) {
       storyContentRef.current?.style.setProperty("--wrapped-drag-y", `${Math.max(-140, Math.min(140, deltaY)) * 0.45}px`);
-      if (active.id === "artist-intro") {
-        storyContentRef.current?.style.setProperty("--wrapped-tear", String(Math.max(0, Math.min(1, -deltaY / 160))));
-      }
     }
   };
   const resetDragFollow = () => {
@@ -2577,6 +2659,13 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       suppressNextClick();
       const playlistCount = Math.min(5, stats.rankings.playlists.length);
       setPlaylistPickerIndex((current) => Math.max(-1, Math.min(playlistCount - 1, current + (deltaX < 0 ? 1 : -1))));
+      return;
+    }
+    if (horizontalSwipe && active.id === "artist-intro" && deltaX > 0) {
+      suppressNextClick();
+      // La tira sigue despegada desde donde la dejó el dedo y sale volando.
+      storyContentRef.current?.style.setProperty("--wrapped-tear", "1");
+      navigateSlide(1, "x");
       return;
     }
     if (horizontalSwipe) return;

@@ -2432,3 +2432,71 @@
 .w26-crate-slide[data-dragging="true"] :is(.w26-crate__record, .w26-crate__front) { transition: none; }
 .w26-crate-slide { cursor: grab; }
 .w26-crate-slide[data-dragging="true"] { cursor: grabbing; }
+
+/* =====================================================================
+   Correcciones tras revisar el video: playlists cuadradas y centradas,
+   caja de álbumes con el siguiente disco asomando, géneros por color.
+   ===================================================================== */
+/* Playlists: el centrado vive en el transform y nada lo pisa (sin :hover/:active). */
+.w26-playlists__cover,
+.w26-playlists__cover:hover,
+.w26-playlists__cover:active,
+.w26-playlists__cover:focus { transform: translate(-50%, -50%); border: 0; border-radius: 0; outline: none; }
+.w26-playlists__cover { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.w26-playlists__cover img, .w26-playlists__cover > * { border-radius: 0 !important; }
+.w26-playlists__cover:focus-visible { outline: 2px solid var(--wrapped-accent); outline-offset: 3px; }
+/* Álbumes: el disco de detrás asoma por arriba a la derecha (spoiler) y, al arrastrar,
+   se revela el que corresponde a la dirección. */
+.w26-crate-slide { touch-action: none; }
+.w26-crate__under {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #1b1a2e;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55);
+  filter: brightness(.62);
+  transform: translate(7%, -7%) rotate(4deg) scale(.93);
+  transition: transform 260ms cubic-bezier(.2, .8, .2, 1), filter 260ms ease, opacity 200ms ease;
+}
+.w26-crate__under--box { border: 3px solid #f1eff6; }
+.w26-crate__under--previous { opacity: 0; transform: translate(-7%, -7%) rotate(-4deg) scale(.93); }
+.w26-crate-slide[data-drag-dir="next"] .w26-crate__under--next { filter: brightness(.9); transform: scale(.97); }
+.w26-crate-slide[data-drag-dir="previous"] .w26-crate__under--previous { opacity: 1; filter: brightness(.9); transform: scale(.97); }
+.w26-crate-slide[data-drag-dir="previous"] .w26-crate__under--next { opacity: 0; }
+.w26-crate__record { cursor: grab; }
+/* Géneros: las manchas térmicas toman el color del género activo y cambian con suavidad. */
+.wrapped-story-root[data-wrapped-slide="genres"] .w26-thermal__blob { transition: filter 700ms ease; }
+.wrapped-story-root[data-wrapped-slide="genres"][data-wrapped-palette="lime"] .w26-thermal__blob { filter: hue-rotate(70deg) saturate(1.1); }
+.wrapped-story-root[data-wrapped-slide="genres"][data-wrapped-palette="violet"] .w26-thermal__blob { filter: hue-rotate(200deg); }
+.wrapped-story-root[data-wrapped-slide="genres"][data-wrapped-palette="cyan"] .w26-thermal__blob { filter: hue-rotate(150deg); }
+.wrapped-story-root .wrapped-genre-ranking-row { transition: color 500ms ease, border-color 500ms ease; }
+/* Canciones: zoom de cámara continuo sobre la casilla elegida (la casilla termina siendo la portada). */
+.w26-pick { position: absolute; inset: 0; }
+.w26-scan__grid { transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); will-change: transform; }
+.w26-scan { transition: background-color 700ms ease 300ms, opacity 500ms ease; }
+.w26-scan[data-zoomed="true"] { background-color: transparent; }
+.w26-scan[data-landed="true"] .w26-scan__tile.is-chosen { transform: scale(1.25); transition-duration: 380ms; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.w26-scan[data-zoomed="true"] .w26-scan__tile:not(.is-chosen) { opacity: 0; transition-duration: 600ms; }
+.w26-scan[data-zoomed="true"] .w26-scan__tile.is-chosen { transform: none; transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); }
+.w26-scan[data-hidden="true"] { opacity: 0; }
+.w26-pick__info {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  top: calc(40% + min(30vw, 7.75rem) + 1.1rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .3rem;
+  text-align: center;
+  animation: w26-rise 600ms 650ms cubic-bezier(.2, .8, .2, 1) both;
+}
+.w26-pick__info--bottom { top: auto; bottom: max(7rem, calc(env(safe-area-inset-bottom) + 6rem)); animation-delay: 0ms; }
+/* Sobre: la tira se despega de izquierda a derecha siguiendo el dedo. */
+.wrapped-artist-envelope__tear {
+  transform-origin: 0% 100%;
+  transform: translateX(calc(var(--wrapped-tear, 0) * 34%)) translateY(calc(var(--wrapped-tear, 0) * -18px)) rotate(calc(var(--wrapped-tear, 0) * -9deg));
+  transition: transform 120ms linear;
+}
+.wrapped-artist-envelope { transform: rotate(calc(var(--wrapped-tear, 0) * 2deg)); }
+@keyframes wrapped-tear-off { from { transform: translateX(calc(var(--wrapped-tear, 0) * 34%)) translateY(calc(var(--wrapped-tear, 0) * -18px)) rotate(calc(var(--wrapped-tear, 0) * -9deg)); } to { transform: translate(120%, -160%) rotate(-24deg); opacity: 0; } }

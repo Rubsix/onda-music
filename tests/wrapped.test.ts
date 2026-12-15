@@ -215,7 +215,11 @@ describe("Wrapped mensual: integración visual", () => {
     expect(css).toContain(".w26-playlists__cover");
     // Canciones: cuadrícula de portadas que elige cada puesto; álbumes: caja de discos.
     expect(story).toContain("function WrappedSongScan");
-    expect(story).toContain("<WrappedSongScan images={scanImages} chosenImage={item.track.image}");
+    expect(story).toContain("chosenImage={item.track.image}");
+    expect(story).toContain("zoom={phase >= 1}");
+    expect(story).toContain("GENRE_TONES[");
+    expect(story).toContain('active.id === "artist-intro" && deltaX > 0');
+    expect(story).toContain('dataset.dragDir');
     expect(story).toContain('className="w26-crate"');
     expect(css).toContain("@keyframes w26-record-out");
     expect(css).toContain(".w26-neon__ring");
