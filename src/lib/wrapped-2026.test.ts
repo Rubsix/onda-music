@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ListeningEntry } from "@/lib/listening-history";
 import type { Track } from "@/lib/types";
-import { entriesInPeriod, introTrack, listeningPlace, listeningReceipt, soundStatus, timeMachine, wrappedPeriod, yearAsBook } from "@/lib/wrapped-2026";
+import { entriesInPeriod, introTrack, listeningPlace, listeningReceipt, soundStatus, timeMachine, wrappedPeriod, yearAsBook, yearCalendar, monthlySoundtrack } from "@/lib/wrapped-2026";
 
 const track = (key: string, artist: string, album = "Álbum"): Track => ({
   key, spotifyId: key, uri: `spotify:track:${key}`, title: `Canción ${key}`,
@@ -113,5 +113,39 @@ describe("datos de álbum", () => {
       { id: "3", playedAt: 80 * day, track: track("a") },
     ];
     expect(albumFacts(entries, "disco")).toEqual({ minutes: 6, days: 2, months: 2, peakDay: 40 * day, peakDayPlays: 2 });
+  });
+});
+
+describe("solo en el Wrapped anual", () => {
+  it("arma el calendario del año con días activos, mejor día y racha", () => {
+    const calendar = yearCalendar([
+      { date: "2026-01-01", plays: 2 },
+      { date: "2026-01-02", plays: 5 },
+      { date: "2026-01-03", plays: 1 },
+      { date: "2026-03-10", plays: 3 },
+      { date: "2025-12-31", plays: 40 },
+    ], 2026, new Date(2026, 11, 31, 12).getTime());
+    expect(calendar.months).toHaveLength(12);
+    expect(calendar.months[1].days).toHaveLength(28);
+    expect(calendar.months[0].days.slice(0, 3)).toEqual([2, 5, 1]);
+    expect(calendar.activeDays).toBe(4);
+    expect(calendar.best).toEqual({ date: "2026-01-02", plays: 5 });
+    expect(calendar.longestStreak).toBe(3);
+    expect(calendar.elapsedDays).toBe(365);
+  });
+
+  it("elige la canción de cada mes y deja en silencio los meses vacíos", () => {
+    const song = (key: string) => track(key, "Artista");
+    const soundtrack = monthlySoundtrack({
+      days: [],
+      months: [
+        { month: "2026-02", plays: 9, tracks: [{ track: song("a"), plays: 2 }, { track: song("b"), plays: 7 }] },
+        { month: "2025-02", plays: 50, tracks: [{ track: song("z"), plays: 50 }] },
+      ],
+    }, 2026);
+    expect(soundtrack).toHaveLength(12);
+    expect(soundtrack[1]).toMatchObject({ month: "2026-02", label: "febrero", plays: 9, trackPlays: 7 });
+    expect(soundtrack[1].track?.key).toBe("b");
+    expect(soundtrack[0].track).toBeNull();
   });
 });

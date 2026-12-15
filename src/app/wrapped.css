@@ -2500,3 +2500,155 @@
 }
 .wrapped-artist-envelope { transform: rotate(calc(var(--wrapped-tear, 0) * 2deg)); }
 @keyframes wrapped-tear-off { from { transform: translateX(calc(var(--wrapped-tear, 0) * 34%)) translateY(calc(var(--wrapped-tear, 0) * -18px)) rotate(calc(var(--wrapped-tear, 0) * -9deg)); } to { transform: translate(120%, -160%) rotate(-24deg); opacity: 0; } }
+/* Top canciones: el bloque de texto ocupa el ancho entre márgenes (el ancho fijo del spotlight lo corría a la derecha). */
+.wrapped-story-root .w26-pick__info.wrapped-track-spotlight { width: auto; max-width: none; margin: 0 auto; }
+
+/* ---------- Sobre: rasgado real de izquierda a derecha ---------- */
+.w26-env { position: relative; --t: var(--wrapped-tear, 0); }
+.wrapped-artist-envelope__tear { display: none; }
+.w26-env__strip {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 9%;
+  pointer-events: none;
+  background: linear-gradient(90deg, #d8ffff, #fff 40%, #c9b8ff 70%, #f5d8ad);
+  box-shadow: 0 2px 0 rgba(15, 15, 20, .18);
+  /* Borde inferior dentado, como una tira perforada. */
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 72% no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) bottom / 14px 28% repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% 72% no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) bottom / 14px 28% repeat-x;
+}
+/* La parte aún pegada empieza donde va el dedo. */
+.w26-env__strip--stuck { clip-path: inset(0 0 0 calc(var(--t) * 100%)); }
+/* La parte arrancada se dobla hacia arriba desde su extremo izquierdo. */
+.w26-env__strip--torn {
+  clip-path: inset(-40% calc((1 - var(--t)) * 100%) -40% 0);
+  transform-origin: calc(var(--t) * 100%) 100%;
+  transform: translateY(calc(var(--t) * -10px)) rotate(calc(var(--t) * -7deg));
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35));
+}
+/* Debajo de lo rasgado se abre la ranura oscura del sobre. */
+.w26-env__slit {
+  position: absolute;
+  z-index: 3;
+  top: 7%;
+  left: 0;
+  width: calc(var(--t) * 100%);
+  height: 3.5%;
+  background: linear-gradient(180deg, rgba(20, 16, 40, .85), rgba(20, 16, 40, .25));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6);
+}
+.w26-env__strip, .w26-env__slit { transition: clip-path 90ms linear, transform 90ms linear, width 90ms linear; }
+/* El dedo ya no mueve el sobre entero. */
+.wrapped-artist-envelope { transform: none; }
+/* Al soltar: la tira termina de arrancarse y sale volando, el sobre baja y asoman las tarjetas. */
+.wrapped-artist-envelope-wrap[data-opening="true"] .w26-env { --t: 1; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .w26-env__strip--torn { animation: w26-strip-fly 560ms 120ms cubic-bezier(.4, 0, .8, .4) both; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .w26-env__strip--stuck { opacity: 0; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .w26-env { animation: w26-env-drop 620ms 260ms cubic-bezier(.5, 0, .7, .4) both; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope { animation: none; }
+@keyframes w26-strip-fly { from { transform: translateY(-10px) rotate(-7deg); opacity: 1; } to { transform: translate(70%, -260%) rotate(-30deg); opacity: 0; } }
+@keyframes w26-env-drop { to { transform: translateY(48vh) rotate(3deg); opacity: .15; } }
+.wrapped-artist-envelope-peek { z-index: 0; }
+.w26-env { z-index: 1; }
+.wrapped-artist-envelope-wrap[data-opening="true"] .wrapped-artist-envelope__hint { animation: w26-hint-out 180ms ease both; }
+@keyframes w26-hint-out { to { opacity: 0; transform: translateY(8px); } }
+.w26-env__strip--torn { transform: translateY(calc(var(--t) * -14px)) rotate(calc(var(--t) * -8deg)); }
+
+/* =====================================================================
+   Solo en el Wrapped anual: el año enorme, el calendario de luces,
+   la banda sonora mes a mes y los créditos finales.
+   ===================================================================== */
+.w26-year { display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; }
+.w26-year__number {
+  font-size: clamp(6rem, 34vw, 11rem);
+  font-weight: 900;
+  line-height: .85;
+  letter-spacing: -.06em;
+  color: transparent;
+  background: linear-gradient(100deg, #c8f26b 0%, #7fe6df 30%, #aea0ff 55%, #f4877b 80%, #c8f26b 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+          background-clip: text;
+  filter: drop-shadow(0 10px 40px rgba(174, 160, 255, .45));
+  animation: w26-year-in 1100ms cubic-bezier(.2, .9, .2, 1) both, w26-year-shine 3.6s 600ms ease-in-out infinite;
+}
+@keyframes w26-year-in { from { opacity: 0; transform: scale(1.6); letter-spacing: .1em; filter: blur(12px); } to { opacity: 1; transform: none; } }
+@keyframes w26-year-shine { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+.w26-year .w26-text { animation: w26-rise 600ms 700ms both; }
+
+/* Calendario: 12 filas de días que se encienden mes a mes. */
+.w26-cal { display: flex; width: min(100%, 24rem); flex-direction: column; align-items: center; gap: 1rem; text-align: center; }
+.w26-cal__grid { display: flex; width: 100%; flex-direction: column; gap: clamp(3px, .9vw, 5px); }
+.w26-cal__row { display: grid; grid-template-columns: 1rem repeat(31, 1fr); align-items: center; gap: clamp(1.5px, .55vw, 3px); }
+.w26-cal__label { color: rgba(255, 255, 255, .55); font-size: .62rem; font-weight: 700; }
+.w26-cal__dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .09);
+  animation: w26-dot-on 420ms calc(var(--row-i) * 110ms) ease-out both;
+}
+.w26-cal__dot[data-level="1"] { --dot: color-mix(in srgb, var(--wrapped-accent) 40%, #1c1b1f); }
+.w26-cal__dot[data-level="2"] { --dot: color-mix(in srgb, var(--wrapped-accent) 62%, #1c1b1f); }
+.w26-cal__dot[data-level="3"] { --dot: color-mix(in srgb, var(--wrapped-accent) 82%, #1c1b1f); }
+.w26-cal__dot[data-level="4"] { --dot: var(--wrapped-accent); box-shadow: 0 0 6px var(--wrapped-accent); }
+.w26-cal__dot:not([data-level="0"]) { background: var(--dot); }
+@keyframes w26-dot-on { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+.w26-cal[data-callouts="true"] .w26-cal__dot.is-best { animation: w26-best 1.2s ease-in-out infinite; background: #fff; box-shadow: 0 0 0 2px var(--wrapped-accent), 0 0 14px #fff; }
+@keyframes w26-best { 50% { transform: scale(1.9); } }
+.w26-cal__count { margin: 0; color: rgba(255, 255, 255, .85); font-size: .95rem; }
+.w26-cal__count strong { display: block; color: var(--wrapped-accent); font-size: clamp(3rem, 15vw, 4.6rem); font-weight: 900; line-height: 1; letter-spacing: -.04em; }
+.w26-cal__callouts { display: flex; flex-direction: column; gap: .45rem; }
+.w26-cal__callouts p { margin: 0; color: rgba(255, 255, 255, .82); font-size: .85rem; animation: w26-rise 520ms both; }
+.w26-cal__callouts p:nth-child(2) { animation-delay: 220ms; }
+.w26-cal__callouts strong { color: var(--wrapped-accent); }
+
+/* Banda sonora: 12 portadas que se voltean una por una. */
+.w26-months { display: flex; width: min(100%, 23rem); flex-direction: column; align-items: center; gap: .9rem; text-align: center; }
+.w26-months__grid { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: clamp(7px, 2.4vw, 12px); margin: 0; padding: 0; list-style: none; perspective: 900px; }
+.w26-months__grid li { animation: w26-month-flip 620ms calc(var(--month-i) * 120ms) cubic-bezier(.2, .9, .3, 1.15) both; }
+@keyframes w26-month-flip { from { opacity: 0; transform: rotateY(-95deg) scale(.8); } to { opacity: 1; transform: none; } }
+.w26-months__tile { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; padding: 0; border: 0; background: rgba(255, 255, 255, .06); cursor: pointer; }
+.w26-months__cover { width: 100%; height: 100%; object-fit: cover; }
+.w26-months__label {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: .9rem .4rem .3rem;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .8));
+  color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-align: left; text-transform: uppercase;
+}
+.w26-months__tile.is-silent { display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, .2); background: transparent; cursor: default; }
+.w26-months__tile.is-silent .w26-months__label { background: none; color: rgba(255, 255, 255, .4); }
+.w26-months__tile.is-peak { z-index: 1; outline: 3px solid var(--wrapped-accent); outline-offset: 2px; animation: w26-peak 1.6s 1.8s ease-in-out infinite; }
+@keyframes w26-peak { 50% { transform: scale(1.06); box-shadow: 0 0 28px color-mix(in srgb, var(--wrapped-accent) 60%, transparent); } }
+.w26-months__note { margin: 0; animation: w26-rise 600ms 1.6s both; }
+.w26-months__note strong { color: var(--wrapped-accent); }
+
+/* Créditos finales: suben solos como al final de una película. */
+.w26-credits {
+  position: absolute; inset: 0; overflow: hidden;
+  -webkit-mask: linear-gradient(transparent 0, #000 22%, #000 78%, transparent 100%);
+          mask: linear-gradient(transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+.w26-credits__roll {
+  position: absolute; left: 0; right: 0; top: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 1.6rem;
+  padding: 0 1.5rem; text-align: center;
+  animation: w26-credits-roll 26s linear both;
+}
+@keyframes w26-credits-roll { to { transform: translateY(calc(-100% - 100vh)); } }
+.w26-credits__presents { margin: 0; color: rgba(255, 255, 255, .6); font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; }
+.w26-credits__title { margin: -1rem 0 1rem; color: var(--wrapped-accent); font-size: clamp(2.6rem, 13vw, 4rem); font-weight: 900; letter-spacing: -.04em; }
+.w26-credits__block { display: flex; flex-direction: column; gap: .2rem; }
+.w26-credits__role { margin: 0 0 .2rem; color: rgba(255, 255, 255, .55); font-size: .68rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; }
+.w26-credits__name { margin: 0; color: #fff; font-size: 1.15rem; font-weight: 600; }
+.w26-credits__end { margin: 3rem 0 0; color: #fff; font-size: 2.4rem; font-style: italic; font-weight: 800; }
+.w26-credits__next { margin: -1rem 0 0; color: var(--wrapped-accent); font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) {
+  .w26-credits { -webkit-mask: none; mask: none; overflow-y: auto; }
+  .w26-credits__roll { position: static; padding: 6rem 1.5rem; animation: none; }
+}
+
+/* El anual se distingue también en la línea de progreso: un degradado iridiscente. */
+.wrapped-story-root--annual .w26-progress span,
+.wrapped-story-root--annual .w26-progress::after { background: linear-gradient(90deg, #c8f26b, #7fe6df, #aea0ff, #f4877b); }

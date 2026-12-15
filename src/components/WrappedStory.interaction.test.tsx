@@ -407,6 +407,22 @@ describe("WrappedStory interaction and global playback", () => {
     content = story?.querySelector<HTMLElement>("[data-wrapped-story-content]");
     expect(content?.dataset.transitionDirection).toBe("back");
     expect(story?.dataset.wrappedSlide).toBe("intro");
+
+    // Solo el anual cierra con créditos de película antes del «Uf, qué año».
+    let guard = 0;
+    while (story?.dataset.wrappedSlide !== "year-credits" && guard < 40) {
+      await act(async () => click(document.body.querySelector('button[aria-label="Siguiente lámina"]')));
+      guard += 1;
+    }
+    expect(story?.dataset.wrappedSlide).toBe("year-credits");
+    const credits = story?.querySelector('[data-testid="wrapped-year-credits"]');
+    expect(credits?.textContent).toContain("ONDA presenta");
+    expect(credits?.textContent).toContain("Protagonista");
+    expect(credits?.textContent).toContain("Mes estelar");
+    expect(credits?.textContent).toContain("Continuará en 2027");
+    await act(async () => click(document.body.querySelector('button[aria-label="Siguiente lámina"]')));
+    expect(story?.dataset.wrappedSlide).toBe("outro");
+    expect(story?.textContent).toContain("Uf, qué año");
   });
 
   it("opens TOP 20, keeps categories inside the viewport, and plays ranked songs globally", async () => {

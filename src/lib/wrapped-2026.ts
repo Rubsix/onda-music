@@ -386,3 +386,70 @@ export function trackPeakDay(entries: readonly ListeningEntry[], trackKey: strin
   for (const day of days.values()) if (!peak || day.plays > peak.plays) peak = day;
   return peak;
 }
+
+/* ---------------- Solo en el Wrapped anual ---------------- */
+
+const MONTH_NAMES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+export interface YearCalendar {
+  /** Reproducciones por día, una fila por mes (enero → diciembre). */
+  months: { label: string; days: number[] }[];
+  activeDays: number;
+  /** Días del año transcurridos hasta hoy (o 365/366 si el año ya terminó). */
+  elapsedDays: number;
+  maxPlays: number;
+  best: { date: string; plays: number } | null;
+  /** Racha más larga de días seguidos con música. */
+  longestStreak: number;
+}
+
+/** El año día por día, a partir de los conteos diarios del archivo de escucha. */
+export function yearCalendar(days: { date: string; plays: number }[], year: number, now = Date.now()): YearCalendar {
+  const byDate = new Map<string, number>();
+  for (const day of days) {
+    if (day.date.startsWith(`${year}-`) && day.plays > 0) byDate.set(day.date, (byDate.get(day.date) ?? 0) + day.plays);
+  }
+  const months = MONTH_NAMES_ES.map((label, monthIndex) => {
+    const length = new Date(year, monthIndex + 1, 0).getDate();
+    return {
+      label,
+      days: Array.from({ length }, (_, dayIndex) => byDate.get(`${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(dayIndex + 1).padStart(2, "0")}`) ?? 0),
+    };
+  });
+  let maxPlays = 0;
+  let best: YearCalendar["best"] = null;
+  let streak = 0;
+  let longestStreak = 0;
+  months.forEach((month, monthIndex) => month.days.forEach((plays, dayIndex) => {
+    if (plays > maxPlays) {
+      maxPlays = plays;
+      best = { date: `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(dayIndex + 1).padStart(2, "0")}`, plays };
+    }
+    streak = plays > 0 ? streak + 1 : 0;
+    longestStreak = Math.max(longestStreak, streak);
+  }));
+  const yearStart = new Date(year, 0, 1).getTime();
+  const yearEnd = new Date(year + 1, 0, 1).getTime();
+  const totalDays = Math.round((yearEnd - yearStart) / 86_400_000);
+  const elapsedDays = Math.max(1, Math.min(totalDays, Math.ceil((Math.min(now, yearEnd) - yearStart) / 86_400_000)));
+  return { months, activeDays: byDate.size, elapsedDays, maxPlays, best, longestStreak };
+}
+
+export interface MonthSoundtrack {
+  month: string;
+  label: string;
+  plays: number;
+  track: Track | null;
+  trackPlays: number;
+}
+
+/** La canción más escuchada de cada mes del año (los doce, aunque alguno quede en silencio). */
+export function monthlySoundtrack(archive: ListeningArchiveSnapshot, year: number): MonthSoundtrack[] {
+  return MONTH_NAMES_ES.map((label, index) => {
+    const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const month = archive.months.find((candidate) => candidate.month === key);
+    let best: { track: Track; plays: number } | null = null;
+    for (const item of month?.tracks ?? []) if (!best || item.plays > best.plays) best = item;
+    return { month: key, label, plays: Math.max(0, month?.plays ?? 0), track: best?.track ?? null, trackPlays: best?.plays ?? 0 };
+  });
+}

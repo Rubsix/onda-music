@@ -27,6 +27,7 @@ import { useListeningArchive } from "@/lib/listening-archive";
 import {
   entriesInPeriod, hourLabel, introTrack as findIntroTrack, listeningPlace, listeningReceipt, soundStatus as findSoundStatus,
   albumFacts, artistCardStats, firstPlayOf, musicalAge, trackPeakDay, timeMachine as buildTimeMachine, wrappedPeriod, type ListeningReceipt,
+  monthlySoundtrack, yearCalendar,
 } from "@/lib/wrapped-2026";
 import { sharePngImage } from "@/lib/share-image";
 import { useReleaseYears } from "@/lib/release-years";
@@ -1071,6 +1072,9 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const relationship = useMemo(() => findSoundStatus(periodEntries, periodDays), [periodEntries, periodDays]);
   const place = useMemo(() => listeningPlace(genreRanking.genres), [genreRanking.genres]);
   const pastYears = useMemo(() => annual ? buildTimeMachine(listeningArchive, stats.year) : [], [annual, listeningArchive, stats]);
+  // Solo en el anual: el año día por día y la canción de cada mes.
+  const calendar = useMemo(() => "year" in stats ? yearCalendar(listeningArchive.days, stats.year) : null, [listeningArchive, stats]);
+  const soundtrack = useMemo(() => "year" in stats ? monthlySoundtrack(listeningArchive, stats.year) : [], [listeningArchive, stats]);
   const ageTracks = useMemo(() => stats.topTracks.map((item) => item.track), [stats.topTracks]);
   const releaseYears = useReleaseYears(ageTracks);
   const musicAgeInfo = useMemo(() => musicalAge(
@@ -1486,7 +1490,8 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       song: topN(0),
       tone: "violet",
       scene: "waves",
-      phases: [0, 700, 2200, 4000],
+      // El anual tiene una fase más: el año entero, enorme, antes de la cuenta.
+      phases: annual ? [0, 700, 2200, 3900, 6300] : [0, 700, 2200, 4000],
       holdMs: 700,
       render: (phase) => phase === 0 ? (
         <span className="w26-ring" aria-hidden="true" />
@@ -1494,6 +1499,12 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         <span className="w26-logo"><AudioLines aria-hidden="true" /><span>ONDA</span></span>
       ) : phase === 2 ? (
         <p className="w26-hello">Prepárate{firstName ? `, ${firstName}` : ""}</p>
+      ) : annual && phase === 3 ? (
+        <div className="w26-year" data-testid="wrapped-annual-year">
+          <span className="w26-year__number" aria-hidden="true">{periodLabel}</span>
+          <p className="w26-text w26-text--sm">12 meses. Una sola historia.</p>
+          <p className="sr-only">Tu año {periodLabel} en música</p>
+        </div>
       ) : (
         <div className="w26-center" data-testid={annual ? "wrapped-annual-intro" : "wrapped-monthly-intro"}>
           <p className="w26-intro-count"><WrappedCountUp value={stats.totalPlays} durationMs={1300} /></p>
@@ -1554,6 +1565,45 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         </div>
       ),
     });
+
+    /* ---------- 3b. Solo anual: el año día por día ---------- */
+    if (calendar && calendar.activeDays > 0) {
+      const bestDate = calendar.best ? new Date(`${calendar.best.date}T12:00:00`).toLocaleDateString("es-CO", { day: "numeric", month: "long" }) : null;
+      const bestKey = calendar.best?.date ?? "";
+      list.push({
+        id: "year-calendar",
+        song: topN(2),
+        tone: "lime",
+        scene: "dark",
+        phases: [0, 1900, 4600],
+        holdMs: 1800,
+        render: (phase) => phase === 0 ? (
+          <W26Lead title="Tu año, día por día" subtitle="Cada luz es un día en que sonó tu música." />
+        ) : (
+          <div className="w26-cal" data-testid="wrapped-year-calendar" data-callouts={phase >= 2 ? "true" : "false"}>
+            <div className="w26-cal__grid" aria-hidden="true">
+              {calendar.months.map((month, monthIndex) => (
+                <div key={month.label} className="w26-cal__row" style={{ "--row-i": monthIndex } as CSSProperties}>
+                  <span className="w26-cal__label">{month.label.slice(0, 1).toUpperCase()}</span>
+                  {month.days.map((plays, dayIndex) => {
+                    const key = `${periodLabel}-${String(monthIndex + 1).padStart(2, "0")}-${String(dayIndex + 1).padStart(2, "0")}`;
+                    const level = plays === 0 ? 0 : Math.max(1, Math.ceil((plays / Math.max(1, calendar.maxPlays)) * 4));
+                    return <span key={dayIndex} className={`w26-cal__dot ${key === bestKey ? "is-best" : ""}`} data-level={level} />;
+                  })}
+                </div>
+              ))}
+            </div>
+            <p className="w26-cal__count"><strong><WrappedCountUp value={calendar.activeDays} durationMs={1400} /></strong> de {calendar.elapsedDays} días tuvieron música</p>
+            {phase >= 2 && (
+              <div className="w26-cal__callouts">
+                {calendar.longestStreak > 1 && <p><strong>{calendar.longestStreak} días seguidos</strong> fue tu racha más larga.</p>}
+                {bestDate && calendar.best && <p>El <strong>{bestDate}</strong> fue tu día más musical: {calendar.best.plays.toLocaleString("es-CO")} canciones.</p>}
+              </div>
+            )}
+          </div>
+        ),
+      });
+    }
 
     /* ---------- 4. Edad musical ---------- */
     if (musicAgeInfo) {
@@ -1794,6 +1844,51 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
           </div>
         ),
       });
+      /* Solo anual: la banda sonora del año, una canción por mes. */
+      const heardMonths = soundtrack.filter((month) => month.track);
+      if (heardMonths.length >= 2) {
+        const peak = soundtrack.reduce((bestMonth, month) => month.plays > bestMonth.plays ? month : bestMonth, soundtrack[0]);
+        list.push({
+          id: "year-soundtrack",
+          song: peak.track ?? topN(0),
+          tone: "violet",
+          scene: "violet",
+          phases: [0, 1800],
+          holdMs: 2400,
+          render: (phase) => phase === 0 ? (
+            <W26Lead title="Cada mes tuvo su canción" subtitle="Esta es la banda sonora de tu año." />
+          ) : (
+            <div className="w26-months" data-testid="wrapped-year-soundtrack">
+              <p className="wrapped-slide-kicker w26-heading">Tu año en 12 canciones</p>
+              <ol className="w26-months__grid">
+                {soundtrack.map((month, index) => (
+                  <li key={month.month} style={{ "--month-i": index } as CSSProperties}>
+                    {month.track ? (
+                      <button
+                        type="button"
+                        data-wrapped-control="true"
+                        aria-label={`Escuchar la canción de ${month.label}: ${month.track.title}`}
+                        onClick={() => month.track && playWrappedTracks([month.track], 0, "ranking")}
+                        className={`w26-months__tile pointer-events-auto ${month.month === peak.month ? "is-peak" : ""}`}
+                      >
+                        <Cover src={month.track.image} alt="" className="w26-months__cover" rounded="rounded-none" />
+                        <span className="w26-months__label">{month.label.slice(0, 3)}</span>
+                      </button>
+                    ) : (
+                      <span className="w26-months__tile is-silent"><span className="w26-months__label">{month.label.slice(0, 3)}</span></span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {peak.track && (
+                <p className="w26-text w26-text--xs w26-months__note">
+                  Tu mes más musical fue <strong>{peak.label}</strong>, y sonó sobre todo «{peak.track.title}».
+                </p>
+              )}
+            </div>
+          ),
+        });
+      }
       list.push({
         id: "songs-playlist",
         song: topN(0),
@@ -2090,11 +2185,16 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
                 </span>
               ))}
             </div>
+            <div className="w26-env">
             <div data-envelope="true" className="wrapped-artist-envelope" aria-label={`ONDA Wrapped ${periodLabel}: sobre de tarjetas de artistas`}>
-              <span className="wrapped-artist-envelope__tear" aria-hidden="true" />
+              <span className="w26-env__slit" aria-hidden="true" />
               <div className="wrapped-artist-envelope__title">Tu<br />artista<br />top</div>
               <div className="wrapped-artist-envelope__brand" aria-hidden="true"><span>ONDA</span><span>WRAPPED{annual ? periodLabel : ""}</span></div>
               <div className="wrapped-artist-envelope__footer"><span>SOBRE DE TARJETAS</span><span>N.º 1–5</span></div>
+            </div>
+            {/* La tira se rasga de izquierda a derecha: lo que el dedo ya pasó se levanta, el resto sigue pegado. */}
+            <span className="w26-env__strip w26-env__strip--stuck" aria-hidden="true" />
+            <span className="w26-env__strip w26-env__strip--torn" aria-hidden="true" />
             </div>
             <p className="wrapped-artist-envelope__hint">Desliza a la derecha para abrir<br /><span>*momento ASMR*</span></p>
           </div>
@@ -2303,6 +2403,45 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       });
     }
 
+    /* ---------- 12b. Solo anual: créditos finales ---------- */
+    if ("year" in stats && stats.topArtists[0]) {
+      const credits: { role: string; names: string[] }[] = [
+        { role: "Protagonista", names: [stats.topArtists[0].name] },
+        { role: "Reparto", names: stats.topArtists.slice(1, 5).map((artist) => artist.name) },
+        { role: "Tema principal", names: topTrack ? [`«${topTrack.track.title}» · ${artistLine(topTrack.track)}`] : [] },
+        { role: "Banda sonora", names: stats.topTracks.slice(1, 5).map((item) => `«${item.track.title}»`) },
+        { role: "Álbum del año", names: stats.topAlbums[0] ? [stats.topAlbums[0].name] : [] },
+        { role: "Género", names: genreRanking.genres[0] ? [sentenceCase(genreRanking.genres[0].name)] : [] },
+        { role: "Duración", names: [`${stats.totalMinutes.toLocaleString("es-CO")} minutos`] },
+        { role: "Días de rodaje", names: [`${(calendar?.activeDays || stats.activeDays).toLocaleString("es-CO")} días`] },
+        { role: "Mes estelar", names: stats.bestMonth ? [sentenceCase(stats.bestMonth.monthLabel)] : [] },
+        { role: "Filmado en", names: place ? [`${place.city}, ${place.country}`] : [] },
+      ].filter((credit) => credit.names.length > 0);
+      list.push({
+        id: "year-credits",
+        song: topN(0),
+        tone: "violet",
+        scene: "dark",
+        holdMs: 9000,
+        render: () => (
+          <div className="w26-credits" data-testid="wrapped-year-credits">
+            <div className="w26-credits__roll">
+              <p className="w26-credits__presents">ONDA presenta</p>
+              <h2 className="w26-credits__title">Tu {periodLabel}</h2>
+              {credits.map((credit) => (
+                <div key={credit.role} className="w26-credits__block">
+                  <p className="w26-credits__role">{credit.role}</p>
+                  {credit.names.map((name) => <p key={name} className="w26-credits__name">{name}</p>)}
+                </div>
+              ))}
+              <p className="w26-credits__end">Fin.</p>
+              <p className="w26-credits__next">Continuará en {stats.year + 1}</p>
+            </div>
+          </div>
+        ),
+      });
+    }
+
     /* ---------- 13. Cierre ---------- */
     list.push({
       id: "outro",
@@ -2397,6 +2536,8 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     relationship,
     place,
     pastYears,
+    calendar,
+    soundtrack,
     timeYearIndex,
     playlistPickerIndex,
     top30Tracks,
