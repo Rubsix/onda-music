@@ -59,6 +59,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -78,6 +79,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private static final SessionCommand COMMAND_NOTIFICATION_REPEAT = new SessionCommand(ACTION_NOTIFICATION_REPEAT, android.os.Bundle.EMPTY);
     private static final SessionCommand COMMAND_NOTIFICATION_NEXT = new SessionCommand(ACTION_NOTIFICATION_NEXT, android.os.Bundle.EMPTY);
     private static final SessionCommand COMMAND_NOTIFICATION_LIKE = new SessionCommand(ACTION_NOTIFICATION_LIKE, android.os.Bundle.EMPTY);
+    /* Android Auto: alternar entre portada y letra. */
+    private static final String ACTION_CAR_LYRICS = "app.onda.music.CAR_LYRICS";
+    private static final SessionCommand COMMAND_CAR_LYRICS = new SessionCommand(ACTION_CAR_LYRICS, android.os.Bundle.EMPTY);
+    private static final String ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead";
+    private static final int AUTO_RECENT_LIMIT = 40;
     private static final long JAM_HEARTBEAT_INTERVAL_MS = 1_500L;
     // Match Jam's six-hour server lifetime; MediaSessionService defaults to only 10 minutes after pause.
     private static final long JAM_FOREGROUND_TIMEOUT_MS = 6L * 60L * 60L * 1_000L;
@@ -87,6 +93,35 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private static final int MAX_SILENT_READY_RECOVERIES_PER_TRACK = 2;
     static OndaPlaybackService instance;
     private MediaLibrarySession session;
+    /** Lo que ve la sesión: anterior/siguiente fijos, letra en Android Auto y cola de ONDA. */
+    private CarSessionPlayer sessionPlayer;
+    private final CarSessionPlayer.Hooks carHooks = new CarSessionPlayer.Hooks() {
+        @Override public void next() { try { control("next", 0, ""); } catch (Exception ignored) { /* sin cola */ } }
+        @Override public void previous() { try { control("previous", 0, ""); } catch (Exception ignored) { /* sin cola */ } }
+        @Nullable @Override public MediaMetadata metadataOverride(@Nullable MediaItem current) {
+            if (!carLyricsActive() || current == null || lyricsMetadata == null || !current.mediaId.equals(lyricsMetadataKey)) return null;
+            return lyricsMetadata;
+        }
+        @Override public boolean setQueueFromController(List<MediaItem> items, int startIndex, long startPositionMs) {
+            return queueFromCar(items, startIndex, startPositionMs);
+        }
+    };
+    /* Letra en Android Auto (estado en el hilo principal). */
+    private int carControllers;
+    private boolean carLyrics;
+    private String lyricsKey = "";
+    @Nullable private CarLyrics lyricsData;
+    private boolean lyricsLoading;
+    @Nullable private android.graphics.Bitmap lyricsCover;
+    private String lyricsShownState = "";
+    @Nullable private MediaMetadata lyricsMetadata;
+    private String lyricsMetadataKey = "";
+    private int lyricsRenderSeq;
+    private final ExecutorService lyricsExecutor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "onda-car-lyrics");
+        thread.setDaemon(true);
+        return thread;
+    });
     private ExoPlayer player;
     private ExoPlayer secondary;
     private PlayerContext playerContext, secondaryContext;
@@ -261,11 +296,32 @@ public final class OndaPlaybackService extends MediaLibraryService {
                         if (!getPackageName().equals(controller.getPackageName()) && !controller.isTrusted()) return MediaSession.ConnectionResult.reject();
                         SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                                 .add(COMMAND_NOTIFICATION_SHUFFLE).add(COMMAND_NOTIFICATION_REPEAT)
-                                .add(COMMAND_NOTIFICATION_NEXT).add(COMMAND_NOTIFICATION_LIKE).build();
+                                .add(COMMAND_NOTIFICATION_NEXT).add(COMMAND_NOTIFICATION_LIKE).add(COMMAND_CAR_LYRICS).build();
+                        if (ANDROID_AUTO_PACKAGE.equals(controller.getPackageName())) {
+                            carControllers++;
+                            handler.post(OndaPlaybackService.this::refreshCarLyrics);
+                        }
                         return new MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession, controller)
                                 .setAvailableSessionCommands(commands)
                                 .setMediaButtonPreferences(notificationButtonPreferences())
                                 .build();
+                    }
+                    @Override public void onDisconnected(@NonNull MediaSession mediaSession, @NonNull MediaSession.ControllerInfo controller) {
+                        if (ANDROID_AUTO_PACKAGE.equals(controller.getPackageName())) {
+                            carControllers = Math.max(0, carControllers - 1);
+                            handler.post(OndaPlaybackService.this::refreshCarLyrics);
+                        }
+                    }
+                    /* ---- Android Auto: busqueda (tambien por voz) ---- */
+                    @NonNull @Override public ListenableFuture<LibraryResult<Void>> onSearch(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @NonNull String query, @Nullable MediaLibraryService.LibraryParams params) {
+                        int count = autoSearch(query).size();
+                        librarySession.notifySearchResultChanged(browser, query, count, params);
+                        return Futures.immediateFuture(LibraryResult.ofVoid());
+                    }
+                    @NonNull @Override public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetSearchResult(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @NonNull String query, int page, int pageSize, @Nullable MediaLibraryService.LibraryParams params) {
+                        List<MediaItem> results = new ArrayList<>();
+                        for (JSONObject track : autoSearch(query)) results.add(autoTrackItem(track));
+                        return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(results), params));
                     }
                     /* ---- Android Auto: arbol de navegacion ---- */
                     @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession librarySession, @NonNull MediaSession.ControllerInfo browser, @Nullable MediaLibraryService.LibraryParams params) {
@@ -281,7 +337,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     }
                     @NonNull @Override public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession mediaSession, @NonNull MediaSession.ControllerInfo controller, @NonNull List<MediaItem> mediaItems) {
                         List<MediaItem> resolved = new ArrayList<>();
-                        for (MediaItem requested : mediaItems) resolved.add(resolveAutoItem(requested));
+                        for (MediaItem requested : mediaItems) resolved.addAll(resolveAutoItems(requested));
                         return Futures.immediateFuture(resolved);
                     }
                     @NonNull @Override public ListenableFuture<SessionResult> onCustomCommand(@NonNull MediaSession mediaSession,
@@ -296,6 +352,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
                                 control("next", 0, "");
                             } else if (ACTION_NOTIFICATION_LIKE.equals(command.customAction)) {
                                 toggleCurrentLikeFromNotification();
+                            } else if (ACTION_CAR_LYRICS.equals(command.customAction)) {
+                                carLyrics = !carLyrics;
+                                prefs.edit().putBoolean("carLyrics", carLyrics).apply();
+                                updateMediaButtonPreferences();
+                                refreshCarLyrics();
                             } else {
                                 return MediaLibrarySession.Callback.super.onCustomCommand(mediaSession, controller, command, args);
                             }
@@ -305,7 +366,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
                         }
                     }
                 };
-        session = new MediaLibrarySession.Builder(this, player, callback).setSessionActivity(activity)
+        carLyrics = prefs.getBoolean("carLyrics", false);
+        sessionPlayer = new CarSessionPlayer(player, carHooks);
+        session = new MediaLibrarySession.Builder(this, sessionPlayer, callback).setSessionActivity(activity)
                 .setMediaButtonPreferences(notificationButtonPreferences()).build();
         restoreQueue();
         warmRestored();
@@ -475,6 +538,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     handler.post(() -> { if (player != null && itemKey.equals(currentTrackKey()) && player.hasNextMediaItem()) player.seekToNextMediaItem(); });
                 }
                 updateMediaButtonPreferences();
+                rememberAutoRecent();
+                refreshCarLyrics();
                 save(false);
             }
             @Override public void onPlaybackStateChanged(int state) {
@@ -613,20 +678,18 @@ public final class OndaPlaybackService extends MediaLibraryService {
         CommandButton repeat = new CommandButton.Builder(repeatIcon).setDisplayName(repeatLabel)
                 .setSessionCommand(COMMAND_NOTIFICATION_REPEAT)
                 .setSlots(new int[] { CommandButton.SLOT_OVERFLOW, CommandButton.SLOT_FORWARD_SECONDARY }).build();
-        // Keep a custom next action in the primary forward slot. Media3 may omit its
-        // native next command when the timeline reports no forward item, which makes
-        // Android System UI hide the control even though ONDA can handle "next" itself.
-        CommandButton next = new CommandButton.Builder(CommandButton.ICON_NEXT)
-                .setDisplayName(getString(R.string.widget_next))
-                .setSessionCommand(COMMAND_NOTIFICATION_NEXT)
-                .setSlots(new int[] { CommandButton.SLOT_FORWARD }).build();
+        // Anterior/siguiente nativos están siempre disponibles (CarSessionPlayer): así los
+        // botones no cambian de sitio en Android Auto ni en la notificación, haya o no
+        // internet o una canción siguiente en la cola.
         boolean liked = isTrackLiked(currentTrackKey());
         CommandButton like = new CommandButton.Builder(liked ? CommandButton.ICON_HEART_FILLED : CommandButton.ICON_HEART_UNFILLED)
                 .setDisplayName(getString(liked ? R.string.notification_unlike : R.string.notification_like))
                 .setSessionCommand(COMMAND_NOTIFICATION_LIKE).setSlots(new int[] { CommandButton.SLOT_OVERFLOW }).build();
-        // Android phone controls expose two overflow slots alongside previous/play/next.
-        // Keep shuffle/repeat in overflow; Like remains available as an extra action.
-        return java.util.Arrays.asList(shuffle, repeat, next, like);
+        CommandButton lyrics = new CommandButton.Builder(carLyrics ? CommandButton.ICON_SUBTITLES : CommandButton.ICON_SUBTITLES_OFF)
+                .setDisplayName(carLyrics ? "Ver portada" : "Ver letra")
+                .setSessionCommand(COMMAND_CAR_LYRICS).setSlots(new int[] { CommandButton.SLOT_OVERFLOW }).build();
+        // Siempre los mismos cuatro y en el mismo orden: solo cambia el icono.
+        return java.util.Arrays.asList(shuffle, repeat, like, lyrics);
     }
     private void updateMediaButtonPreferences() {
         if (session != null) session.setMediaButtonPreferences(notificationButtonPreferences());
@@ -658,8 +721,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
         String key = track.optString("key");
         resolver.tracks.put(key, track);
         Bundle extras = new Bundle(); extras.putString("track", track.toString());
+        if (track.optBoolean("explicit", false)) extras.putLong(androidx.media3.session.MediaConstants.EXTRAS_KEY_IS_EXPLICIT, 1L);
         String title = track.optString("title");
         MediaMetadata.Builder metadata = new MediaMetadata.Builder().setTitle(title).setDisplayTitle(title).setArtist(SongResolver.artist(track)).setExtras(extras);
+        // Con la duración en los metadatos, Android Auto muestra la barra de progreso desde el primer segundo.
+        long durationMs = track.optLong("durationMs", 0);
+        if (durationMs > 0) metadata.setDurationMs(durationMs);
         JSONObject album = track.optJSONObject("album");
         if (album != null && !album.optString("name").isEmpty()) metadata.setAlbumTitle(album.optString("name"));
         String image = track.optString("image");
@@ -673,11 +740,105 @@ public final class OndaPlaybackService extends MediaLibraryService {
         return result;
     }
 
+    /* ---------------- Android Auto: letra en la portada ---------------- */
+    private boolean carLyricsActive() { return carLyrics && carControllers > 0; }
+
+    /** Al cambiar de canción, activar/desactivar el modo letra o conectarse Android Auto. */
+    private void refreshCarLyrics() {
+        if (!carLyricsActive()) {
+            lyricsKey = ""; lyricsData = null; lyricsLoading = false; lyricsCover = null; lyricsShownState = "";
+            if (lyricsMetadata != null) {
+                lyricsMetadata = null; lyricsMetadataKey = "";
+                if (sessionPlayer != null) sessionPlayer.dispatchMetadataChanged();
+            }
+            return;
+        }
+        JSONObject track = currentTrackCopy();
+        String key = track == null ? "" : track.optString("key");
+        if (key.equals(lyricsKey)) { lyricsShownState = ""; carLyricsTick(); return; }
+        lyricsKey = key; lyricsData = null; lyricsCover = null; lyricsShownState = "";
+        if (track == null) return;
+        lyricsLoading = true;
+        String backend = resolver.backend;
+        carLyricsTick();
+        lyricsExecutor.execute(() -> {
+            CarLyrics stored = CarLyrics.load(this, key);
+            CarLyrics result = stored;
+            if (stored == null || stored.shouldRetry(System.currentTimeMillis())) {
+                CarLyrics fetched = CarLyrics.fetch(backend, track);
+                if (fetched != null) { CarLyrics.save(this, key, fetched); result = fetched; }
+            }
+            android.graphics.Bitmap cover = CarLyricsArt.loadCover(track.optString("image"));
+            CarLyrics finalResult = result;
+            handler.post(() -> {
+                if (!key.equals(lyricsKey)) return;
+                lyricsData = finalResult; lyricsCover = cover; lyricsLoading = false; lyricsShownState = "";
+                carLyricsTick();
+            });
+        });
+    }
+
+    private boolean hasInternet() {
+        try {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.Network network = manager == null ? null : manager.getActiveNetwork();
+            android.net.NetworkCapabilities caps = network == null ? null : manager.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (RuntimeException error) { return true; }
+    }
+
+    /** Cada tic: si cambió el verso, redibuja la portada con letra. */
+    private void carLyricsTick() {
+        if (!carLyricsActive() || lyricsKey.isEmpty() || player == null) return;
+        MediaItem item = player.getCurrentMediaItem();
+        if (item == null || !lyricsKey.equals(item.mediaId)) return;
+        long position = Math.max(0, player.getCurrentPosition());
+        long duration = player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration();
+        CarLyrics lyrics = lyricsData;
+        String state;
+        String previous = null, current = null, next = null, status = null;
+        if (lyricsLoading) {
+            state = "loading"; status = "Buscando la letra…";
+        } else if (lyrics == null || lyrics.isEmpty()) {
+            state = "none";
+            status = lyrics == null && !hasInternet() ? "Letra no disponible sin conexión" : "Letra no disponible";
+        } else {
+            int index = lyrics.indexAt(position, duration);
+            state = "line:" + index;
+            if (index < 0) { current = "♪"; next = lyrics.words[0]; }
+            else {
+                current = lyrics.words[index];
+                if (index > 0) previous = lyrics.words[index - 1];
+                if (index + 1 < lyrics.words.length) next = lyrics.words[index + 1];
+            }
+        }
+        if (state.equals(lyricsShownState)) return;
+        lyricsShownState = state;
+        int seq = ++lyricsRenderSeq;
+        String key = lyricsKey;
+        MediaMetadata base = item.mediaMetadata;
+        String title = base.title == null ? "" : base.title.toString();
+        String artist = base.artist == null ? "" : base.artist.toString();
+        android.graphics.Bitmap cover = lyricsCover;
+        String fPrevious = previous, fCurrent = current, fNext = next, fStatus = status;
+        lyricsExecutor.execute(() -> {
+            byte[] art = CarLyricsArt.render(cover, fPrevious, fCurrent, fNext, fStatus, title, artist);
+            handler.post(() -> {
+                if (seq != lyricsRenderSeq || !key.equals(lyricsKey) || !carLyricsActive()) return;
+                lyricsMetadata = base.buildUpon().setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setArtworkUri(null).build();
+                lyricsMetadataKey = key;
+                if (sessionPlayer != null) sessionPlayer.dispatchMetadataChanged();
+            });
+        });
+    }
+
     /* ---------------- Android Auto: navegacion ---------------- */
     private static final String AUTO_ROOT = "onda.root";
     private static final String AUTO_QUEUE = "onda.queue";
     private static final String AUTO_DOWNLOADS = "onda.downloads";
     private static final String AUTO_TRACK_PREFIX = "onda.track.";
+    private static final String AUTO_RECENT = "onda.recent";
+    private static final String AUTO_SHUFFLE_DOWNLOADS = "onda.shuffle.downloads";
 
     private MediaItem autoNode(String id, String title) {
         return new MediaItem.Builder().setMediaId(id)
@@ -687,18 +848,97 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
     private MediaItem autoTrackItem(JSONObject track) {
         String image = track.optString("image");
-        return new MediaItem.Builder().setMediaId(AUTO_TRACK_PREFIX + track.optString("key"))
-                .setMediaMetadata(new MediaMetadata.Builder().setTitle(track.optString("title"))
-                        .setArtist(SongResolver.artist(track))
-                        .setArtworkUri(image.startsWith("https://") ? Uri.parse(image) : null)
+        Bundle extras = new Bundle();
+        // Icono de «descargada» en Android Auto: se sabe qué suena sin conexión.
+        if (DownloadStore.completedFile(this, track.optString("key")) != null)
+            extras.putLong(androidx.media3.session.MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS, 2L);
+        if (track.optBoolean("explicit", false)) extras.putLong(androidx.media3.session.MediaConstants.EXTRAS_KEY_IS_EXPLICIT, 1L);
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder().setTitle(track.optString("title"))
+                .setArtist(SongResolver.artist(track))
+                .setArtworkUri(image.startsWith("https://") ? Uri.parse(image) : null)
+                .setIsBrowsable(false).setIsPlayable(true).setExtras(extras);
+        long durationMs = track.optLong("durationMs", 0);
+        if (durationMs > 0) metadata.setDurationMs(durationMs);
+        return new MediaItem.Builder().setMediaId(AUTO_TRACK_PREFIX + track.optString("key")).setMediaMetadata(metadata.build()).build();
+    }
+    private MediaItem autoShuffleItem(int count) {
+        return new MediaItem.Builder().setMediaId(AUTO_SHUFFLE_DOWNLOADS)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle("Aleatorio: tus descargas")
+                        .setArtist(count + (count == 1 ? " canción · funciona sin conexión" : " canciones · funciona sin conexión"))
                         .setIsBrowsable(false).setIsPlayable(true).build())
                 .build();
+    }
+    private List<JSONObject> completedDownloads() {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray records = DownloadStore.list(this);
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject record = records.optJSONObject(i);
+            if (record == null || !"completed".equals(record.optString("status"))) continue;
+            JSONObject track = record.optJSONObject("track");
+            if (track != null && !track.optString("key").isEmpty()) out.add(track);
+        }
+        return out;
+    }
+    private List<JSONObject> autoRecent() {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            JSONArray stored = new JSONArray(prefs.getString("autoRecent", "[]"));
+            for (int i = 0; i < stored.length(); i++) {
+                JSONObject track = stored.optJSONObject(i);
+                if (track != null && !track.optString("key").isEmpty()) out.add(track);
+            }
+        } catch (Exception ignored) { /* lista dañada: empieza de cero */ }
+        return out;
+    }
+    /** «Escuchado recientemente» de Android Auto: las últimas canciones que sonaron, sin duplicados. */
+    private void rememberAutoRecent() {
+        JSONObject current = currentTrackCopy();
+        if (current == null || isUntrackedContext(contextId)) return;
+        String key = current.optString("key");
+        JSONArray next = new JSONArray();
+        next.put(current);
+        for (JSONObject track : autoRecent()) {
+            if (next.length() >= AUTO_RECENT_LIMIT) break;
+            if (!key.equals(track.optString("key"))) next.put(track);
+        }
+        prefs.edit().putString("autoRecent", next.toString()).apply();
+    }
+    private static boolean isUntrackedContext(String context) {
+        return context != null && (context.startsWith("home-blind-duel:") || context.startsWith("wrapped:")
+                || "mix-preview".equals(context) || "explore".equals(context));
+    }
+    private static String normalizeForSearch(String value) {
+        String plain = java.text.Normalizer.normalize(value == null ? "" : value, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return plain.toLowerCase(Locale.ROOT).trim();
+    }
+    /** Busca en lo que hay en el teléfono (descargas, recientes, cola): funciona sin conexión. */
+    private List<JSONObject> autoSearch(String query) {
+        String needle = normalizeForSearch(query);
+        java.util.LinkedHashMap<String, JSONObject> found = new java.util.LinkedHashMap<>();
+        List<JSONObject> pool = new ArrayList<>(completedDownloads());
+        pool.addAll(autoRecent());
+        pool.addAll(queue);
+        for (JSONObject track : pool) {
+            String key = track.optString("key");
+            if (key.isEmpty() || found.containsKey(key)) continue;
+            String haystack = normalizeForSearch(track.optString("title") + " " + SongResolver.artist(track));
+            JSONObject album = track.optJSONObject("album");
+            if (album != null) haystack += " " + normalizeForSearch(album.optString("name"));
+            if (needle.isEmpty() || haystack.contains(needle)) found.put(key, track);
+            if (found.size() >= 100) break;
+        }
+        return new ArrayList<>(found.values());
     }
     private List<MediaItem> autoChildren(String parentId) {
         List<MediaItem> out = new ArrayList<>();
         if (AUTO_ROOT.equals(parentId)) {
             if (!queue.isEmpty()) out.add(autoNode(AUTO_QUEUE, "Cola actual"));
+            if (!autoRecent().isEmpty()) out.add(autoNode(AUTO_RECENT, "Escuchado recientemente"));
             out.add(autoNode(AUTO_DOWNLOADS, "Descargas"));
+            return out;
+        }
+        if (AUTO_RECENT.equals(parentId)) {
+            for (JSONObject track : autoRecent()) out.add(autoTrackItem(track));
             return out;
         }
         if (AUTO_QUEUE.equals(parentId)) {
@@ -706,18 +946,15 @@ public final class OndaPlaybackService extends MediaLibraryService {
             return out;
         }
         if (AUTO_DOWNLOADS.equals(parentId)) {
-            JSONArray records = DownloadStore.list(this);
-            for (int i = 0; i < records.length(); i++) {
-                JSONObject record = records.optJSONObject(i);
-                if (record == null || !"completed".equals(record.optString("status"))) continue;
-                JSONObject track = record.optJSONObject("track");
-                if (track != null && !track.optString("key").isEmpty()) out.add(autoTrackItem(track));
-            }
+            List<JSONObject> downloads = completedDownloads();
+            if (downloads.size() > 1) out.add(autoShuffleItem(downloads.size()));
+            for (JSONObject track : downloads) out.add(autoTrackItem(track));
         }
         return out;
     }
     @Nullable private JSONObject findTrackJson(String key) {
         for (JSONObject track : queue) if (key.equals(track.optString("key"))) return track;
+        for (JSONObject track : autoRecent()) if (key.equals(track.optString("key"))) return track;
         JSONArray records = DownloadStore.list(this);
         for (int i = 0; i < records.length(); i++) {
             JSONObject record = records.optJSONObject(i);
@@ -731,11 +968,54 @@ public final class OndaPlaybackService extends MediaLibraryService {
         if (AUTO_ROOT.equals(mediaId)) return autoNode(AUTO_ROOT, "ONDA");
         if (AUTO_QUEUE.equals(mediaId)) return autoNode(AUTO_QUEUE, "Cola actual");
         if (AUTO_DOWNLOADS.equals(mediaId)) return autoNode(AUTO_DOWNLOADS, "Descargas");
+        if (AUTO_RECENT.equals(mediaId)) return autoNode(AUTO_RECENT, "Escuchado recientemente");
+        if (AUTO_SHUFFLE_DOWNLOADS.equals(mediaId)) return autoShuffleItem(completedDownloads().size());
         if (mediaId.startsWith(AUTO_TRACK_PREFIX)) {
             JSONObject track = findTrackJson(mediaId.substring(AUTO_TRACK_PREFIX.length()));
             if (track != null) return autoTrackItem(track);
         }
         return null;
+    }
+    /**
+     * Lo que pide Android Auto: una canción (por mediaId), «Aleatorio: tus descargas» o una
+     * búsqueda por voz («Ok Google, pon … en ONDA»). Sin consulta, suena lo descargado.
+     */
+    private List<MediaItem> resolveAutoItems(MediaItem requested) {
+        String mediaId = requested == null ? "" : requested.mediaId;
+        List<JSONObject> tracks = null;
+        if (AUTO_SHUFFLE_DOWNLOADS.equals(mediaId)) {
+            tracks = completedDownloads();
+            Collections.shuffle(tracks);
+        } else if (mediaId.isEmpty() && requested != null && requested.requestMetadata.searchQuery != null) {
+            tracks = autoSearch(requested.requestMetadata.searchQuery);
+            if (requested.requestMetadata.searchQuery.trim().isEmpty() || tracks.isEmpty()) {
+                List<JSONObject> fallback = completedDownloads();
+                if (fallback.isEmpty()) fallback = autoRecent();
+                Collections.shuffle(fallback);
+                if (tracks.isEmpty()) tracks = fallback;
+            }
+        }
+        if (tracks == null) return Collections.singletonList(resolveAutoItem(requested));
+        List<MediaItem> out = new ArrayList<>();
+        for (JSONObject track : tracks) out.add(item(track));
+        return out;
+    }
+    /** Carga en la cola de ONDA lo que Android Auto mandó a reproducir (si son canciones de ONDA). */
+    private boolean queueFromCar(List<MediaItem> items, int startIndex, long startPositionMs) {
+        if (items == null || items.isEmpty()) return false;
+        JSONArray tracks = new JSONArray();
+        for (MediaItem item : items) {
+            Bundle extras = item.mediaMetadata.extras;
+            String json = extras == null ? null : extras.getString("track");
+            if (json == null) return false;
+            try { tracks.put(new JSONObject(json)); } catch (Exception error) { return false; }
+        }
+        try {
+            setQueue(tracks, Math.max(0, startIndex), Math.max(0, startPositionMs), false, "", "auto");
+            return true;
+        } catch (Exception error) {
+            return false;
+        }
     }
     /** Android Auto elige por mediaId: se reconstruye el MediaItem reproducible como hace la app. */
     private MediaItem resolveAutoItem(MediaItem requested) {
@@ -1859,6 +2139,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 maybeRadio();
             }
             monitorSilentReadyPlayback(SystemClock.elapsedRealtime());
+            carLyricsTick();
             if (now - lastSave >= 5000) {
                 // En pausa la posición no cambia: no reescribir el archivo de preferencias en vano.
                 if (player.getCurrentMediaItemIndex() != lastSavedIndex || player.getCurrentPosition() != lastSavedPositionMs) save(false);
@@ -1950,7 +2231,10 @@ public final class OndaPlaybackService extends MediaLibraryService {
         crossfading = false; preloadIndex = -1; fadeFrom = -1; secondaryRetriedKey = null; crossfadePausedForStall = false;
         player.setAudioAttributes(attributes, true);
         player.setVolume(effectiveVolume() * tuningTransitionGain);
-        session.setPlayer(player);
+        CarSessionPlayer previousSessionPlayer = sessionPlayer;
+        sessionPlayer = new CarSessionPlayer(player, carHooks);
+        session.setPlayer(sessionPlayer);
+        if (previousSessionPlayer != null) previousSessionPlayer.detach();
         secondary.pause(); secondary.stop(); secondary.clearMediaItems();
         playbackError = null;
         if (sleepAtTrackEnd) {
@@ -2280,7 +2564,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     @Override public void onDestroy() {
         save(false);
         updateJamWakeLock(false); jamWakeLock = null; jamWifiLock = null;
-        handler.removeCallbacksAndMessages(null); radioExecutor.shutdownNow(); jamExecutor.shutdownNow();
+        handler.removeCallbacksAndMessages(null); radioExecutor.shutdownNow(); jamExecutor.shutdownNow(); lyricsExecutor.shutdownNow();
         persistExecutor.shutdown(); // deja terminar el último guardado de la cola
         analysisExecutor.shutdownNow();
         for (Effects effect : effects.values()) effect.release(); effects.clear();

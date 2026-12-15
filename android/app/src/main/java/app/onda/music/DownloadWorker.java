@@ -86,6 +86,7 @@ public final class DownloadWorker extends Worker {
             if (isStopped()) return Result.failure();
             if (!DownloadStore.complete(context, key, generation, partial, target, source.videoId, mime, bytes)) return Result.failure();
             partial = null;
+            saveLyricsForOffline(context, key, track, backend);
             return Result.success();
         } catch (Exception error) {
             if (!isStopped()) {
@@ -126,4 +127,13 @@ public final class DownloadWorker extends Worker {
         } catch (Exception ignored) { /* reconciliar en el próximo inicio si falta espacio */ }
     }
     static String extension(String mime) { return AudioFile.extension(mime); }
+    /** Guarda la letra junto a la descarga para verla en el auto sin conexión. Nunca hace fallar la descarga. */
+    private static void saveLyricsForOffline(android.content.Context context, String key, JSONObject track, String backend) {
+        try {
+            CarLyrics stored = CarLyrics.load(context, key);
+            if (stored != null && !stored.missing) return;
+            CarLyrics fetched = CarLyrics.fetch(backend, track);
+            if (fetched != null) CarLyrics.save(context, key, fetched);
+        } catch (RuntimeException ignored) { /* sin letra: la canción sigue descargada */ }
+    }
 }
