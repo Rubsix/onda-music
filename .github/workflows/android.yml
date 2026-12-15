@@ -222,7 +222,7 @@ jobs:
           set -euo pipefail
           CODE="$ONDA_VERSION_CODE"
           # Novedades = el mensaje del commit (sin la marca «[apk]» ni la firma de coautoría).
-          git log -1 --format=%B "$GITHUB_SHA" | sed -e 's/ *\[apk\]//g' -e '/^Co-Authored-By:/d' > release-notes.md
+          git log -1 --format=%B "$GITHUB_SHA" | sed -e '1s/ *\[apk\]//' -e '/^Co-Authored-By:/d' > release-notes.md
           gh release create "android-$CODE" update-feed/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
