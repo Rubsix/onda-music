@@ -15,7 +15,10 @@ describe("Tus me gusta estilo Spotify", () => {
     expect(liked).toContain('placeholder="Buscar en la playlist"');
     expect(liked).toContain("<SortSelect");
     // El título y el contador viven dentro del degradado.
-    expect(liked).toContain("Tus me gusta\n        </h1>");
+    expect(liked).toContain("Tus me gusta\n            </h1>");
+    // En PC vuelve la portada morada con corazón a la izquierda, como Spotify web.
+    expect(liked).toContain("md:from-[#5038a0]");
+    expect(liked).toContain("from-liked-1 to-liked-2");
     expect(liked).toContain("canciones");
   });
 

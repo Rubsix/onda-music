@@ -6,7 +6,8 @@ import useSWR from "swr";
 import { usePlayer } from "@/hooks/player";
 import { pickImage, toTrack, type SearchResults, type Track, type View } from "@/lib/types";
 import { recordSearch } from "@/lib/search-history";
-import { queryEntry, recordRecentSearch } from "@/lib/recent-searches";
+import { queryEntry, recordRecentSearch, useRecentSearches } from "@/lib/recent-searches";
+import { useWebDesktop } from "@/lib/surface";
 import SearchRecents from "@/components/views/SearchRecents";
 import SearchSuggestions from "@/components/views/SearchSuggestions";
 import { dedupeYouTubeTracks } from "@/lib/youtube-search";
@@ -112,6 +113,11 @@ export default function SearchView({
   const youtubeMode = useYouTubeMode();
   // Escribo al instante y dejo que React difiera el render: la caja nunca se congela.
   const deferredQuery = useDeferredValue(query.trim());
+  const recentSearches = useRecentSearches();
+  // En PC (como Spotify web) la caja muestra «Explorar todo» con las búsquedas recientes arriba.
+  const webDesktop = useWebDesktop();
+  // PC: resultados mientras escribes (Spotify web). Teléfono: sugerencias hasta confirmar (app de Spotify).
+  const live = submitted || webDesktop;
   const [dq, setDq] = useState(deferredQuery);
   const [activeYouTubeTab, setActiveYouTubeTab] = useState<"songs" | "videos">("songs");
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -138,7 +144,7 @@ export default function SearchView({
   }, [deferredQuery]);
 
   const { data, error } = useSWR<SearchResults>(
-    submitted && dq ? `search?q=${encodeURIComponent(dq)}&type=track,artist,album&limit=20&market=from_token` : null,
+    live && dq ? `search?q=${encodeURIComponent(dq)}&type=track,artist,album&limit=20&market=from_token` : null,
     {
       // Mantiene los resultados anteriores visibles mientras llegan los nuevos:
       // no hay parpadeo de skeletons ni saltos de layout.
@@ -148,7 +154,7 @@ export default function SearchView({
       dedupingInterval: 60_000,
     },
   );
-  const youtubeSearchEnabled = submitted && youtubeMode && dq.length >= 2;
+  const youtubeSearchEnabled = live && youtubeMode && dq.length >= 2;
   const youtubeVideosEnabled = youtubeSearchEnabled && activeYouTubeTab === "videos";
   // Canciones y videos son búsquedas independientes: al abrir Canciones no
   // esperamos otra consulta de YouTube para Videos, que es una pantalla aparte.
@@ -228,8 +234,9 @@ export default function SearchView({
   }, [activeYouTubeTab, tracks, youtubeTracks, youtubeVideos, youtubeSearchEnabled, prefetch, prefetchMatch]);
 
   if (!deferredQuery) {
-    /* Caja tocada sin texto: pantalla completa de «Recientes» (menú 2). */
-    if (active) {
+    /* Caja tocada sin texto en el teléfono: pantalla completa de «Recientes» (menú 2).
+       Sin búsquedas recientes no hay nada que mostrar: se queda la exploración. */
+    if (active && !webDesktop && recentSearches.length > 0) {
       return (
         <div className="px-4 pt-2 md:px-6">
           <SearchRecents navigate={navigate} onSearch={setQuery} />
@@ -239,6 +246,9 @@ export default function SearchView({
     const discoverRow = discoveries.filter((t) => t.image).slice(0, 12);
     return (
       <div className="px-4 pt-2 md:px-6">
+        {webDesktop && recentSearches.length > 0 && (
+          <div className="mb-7"><SearchRecents navigate={navigate} onSearch={setQuery} /></div>
+        )}
         {/* Accesos directos, como las tarjetas grandes de Spotify */}
         <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           <BrowseCard title="Música" color="#e8115b" emoji="🎵" onClick={() => setQuery("Éxitos del momento")} />
@@ -291,7 +301,7 @@ export default function SearchView({
   }
 
   /* Mientras se escribe (sin confirmar): SOLO sugerencias, como Spotify. */
-  if (!submitted) {
+  if (!live) {
     return <SearchSuggestions query={query} onSubmit={setQuery} onType={typeQuery ?? setQuery} navigate={navigate} />;
   }
 

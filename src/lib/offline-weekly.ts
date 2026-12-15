@@ -17,10 +17,21 @@ export const WEEKLY_OFFLINE_PLAYLIST = {
 export const WEEKLY_OFFLINE_TRACK_COUNT = 30;
 export const WEEKLY_OFFLINE_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const STORAGE_PREFIX = "onda.weeklyOffline.v1:";
+const AUTO_DOWNLOAD_KEY = "onda.weeklyOffline.autoDownload";
+
+/** true (por defecto): «Sin conexión» se descarga sola cada semana; false: ONDA pregunta antes. */
+export function getWeeklyOfflineAutoDownload(): boolean {
+  if (typeof window === "undefined") return true;
+  try { return localStorage.getItem(AUTO_DOWNLOAD_KEY) !== "0"; } catch { return true; }
+}
+
+export function setWeeklyOfflineAutoDownload(on: boolean): void {
+  try { localStorage.setItem(AUTO_DOWNLOAD_KEY, on ? "1" : "0"); } catch { /* sin almacenamiento */ }
+}
 
 export type WeeklyOfflineRefreshResult =
   | { status: "updated"; tracks: Track[]; added: number }
-  | { status: "not-due" | "offline" | "insufficient"; tracks?: Track[]; available?: number };
+  | { status: "not-due" | "offline" | "insufficient" | "declined"; tracks?: Track[]; available?: number };
 
 const inFlight = new Map<string, Promise<WeeklyOfflineRefreshResult>>();
 
@@ -156,12 +167,15 @@ export function refreshWeeklyOfflinePlaylist({
   topArtists,
   online = isOnline(),
   now = Date.now(),
+  confirm,
 }: {
   userId: string;
   seedTracks: Track[];
   topArtists: SpArtist[];
   online?: boolean;
   now?: number;
+  /** Si la descarga automática está apagada, se pregunta antes de descargar. */
+  confirm?: (count: number) => Promise<boolean>;
 }): Promise<WeeklyOfflineRefreshResult> {
   if (!online || !isOnline()) return Promise.resolve({ status: "offline" });
   if (!userId) return Promise.resolve({ status: "insufficient", available: 0 });
@@ -175,6 +189,11 @@ export function refreshWeeklyOfflinePlaylist({
     const tracks = await generateWeeklyTracks(seedTracks, topArtists);
     if (tracks.length !== WEEKLY_OFFLINE_TRACK_COUNT) {
       return { status: "insufficient", tracks, available: tracks.length };
+    }
+    if (!getWeeklyOfflineAutoDownload() && confirm && !(await confirm(tracks.length))) {
+      // «Ahora no»: se conserva lo anterior y se vuelve a preguntar la próxima semana.
+      try { localStorage.setItem(storageKey(userId), String(now)); } catch { /* sin almacenamiento */ }
+      return { status: "declined", tracks };
     }
     const selectedKeys = new Set(tracks.map((track) => track.key));
     await retirePreviousWeek(selectedKeys);

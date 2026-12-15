@@ -119,6 +119,30 @@ describe("weekly offline playlist", () => {
     expect(localStorage.getItem("onda.weeklyOffline.v1:listener")).toBeNull();
   });
 
+  it("con la descarga automática apagada pregunta antes y, si dice «Ahora no», no descarga nada", async () => {
+    const { refreshWeeklyOfflinePlaylist, setWeeklyOfflineAutoDownload } = await import("@/lib/offline-weekly");
+    mocks.fetchSmartRecommendations.mockResolvedValue(Array.from({ length: 30 }, (_, index) => makeTrack(`ask-${index}`)));
+    setWeeklyOfflineAutoDownload(false);
+    const confirm = vi.fn(async () => false);
+
+    const result = await refreshWeeklyOfflinePlaylist({ userId: "asker", seedTracks: [], topArtists: [], online: true, now: 55_000, confirm });
+
+    expect(confirm).toHaveBeenCalledWith(30);
+    expect(result.status).toBe("declined");
+    expect(mocks.queueDownloads).not.toHaveBeenCalled();
+    expect(mocks.dismissDownload).not.toHaveBeenCalled();
+    expect(localStorage.getItem("onda.weeklyOffline.v1:asker")).toBe("55000");
+
+    // Si acepta, descarga como siempre.
+    localStorage.removeItem("onda.weeklyOffline.v1:asker");
+    const accept = vi.fn(async () => true);
+    const accepted = await refreshWeeklyOfflinePlaylist({ userId: "asker", seedTracks: [], topArtists: [], online: true, now: 56_000, confirm: accept });
+    expect(accept).toHaveBeenCalledOnce();
+    expect(accepted.status).toBe("updated");
+    expect(mocks.queueDownloads).toHaveBeenCalledOnce();
+    setWeeklyOfflineAutoDownload(true);
+  });
+
   it("replaces stale automatic files but only removes weekly membership from manual and legacy downloads", async () => {
     const { refreshWeeklyOfflinePlaylist, WEEKLY_OFFLINE_PLAYLIST } = await import("@/lib/offline-weekly");
     const tracks = Array.from({ length: 30 }, (_, index) => makeTrack(`new-${index}`));

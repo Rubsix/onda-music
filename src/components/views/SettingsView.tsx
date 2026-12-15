@@ -9,6 +9,7 @@ import { privateSessionEndsAt, setPrivateSession, usePrivateSession } from "@/li
 import { allowsExplicit, setAllowExplicit, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
 import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
 import { isAndroid } from "@/lib/native";
+import { getWeeklyOfflineAutoDownload, setWeeklyOfflineAutoDownload } from "@/lib/offline-weekly";
 import { setMotionPreference, useMotionPreference, type MotionPreference } from "@/lib/motion-preference";
 import { setYouTubeMode, useYouTubeMode } from "@/lib/youtube-mode";
 
@@ -22,6 +23,7 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
   const youtubeMode = useYouTubeMode();
   const motionPreference = useMotionPreference();
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
+  const [offlineAuto, setOfflineAuto] = useState(() => getWeeklyOfflineAutoDownload());
   const controls = useListeningControls();
   const animatedBackdrop = useAnimatedBackdrop();
   const privateSession = usePrivateSession();
@@ -160,6 +162,32 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
           </div>
         </section>
       )}
+
+      <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="offline-auto-heading">
+        <h2 id="offline-auto-heading" className="text-lg font-bold">Playlist «Sin conexión»</h2>
+        <p className="mt-1 text-sm leading-6 text-sub">
+          Cada semana ONDA elige 30 canciones para escuchar sin internet. Elige si se descargan solas o si prefieres confirmar antes cada descarga.
+        </p>
+        <button
+          type="button"
+          aria-pressed={offlineAuto}
+          onClick={() => { setWeeklyOfflineAutoDownload(!offlineAuto); setOfflineAuto(!offlineAuto); }}
+          className={`mt-4 flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+            offlineAuto ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          }`}
+        >
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${offlineAuto ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+            {offlineAuto ? <Check className="h-4 w-4" strokeWidth={3} /> : <DownloadCloud className="h-4 w-4" />}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold">Descargar automáticamente</span>
+            <span className="block text-xs text-sub">{offlineAuto ? "Se descarga sola cada semana" : "Te preguntamos antes de descargar"}</span>
+          </span>
+          <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${offlineAuto ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+            {offlineAuto ? "Activado" : "Desactivado"}
+          </span>
+        </button>
+      </section>
 
       {isAndroid() && <AudioCacheSettings />}
 

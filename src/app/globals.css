@@ -274,6 +274,15 @@ input[type="range"].onda-range::-moz-range-track {
   background: rgba(255, 255, 255, 0.2);
 }
 
+/* Barra con relleno verde hasta el valor (p. ej. tamaño de la caché) y pulgar más grande para el dedo. */
+input[type="range"].onda-range--fill {
+  height: 6px;
+  background: linear-gradient(to right, #1ed760 var(--range-fill, 0%), rgba(255, 255, 255, 0.2) var(--range-fill, 0%));
+}
+input[type="range"].onda-range--fill::-webkit-slider-thumb { width: 20px; height: 20px; }
+input[type="range"].onda-range--fill::-moz-range-thumb { width: 20px; height: 20px; }
+input[type="range"].onda-range--fill::-moz-range-track { background: transparent; }
+
 /* Aura superior sutil sobre el negro base */
 body::before {
   content: "";

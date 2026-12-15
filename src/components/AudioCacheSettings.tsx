@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Onda } from "@/lib/native";
 import { toast } from "@/lib/toast";
 
-/** Opciones de tamaño (MB) que acepta el motor nativo. */
-export const AUDIO_CACHE_OPTIONS = [
-  { mb: 512, label: "512 MB", hint: "≈ 120 canciones" },
-  { mb: 1024, label: "1 GB", hint: "≈ 250 canciones" },
-  { mb: 2048, label: "2 GB", hint: "≈ 500 canciones" },
-  { mb: 4096, label: "4 GB", hint: "≈ 1.000 canciones" },
-] as const;
+/** Rango de la barra (MB): igual que AudioCache.MIN/MAX_LIMIT_MB en Android. */
+export const AUDIO_CACHE_MIN_MB = 0;
+export const AUDIO_CACHE_MAX_MB = 10000;
+export const AUDIO_CACHE_STEP_MB = 50;
+/** Una canción ocupa ≈ 4 MB en la calidad habitual. */
+export function cacheSongsHint(mb: number): string {
+  if (mb <= 0) return "Caché apagada: nada se guarda";
+  const songs = Math.round(mb / 4);
+  return `≈ ${songs.toLocaleString("es-CO")} canciones`;
+}
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
@@ -30,8 +33,25 @@ export default function AudioCacheSettings() {
   }, []);
   useEffect(refresh, [refresh]);
 
-  const limitMb = info ? Math.round(info.limitBytes / 1024 ** 2) : 1024;
+  const savedMb = info ? Math.round(info.limitBytes / 1024 ** 2) : 1024;
+  const [draftMb, setDraftMb] = useState<number | null>(null);
+  const limitMb = draftMb ?? savedMb;
+  const saveTimer = useRef<number | null>(null);
   const usedPct = info && info.limitBytes > 0 ? Math.min(100, (info.usedBytes / info.limitBytes) * 100) : 0;
+  useEffect(() => () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); }, []);
+
+  // Guarda cuando la barra deja de moverse, no en cada paso del arrastre.
+  const changeLimit = (mb: number) => {
+    setDraftMb(mb);
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      setBusy(true);
+      void Promise.resolve().then(() => Onda.setAudioCacheLimit({ mb }))
+        .then(() => toast(mb > 0 ? `Caché de ${formatBytes(mb * 1024 ** 2)}` : "Caché apagada"))
+        .catch(() => toast("No se pudo cambiar el tamaño"))
+        .finally(() => { setBusy(false); setDraftMb(null); refresh(); });
+    }, 500);
+  };
 
   return (
     <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="audio-cache-heading">
@@ -48,26 +68,25 @@ export default function AudioCacheSettings() {
           <div className="h-full rounded-full bg-green" style={{ width: `${usedPct}%` }} />
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {AUDIO_CACHE_OPTIONS.map((option) => (
-          <button
-            key={option.mb}
-            type="button"
-            aria-pressed={limitMb === option.mb}
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void Promise.resolve().then(() => Onda.setAudioCacheLimit({ mb: option.mb }))
-                .then(() => toast(`Caché de ${option.label}`))
-                .catch(() => toast("No se pudo cambiar el tamaño"))
-                .finally(() => { setBusy(false); refresh(); });
-            }}
-            className={`min-h-12 rounded-xl border px-3 py-2 text-left text-sm font-bold disabled:opacity-60 ${limitMb === option.mb ? "border-green/50 bg-green/10 text-green" : "border-white/10 bg-black/20 text-white hover:bg-white/[0.06]"}`}
-          >
-            {option.label}
-            <span className="mt-0.5 block text-xs font-normal text-sub">{option.hint}</span>
-          </button>
-        ))}
+      <div className="mt-4">
+        <div className="flex items-baseline justify-between">
+          <label htmlFor="audio-cache-limit" className="text-sm font-bold">Tamaño máximo</label>
+          <span className="text-sm font-extrabold text-green tabular-nums">{limitMb.toLocaleString("es-CO")} MB</span>
+        </div>
+        <input
+          id="audio-cache-limit"
+          type="range"
+          min={AUDIO_CACHE_MIN_MB}
+          max={AUDIO_CACHE_MAX_MB}
+          step={AUDIO_CACHE_STEP_MB}
+          value={limitMb}
+          disabled={!info}
+          aria-valuetext={`${limitMb} MB, ${cacheSongsHint(limitMb)}`}
+          onChange={(event) => changeLimit(Number(event.target.value))}
+          className="onda-range onda-range--fill mt-3 w-full disabled:opacity-50"
+          style={{ ["--range-fill" as string]: `${(limitMb / AUDIO_CACHE_MAX_MB) * 100}%` }}
+        />
+        <div className="mt-1 flex justify-between text-[11px] text-sub tabular-nums"><span>0 MB</span><span>{cacheSongsHint(limitMb)}</span><span>10.000 MB</span></div>
       </div>
       <button
         type="button"

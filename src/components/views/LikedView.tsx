@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { Heart, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePlayer } from "@/hooks/player";
 import {
@@ -212,11 +212,12 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
 
   return (
     <div data-tour="liked-view">
-      {/* Cabecera estilo Spotify: degradado azul con búsqueda en la playlist,
-          orden, título grande, contador y fila de acciones. */}
-      <div className="bg-gradient-to-b from-[#2a4bcb] via-[#1d349b]/65 to-transparent px-4 pb-1 pt-4 md:px-6 md:pt-8">
+      {/* Cabecera estilo Spotify. Teléfono: degradado azul con búsqueda arriba (app de Spotify).
+          PC (md+): portada morada con corazón a la izquierda y título enorme (Spotify web);
+          play primero y búsqueda/orden debajo. Mismo DOM, reordenado con `order`. */}
+      <div className="flex flex-col bg-gradient-to-b from-[#2a4bcb] via-[#1d349b]/65 to-transparent px-4 pb-1 pt-4 md:from-[#5038a0] md:via-[#3b2a78]/60 md:px-6 md:pt-10">
         {allTracks.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="order-1 flex flex-wrap items-center gap-2 md:order-4 md:mt-5">
             <div className="flex h-11 min-w-44 flex-1 items-center gap-2.5 rounded-lg bg-white/15 px-3.5 sm:max-w-md">
               <Search className="h-4 w-4 shrink-0 text-white/80" />
               <input
@@ -246,18 +247,26 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
           </div>
         )}
 
-        <h1 className="mt-8 text-[32px] font-extrabold leading-tight tracking-tight md:mt-12 md:text-5xl">
-          Tus me gusta
-        </h1>
-        <p className="mt-1.5 text-sm font-medium text-white/75">
-          <b className="font-semibold text-white">{me.display_name}</b>
-          {(rawLiked.length > 0 || likedDone) &&
-            ` · ${displayedTracks.length} canciones${total ? `, ${humanDuration(total)}` : ""}`}
-        </p>
+        <div className="order-2 md:order-1 md:flex md:items-end md:gap-6">
+          <span aria-hidden className="hidden h-56 w-56 shrink-0 place-items-center rounded-[4px] bg-gradient-to-br from-liked-1 to-liked-2 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:grid xl:h-60 xl:w-60">
+            <Heart className="h-20 w-20 fill-white text-white" />
+          </span>
+          <div className="min-w-0 md:flex-1 md:pb-1">
+            <p className="hidden text-sm font-medium text-white md:block">Playlist</p>
+            <h1 className="mt-8 text-[32px] font-extrabold leading-tight tracking-tight md:mt-1 md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]">
+              Tus me gusta
+            </h1>
+            <p className="mt-1.5 text-sm font-medium text-white/75 md:mt-3">
+              <b className="font-semibold text-white">{me.display_name}</b>
+              {(rawLiked.length > 0 || likedDone) &&
+                ` · ${displayedTracks.length} canciones${total ? `, ${humanDuration(total)}` : ""}`}
+            </p>
+          </div>
+        </div>
 
         {allTracks.length > 0 && (
           <>
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="order-3 mt-3 flex items-center justify-between gap-3 md:order-2 md:mt-6 md:flex-row-reverse md:justify-end md:gap-5">
               <DownloadButton tracks={allTracks} disabled={!likedDone} compact />
               <PlayButton
                 className="h-14 w-14 shrink-0"
@@ -268,7 +277,7 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
             </div>
             {/* Barra deslizable de géneros reales de Spotify, como sus moods. */}
             {genreChips.length > 1 && (
-              <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:-mx-6 md:px-6">
+              <div className="no-scrollbar order-4 -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:order-5 md:-mx-6 md:px-6">
                 {genreChips.map((genre) => {
                   const active = genreFilter === genre;
                   return (
@@ -289,7 +298,7 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
                 })}
               </div>
             )}
-            <div className="mt-2 pb-3">
+            <div className="order-5 mt-2 pb-3 md:order-6">
               <PlaylistModeBar tracks={modeBarTracks} contextId="liked" loading={!likedDone} />
             </div>
           </>

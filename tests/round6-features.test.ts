@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { formatBytes, AUDIO_CACHE_OPTIONS } from "@/components/AudioCacheSettings";
+import { formatBytes, cacheSongsHint, AUDIO_CACHE_MIN_MB, AUDIO_CACHE_MAX_MB } from "@/components/AudioCacheSettings";
 import { countPlays, getDjHostMode, insertAfterCurrent, isDjContext, nowPlayingLine, removeArtistFromUpcoming, setDjHostMode, shouldAnnounce } from "@/lib/dj-live";
 import { LIVI_VOICE_PRESETS, resolveLiviVoice } from "@/lib/dj-tts";
 import { compactTrack, LISTENING_LOG_LIMIT, mergeListeningLog, missingFromLog } from "@/lib/listening-log";
@@ -27,13 +27,16 @@ describe("Voces de DJ Livi", () => {
 });
 
 describe("Caché de canciones", () => {
-  it("formatea tamaños y ofrece los mismos límites que el motor nativo", () => {
+  it("formatea tamaños y la barra usa el mismo rango (0–10.000 MB) que el motor nativo", () => {
     expect(formatBytes(0)).toBe("0 MB");
     expect(formatBytes(300 * 1024 ** 2)).toBe("300 MB");
     expect(formatBytes(1024 ** 3)).toBe("1 GB");
     expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GB");
     const java = readFileSync("android/app/src/main/java/app/onda/music/AudioCache.java", "utf8");
-    expect(java).toContain(`LIMIT_OPTIONS_MB = { ${AUDIO_CACHE_OPTIONS.map((o) => o.mb).join(", ")} }`);
+    expect(java).toContain(`MIN_LIMIT_MB = ${AUDIO_CACHE_MIN_MB};`);
+    expect(java).toContain(`MAX_LIMIT_MB = ${AUDIO_CACHE_MAX_MB};`);
+    expect(cacheSongsHint(0)).toContain("apagada");
+    expect(cacheSongsHint(4000)).toContain("1");
   });
 
   it("el reproductor lee lo guardado sin red y registra la clave en las métricas", () => {

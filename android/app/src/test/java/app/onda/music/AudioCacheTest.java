@@ -15,9 +15,11 @@ public class AudioCacheTest {
         assertNull(AudioCache.buildKey("abc", "25x", "1"));
     }
 
-    @Test public void limitOnlyAcceptsOfferedSizes() {
+    @Test public void limitIsClampedBetweenZeroAndTenThousandMb() {
         assertEquals(2048, AudioCache.normalizeLimitMb(2048));
-        assertEquals(AudioCache.DEFAULT_LIMIT_MB, AudioCache.normalizeLimitMb(777));
-        assertEquals(AudioCache.DEFAULT_LIMIT_MB, AudioCache.normalizeLimitMb(-1));
+        assertEquals(777, AudioCache.normalizeLimitMb(777));
+        assertEquals(0, AudioCache.normalizeLimitMb(0));
+        assertEquals(0, AudioCache.normalizeLimitMb(-1));
+        assertEquals(10000, AudioCache.normalizeLimitMb(25000));
     }
 }

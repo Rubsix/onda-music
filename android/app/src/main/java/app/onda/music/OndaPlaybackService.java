@@ -464,7 +464,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
             headers.putAll(spec.httpRequestHeaders);
             DataSpec.Builder resolved = spec.withUri(Uri.parse(source.url)).buildUpon().setHttpRequestHeaders(headers);
             if (requestKey != null) resolved.setKey(requestKey);
-            String cacheKey = "offline".equals(source.resolutionPath) || downloaded ? null : AudioCache.cacheKey(key, source.url);
+            String cacheKey = "offline".equals(source.resolutionPath) || downloaded || !AudioCache.isEnabled(OndaPlaybackService.this) ? null : AudioCache.cacheKey(key, source.url);
             if (cacheKey != null) {
                 resolved.setCustomData(new AudioCache.Tag(cacheKey));
                 if (requestKey != null) context.metrics.aliasRequest(cacheKey);

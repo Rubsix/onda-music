@@ -712,11 +712,14 @@ export default function PlaylistView({
         <div className="px-4 pb-6 pt-14 md:px-6"><HeaderSkeleton /></div>
       ) : (
         <div
-          className="px-4 pb-1 pt-4 md:px-6 md:pt-8"
+          /* Teléfono: diseño de la app de Spotify (búsqueda arriba, portada centrada).
+             PC (md+): diseño de Spotify web — portada a la izquierda y título enorme,
+             play primero y la búsqueda/orden debajo. Mismo DOM, reordenado con `order`. */
+          className="flex flex-col px-4 pb-1 pt-4 md:px-6 md:pt-10"
           style={{ background: `linear-gradient(180deg, ${color ?? "#535353"} 0%, rgba(18,18,18,0) 140%)` }}
         >
           {/* Fila superior: búsqueda en la playlist (ancha y legible) + menú «⋮» */}
-          <div className="flex items-center gap-2">
+          <div className="order-1 flex items-center gap-2 md:order-4 md:mt-5">
             {tracks.length > 0 && (
               <label
                 className="group flex h-12 min-w-0 flex-1 cursor-text items-center gap-3 rounded-xl border border-white/20 bg-black/45 px-4 shadow-[0_6px_20px_rgba(0,0,0,0.25)] backdrop-blur-md transition-colors focus-within:border-white/70 focus-within:bg-black/60 md:max-w-xl"
@@ -755,7 +758,7 @@ export default function PlaylistView({
             </button>
           </div>
           {tracks.length > 0 && (
-            <div className="mt-2.5 flex items-center justify-between gap-3">
+            <div className="order-2 mt-2.5 flex items-center justify-between gap-3 md:order-5">
               <p className="min-w-0 truncate text-xs font-medium text-white/75" aria-live="polite">
                 {filter || sourceFilter !== "all" || genreFilter
                   ? `${displayedTracks.length} de ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`
@@ -771,7 +774,7 @@ export default function PlaylistView({
           )}
 
           {genreChipsEnabled && genreChips.length > 1 && (
-            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:-mx-6 md:px-6" aria-label="Filtrar por género">
+            <div className="no-scrollbar order-3 -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:order-6 md:-mx-6 md:px-6" aria-label="Filtrar por género">
               {genreChips.map((genre) => {
                 const active = genreFilter === genre;
                 return (
@@ -789,11 +792,13 @@ export default function PlaylistView({
             </div>
           )}
 
-          {/* Portada centrada, como en Spotify */}
+          {/* Portada: centrada en el teléfono, a la izquierda del título en PC (como Spotify). */}
+          <div className="order-4 md:order-1 md:flex md:items-end md:gap-6">
+          <div className="md:shrink-0">
           <Cover
             src={image}
             alt={playlistTitle}
-            className="mx-auto mt-6 h-44 w-44 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:h-56 md:w-56"
+            className="mx-auto mt-6 h-44 w-44 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:mx-0 md:mt-0 md:h-56 md:w-56 xl:h-60 xl:w-60"
             rounded="rounded-[4px]"
           />
           {editingTitle && isLocal && !isManagedDaily && (
@@ -827,7 +832,9 @@ export default function PlaylistView({
             </div>
           )}
 
-          <p className="mt-6 text-xs font-medium text-white/70">{playlistKind}</p>
+          </div>
+          <div className="min-w-0 md:flex-1 md:pb-1">
+          <p className="mt-6 text-xs font-medium text-white/70 md:mt-0 md:text-sm md:text-white">{playlistKind}</p>
           <div className="mt-1">
             {editingTitle ? (
               <div className="flex flex-col gap-2">
@@ -870,7 +877,7 @@ export default function PlaylistView({
                 {editError && <p className="text-xs font-medium text-red-300">{editError}</p>}
               </div>
             ) : (
-              <h1 className="break-words text-[28px] font-extrabold leading-tight tracking-tight md:text-4xl">
+              <h1 className="break-words text-[28px] font-extrabold leading-tight tracking-tight md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]">
                 {playlistTitle}
               </h1>
             )}
@@ -906,11 +913,13 @@ export default function PlaylistView({
               )}
               {syncMessage && <span className="mt-1 block text-xs text-green-hi">{syncMessage}</span>}
           </div>
+          </div>
+          </div>
 
           {tracks.length > 0 && (
             <>
-              {/* Acciones: descarga y actualizar a la izquierda, play a la derecha */}
-              <div className="mt-3 flex items-center justify-between gap-3">
+              {/* Acciones: teléfono — descarga a la izquierda y play a la derecha; PC — play primero, como Spotify web. */}
+              <div className="order-5 mt-3 flex items-center justify-between gap-3 md:order-2 md:mt-6 md:flex-row-reverse md:justify-end md:gap-5">
                 <div className="flex items-center gap-1.5">
                   {(isLocal || meta) && (
                     <DownloadButton tracks={tracks} playlist={{ id, name: playlistTitle, image }} compact />
@@ -963,7 +972,7 @@ export default function PlaylistView({
               </div>
 
               {/* Píldoras deslizables: Agregar / Nombre y datos / colaboración */}
-              <div className="no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 md:-mx-6 md:px-6">
+              <div className="no-scrollbar order-6 -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 md:order-3 md:-mx-6 md:px-6">
                 <button
                   type="button"
                   onClick={() => setMixViewId(mixView ? null : id)}
@@ -1037,7 +1046,7 @@ export default function PlaylistView({
                 )}
               </div>
 
-              <div className="mt-2 pb-3">
+              <div className="order-7 mt-2 pb-3">
                 <PlaylistModeBar tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} />
               </div>
             </>

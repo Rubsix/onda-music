@@ -97,4 +97,11 @@ describe("APK release firmada", () => {
     // GitHub no admite aritmética en sus expresiones: el código de versión se calcula en el shell.
     expect(workflow).not.toMatch(/\$\{\{[^}]*\+[^}]*\}\}/);
   });
+
+  it("solo publica una versión nueva cuando el commit lleva «[apk]» o se lanza a mano", () => {
+    const workflow = read(".github/workflows/android.yml");
+    expect(workflow).toContain("contains(github.event.head_commit.message, '[apk]')");
+    expect(workflow).toContain("github.event_name == 'workflow_dispatch'");
+    expect(workflow).toContain("--notes-file release-notes.md");
+  });
 });

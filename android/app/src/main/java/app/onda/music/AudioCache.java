@@ -30,7 +30,9 @@ import java.util.TreeSet;
 final class AudioCache {
     static final String PREFS = "onda_audio_cache";
     static final int DEFAULT_LIMIT_MB = 1024;
-    static final int[] LIMIT_OPTIONS_MB = { 512, 1024, 2048, 4096 };
+    /** Rango que permite la barra de Configuraciones: 0 MB (sin caché) a 10.000 MB. */
+    static final int MIN_LIMIT_MB = 0;
+    static final int MAX_LIMIT_MB = 10000;
     private static final String KEY_PREFIX = "song:";
 
     private static SimpleCache cache;
@@ -53,15 +55,19 @@ final class AudioCache {
         return cache;
     }
 
-    /** Normaliza el límite pedido a una de las opciones ofrecidas. */
+    /** Ajusta el límite pedido al rango 0–10.000 MB. */
     static int normalizeLimitMb(int mb) {
-        for (int option : LIMIT_OPTIONS_MB) if (option == mb) return mb;
-        return DEFAULT_LIMIT_MB;
+        return Math.max(MIN_LIMIT_MB, Math.min(MAX_LIMIT_MB, mb));
     }
 
     static long limitBytes(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         return normalizeLimitMb(prefs.getInt("limitMb", DEFAULT_LIMIT_MB)) * 1024L * 1024L;
+    }
+
+    /** Con el límite en 0 MB la caché queda apagada: no se escribe nada nuevo. */
+    static boolean isEnabled(Context context) {
+        return limitBytes(context) > 0;
     }
 
     static synchronized void setLimitMb(Context context, int mb) {

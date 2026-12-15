@@ -208,18 +208,24 @@ jobs:
           if-no-files-found: ignore
 
       - name: Publicar Release con APK y manifiestos
-        # Cada build verde de la rama principal se publica como Release directamente,
-        # sin pasar por artefactos (la cuota de almacenamiento de Actions es pequeña).
+        # Solo se publican las versiones necesarias: un push a la rama principal cuyo
+        # mensaje lleva «[apk]», o una ejecución manual («Run workflow»). El resto de
+        # builds se compilan y prueban, pero no molestan al teléfono con una versión nueva.
+        # Se publica directo como Release, sin artefactos (la cuota de Actions es pequeña).
         # Las apps instaladas la detectan (vía /api/mobile/update) y ofrecen actualizar.
-        if: success() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: >-
+          success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[apk]')))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           CODE="$ONDA_VERSION_CODE"
+          # Novedades = el mensaje del commit (sin la marca «[apk]» ni la firma de coautoría).
+          git log -1 --format=%B "$GITHUB_SHA" | sed -e 's/ *\[apk\]//g' -e '/^Co-Authored-By:/d' > release-notes.md
           gh release create "android-$CODE" update-feed/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "ONDA Android 1.1.$CODE" \
-            --notes "Build automática de $GITHUB_SHA. La app se actualiza sola desde este feed." \
+            --notes-file release-notes.md \
             --latest

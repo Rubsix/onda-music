@@ -28,6 +28,7 @@ import { isOnline, useOnline } from "@/lib/connectivity";
 import { isAndroid } from "@/lib/native";
 import { initializeDownloads } from "@/lib/downloads";
 import { refreshWeeklyOfflinePlaylist } from "@/lib/offline-weekly";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { setAndroidShellBackHandler } from "@/hooks/useAndroidBack";
 import { getListeningHistory } from "@/lib/listening-history";
 import { getListeningArchive } from "@/lib/listening-archive";
@@ -570,6 +571,8 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   });
   const offlineRecommendationsReady = topArtists !== undefined && topTracks !== undefined &&
     (!clientSession?.userId || clientSession.userId === me.id);
+  // Pregunta antes de descargar «Sin conexión» si la descarga automática está apagada.
+  const [offlineConfirm, setOfflineConfirm] = useState<{ count: number; resolve: (ok: boolean) => void } | null>(null);
   useEffect(() => {
     if (!online || !offlineRecommendationsReady) return;
     let active = true;
@@ -578,6 +581,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       seedTracks: dailySeedTracks,
       topArtists: dailySeedArtists,
       online,
+      confirm: (count) => new Promise<boolean>((resolve) => setOfflineConfirm({ count, resolve })),
     }).then((result) => {
       if (!active) return;
       if (result.status === "updated") {
@@ -1073,6 +1077,16 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       )}
 
       <ManualPlayPill />
+      <ConfirmDialog
+        open={Boolean(offlineConfirm)}
+        danger={false}
+        title="¿Actualizar «Sin conexión»?"
+        message={`Hay ${offlineConfirm?.count ?? 30} canciones nuevas para tu playlist sin conexión de esta semana. Se descargarán en este dispositivo y reemplazarán las automáticas de la semana pasada (tus descargas manuales se conservan).`}
+        confirmLabel="Descargar"
+        cancelLabel="Ahora no"
+        onConfirm={() => { offlineConfirm?.resolve(true); setOfflineConfirm(null); }}
+        onCancel={() => { offlineConfirm?.resolve(false); setOfflineConfirm(null); }}
+      />
       <GuidedTour open={tourOpen} onClose={closeGuidedTour} onNavigate={navigateGuidedTour} startToken={tourStartToken} />
       <AnimatePresence>
         {player.notice && (

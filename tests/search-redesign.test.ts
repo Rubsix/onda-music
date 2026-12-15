@@ -27,10 +27,12 @@ describe("Buscar: escribir → sugerencias; confirmar → resultados", () => {
     expect(musicApp).toContain('aria-label="Cerrar búsqueda"');
     expect(musicApp).toContain("exitSearch(); return true; }, 40)");
     const searchViewSrc = read("src/components/views/SearchView.tsx");
-    expect(searchViewSrc).toContain("if (active) {");
-    // La exploración (pestaña Buscar) ya NO incrusta Recientes: es su propia pantalla.
+    // Teléfono: la caja tocada abre «Recientes» como pantalla propia, solo si hay recientes
+    // (antes, sin recientes, la pantalla quedaba en blanco).
+    expect(searchViewSrc).toContain("if (active && !webDesktop && recentSearches.length > 0) {");
+    // PC (Spotify web): la exploración incluye las búsquedas recientes arriba; en el teléfono no.
     const exploreBranch = searchViewSrc.slice(searchViewSrc.indexOf("const discoverRow"));
-    expect(exploreBranch.slice(0, exploreBranch.indexOf("Explorar todo"))).not.toContain("<SearchRecents");
+    expect(exploreBranch).toContain("{webDesktop && recentSearches.length > 0 && (");
   });
 
   it("el shell distingue texto en vivo (typeSearch) de búsqueda confirmada (submitSearch)", () => {
@@ -51,12 +53,13 @@ describe("Buscar: escribir → sugerencias; confirmar → resultados", () => {
     expect(bar).not.toContain("listbox");
   });
 
-  it("SearchView: sin confirmar solo se ven las sugerencias", () => {
-    expect(searchView).toContain("if (!submitted)");
+  it("SearchView: en el teléfono, sin confirmar solo se ven las sugerencias; en PC, resultados al escribir", () => {
+    expect(searchView).toContain("const live = submitted || webDesktop;");
+    expect(searchView).toContain("if (!live)");
     expect(searchView).toContain("<SearchSuggestions query={query} onSubmit={setQuery} onType={typeQuery ?? setQuery} navigate={navigate} />");
     // Los resultados completos solo se piden con la búsqueda confirmada.
-    expect(searchView).toContain("submitted && dq ? `search?q=");
-    expect(searchView).toContain("const youtubeSearchEnabled = submitted && youtubeMode");
+    expect(searchView).toContain("live && dq ? `search?q=");
+    expect(searchView).toContain("const youtubeSearchEnabled = live && youtubeMode");
   });
 
   it("caja vacía: pantalla con «Recientes» y reproducir/abrir alimenta la lista", () => {
