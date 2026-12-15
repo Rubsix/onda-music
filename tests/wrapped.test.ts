@@ -278,6 +278,17 @@ describe("Wrapped mensual: integración visual", () => {
     expect(androidService).toContain('if (context.startsWith("wrapped:")) return;');
   });
 
+  it("cada lámina se revela por fases con la línea inferior y los controles aparecen al final", () => {
+    const story = read("src/components/WrappedStory.tsx");
+    const css = read("src/app/wrapped.css");
+    expect(story).toContain("data-wrapped-revealed");
+    expect(story).toContain("if (direction === \"next\" && !revealDone)");
+    expect(story).toContain("active.render(activePhase)");
+    expect(css).toContain("@keyframes w26-progress");
+    expect(css).toContain('.wrapped-story-footer[data-revealed="false"]');
+    expect(css).toContain(".w26-thermal__blob");
+  });
+
   it("toda la letra de las láminas es blanca pura (sin transparencias)", () => {
     const story = read("src/components/WrappedStory.tsx");
     expect(story).not.toContain("text-white/");

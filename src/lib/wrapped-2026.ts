@@ -302,3 +302,46 @@ export function musicalAge(items: readonly { year: number; weight: number }[], n
   const decadeName = decade >= 2000 ? `la década de ${decade}` : `los ${String(decade).slice(2)}`;
   return { age, medianYear, eraLabel: `${part} de ${decadeName}` };
 }
+
+/* ---------- Datos de las tarjetas de artista ---------- */
+
+export interface ArtistCardStats { firstPlayedAt: number | null; songs: number; days: number; minutes: number; plays: number }
+
+const normalizeArtist = (name: string) => name.trim().toLocaleLowerCase("es").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/** Primera escucha, canciones distintas, días y minutos de cada artista en el periodo. */
+export function artistCardStats(entries: readonly ListeningEntry[], names: readonly string[]): Map<string, ArtistCardStats> {
+  const wanted = new Map(names.map((name) => [normalizeArtist(name), name]));
+  const buckets = new Map<string, { first: number; songs: Set<string>; days: Set<string>; ms: number; plays: number }>();
+  for (const entry of entries) {
+    for (const artist of entry.track.artists) {
+      const original = wanted.get(normalizeArtist(artist.name));
+      if (!original) continue;
+      const bucket = buckets.get(original) ?? { first: Infinity, songs: new Set<string>(), days: new Set<string>(), ms: 0, plays: 0 };
+      bucket.first = Math.min(bucket.first, entry.playedAt);
+      bucket.songs.add(entry.track.key);
+      const day = new Date(entry.playedAt);
+      bucket.days.add(`${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`);
+      bucket.ms += Math.max(0, entry.track.durationMs || 0);
+      bucket.plays += 1;
+      buckets.set(original, bucket);
+    }
+  }
+  const result = new Map<string, ArtistCardStats>();
+  for (const name of names) {
+    const bucket = buckets.get(name);
+    result.set(name, bucket
+      ? { firstPlayedAt: Number.isFinite(bucket.first) ? bucket.first : null, songs: bucket.songs.size, days: bucket.days.size, minutes: Math.round(bucket.ms / 60_000), plays: bucket.plays }
+      : { firstPlayedAt: null, songs: 0, days: 0, minutes: 0, plays: 0 });
+  }
+  return result;
+}
+
+/** Primera vez que sonó una canción en el periodo (para «la escuchaste por primera vez en…»). */
+export function firstPlayOf(entries: readonly ListeningEntry[], trackKey: string): number | null {
+  let first: number | null = null;
+  for (const entry of entries) {
+    if (entry.track.key === trackKey && (first === null || entry.playedAt < first)) first = entry.playedAt;
+  }
+  return first;
+}

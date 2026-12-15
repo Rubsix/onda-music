@@ -276,7 +276,7 @@ describe("WrappedStory interaction and global playback", () => {
     act(() => nextZone.dispatchEvent(pointerEvent("pointerdown", 220, 140)));
     act(() => nextZone.dispatchEvent(pointerEvent("pointermove", 222, 220)));
     act(() => nextZone.dispatchEvent(pointerEvent("pointerup", 222, 220)));
-    expect(document.body.textContent).toContain("Así sonó tu mes");
+    expect(document.body.textContent).toContain("canciones sonaron en tu mes");
     expect(document.body.querySelector('[data-wrapped-slide="minutes"] .wrapped-metric__label')).toBeNull();
     expect(playerMock.play).toHaveBeenLastCalledWith([top30Tracks[0]], 0, storyContextId);
   });
@@ -331,10 +331,14 @@ describe("WrappedStory interaction and global playback", () => {
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
     const next = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]')!;
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "playlists" && guard < 40) {
+    while (story.dataset.wrappedSlide !== "playlist-count" && guard < 40) {
       await act(async () => click(next));
       guard += 1;
     }
+    expect(story.dataset.wrappedSlide).toBe("playlist-count");
+    expect(story.textContent).toContain("Hablando de playlists, escuchaste 5");
+
+    await act(async () => click(next));
     expect(story.dataset.wrappedSlide).toBe("playlists");
     let overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
     expect(overview?.textContent).toContain("Explora una portada a la vez");
@@ -353,17 +357,12 @@ describe("WrappedStory interaction and global playback", () => {
     expect(overview?.querySelector(".wrapped-playlist-picker__title")?.textContent).toBe("Música pa caminar");
 
     await act(async () => click(next));
-    expect(story.dataset.wrappedSlide).toBe("playlist-count");
-    expect(story.textContent).toContain("Escuchaste 5");
-    expect(story.textContent).toContain("playlists distintas");
-
-    await act(async () => click(next));
     let playlistCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-card"]');
     expect(story.dataset.wrappedSlide).toBe("top-playlist-1");
     expect(playlistCard?.dataset.playlistRank).toBe("1");
     expect(playlistCard?.className).toContain("wrapped-playlist-spotlight--top-one");
     expect(playlistCard?.textContent).toContain("Palabras que no encontraron voz");
-    expect(playlistCard?.textContent).toContain("9 reproducciones en septiembre de 2026");
+    expect(playlistCard?.textContent).toContain("9 reproducciones totales");
     expect(playlistCard?.querySelectorAll(".wrapped-art-stack__tile")).toHaveLength(0);
     expect(playlistCard?.querySelector(".wrapped-playlist-spotlight__art [data-src]")?.getAttribute("data-src"))
       .toBe("https://images.example.test/playlist-1.jpg");
@@ -377,7 +376,6 @@ describe("WrappedStory interaction and global playback", () => {
     expect(playlistCard?.dataset.playlistRank).toBe("2");
 
     const back = document.body.querySelector<HTMLButtonElement>('button[aria-label="Lámina anterior"]')!;
-    await act(async () => click(back));
     await act(async () => click(back));
     await act(async () => click(back));
     expect(story.dataset.wrappedSlide).toBe("playlists");
@@ -398,10 +396,11 @@ describe("WrappedStory interaction and global playback", () => {
 
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="annual"]');
     const intro = story?.querySelector<HTMLElement>('[data-testid="wrapped-annual-intro"]');
-    expect(story?.querySelector(".wrapped-annual-frame")).not.toBeNull();
-    expect(story?.textContent).toContain("WRAPPED");
+    expect(intro).not.toBeNull();
+    expect(story?.textContent).toContain("ONDA Wrapped");
     expect(story?.dataset.wrappedPalette).toBe("violet");
-    expect(intro?.querySelectorAll("[data-wrapped-month]")).toHaveLength(12);
+    expect(story?.dataset.wrappedScene).toBe("waves");
+    expect(story?.querySelector(".wrapped-waves")).not.toBeNull();
 
     const nextZone = document.body.querySelector('button[aria-label="Siguiente lámina"]');
     await act(async () => click(nextZone));
@@ -458,8 +457,6 @@ describe("WrappedStory interaction and global playback", () => {
     expect(albumCard.getAttribute("aria-label")).toContain("Desliza a la izquierda hacia el TOP 1");
     expect(albumCard.textContent).toContain("Tu álbum n.º 3");
     expect(albumCard.textContent).toContain("Desliza a la izquierda para acercarte al TOP 1");
-    const deck = albumCard.querySelector(".wrapped-art-stack--deck");
-    expect(deck?.querySelectorAll(".wrapped-art-stack__tile")).toHaveLength(3);
 
     await act(async () => {
       albumCard.dispatchEvent(pointerEvent("pointerdown", 240, 220));
@@ -543,46 +540,48 @@ describe("WrappedStory interaction and global playback", () => {
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
     const nextSlide = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "artist-intro" && guard < 12) {
+    while (story.dataset.wrappedSlide !== "artist-count" && guard < 30) {
       await act(async () => click(nextSlide));
       guard += 1;
     }
+    expect(story.dataset.wrappedSlide).toBe("artist-count");
+    expect(story.textContent).toContain("Escuchaste a 2 artistas");
+    expect(story.textContent).toContain("Tus top cinco están guardados aquí.");
+    expect(story.dataset.wrappedScene).toBe("violet");
+
+    await act(async () => click(nextSlide));
     expect(story.dataset.wrappedSlide).toBe("artist-intro");
     expect(story.textContent).toContain("Tuartistatop");
     expect(story.textContent).toContain("SOBRE DE TARJETAS");
 
     await act(async () => click(nextSlide));
-    expect(story.dataset.wrappedSlide).toBe("artist-count");
-    expect(story.textContent).toContain("Escuchaste a 2 artistas");
-    expect(story.textContent).toContain("Tus top cinco están guardados aquí.");
-
-    await act(async () => click(nextSlide));
     expect(story.dataset.wrappedSlide).toBe("artists");
     const carousel = story.querySelector<HTMLElement>('[data-testid="wrapped-artist-carousel"]');
     expect(carousel?.dataset.artistPage).toBe("0");
-    expect(carousel?.textContent).toContain("Tus top artistas");
-    expect(carousel?.textContent).toContain("1Artista de prueba");
-    expect(carousel?.textContent).toContain("2Otro artista");
-
-    // The horizontal swipe is handled inside this carousel, not by the story pager.
-    await act(async () => swipe(carousel!, 130, 230));
-    expect(story.dataset.wrappedSlide).toBe("artists");
-    expect(document.body.querySelector('[data-testid="wrapped-artist-card"]')?.getAttribute("data-artist-rank")).toBe("1");
-    expect(playerMock.contextId).toBe(storyContextId);
-    expect(playerMock.current?.key).toBe(track.key);
-    const firstArtistPlay = document.body.querySelector<HTMLButtonElement>('button[aria-label="Escuchar una canción de Artista de prueba"]');
-    expect(firstArtistPlay).not.toBeNull();
-    await act(async () => click(firstArtistPlay));
-    expect(playerMock.play).toHaveBeenLastCalledWith([track], 0, "wrapped:2026-09:ranking");
-
-    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-artist-carousel"]')!, 130, 230));
+    // Cuenta regresiva: primero la tarjeta del último del TOP.
     expect(document.body.querySelector('[data-testid="wrapped-artist-card"]')?.getAttribute("data-artist-rank")).toBe("2");
+    expect(carousel?.textContent).toContain("N.º 2");
     expect(playerMock.play).toHaveBeenLastCalledWith([secondAlbumTrack], 0, storyContextId);
-    expect(playerMock.current?.key).toBe(secondAlbumTrack.key);
     const secondArtistPlay = document.body.querySelector<HTMLButtonElement>('button[aria-label="Escuchar una canción de Otro artista"]');
     expect(secondArtistPlay).not.toBeNull();
     await act(async () => click(secondArtistPlay));
     expect(playerMock.play).toHaveBeenLastCalledWith([secondAlbumTrack], 0, "wrapped:2026-09:ranking");
+
+    // The horizontal swipe is handled inside this carousel, not by the story pager.
+    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-artist-carousel"]')!, 130, 230));
+    expect(story.dataset.wrappedSlide).toBe("artists");
+    expect(document.body.querySelector('[data-testid="wrapped-artist-card"]')?.getAttribute("data-artist-rank")).toBe("1");
+    expect(story.textContent).toContain("Tu top artista");
+    expect(playerMock.current?.key).toBe(track.key);
+    const firstArtistPlay = document.body.querySelector<HTMLButtonElement>('button[aria-label="Escuchar una canción de Artista de prueba"]');
+    await act(async () => click(firstArtistPlay));
+    expect(playerMock.play).toHaveBeenLastCalledWith([track], 0, "wrapped:2026-09:ranking");
+
+    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-artist-carousel"]')!, 130, 230));
+    const summary = document.body.querySelector<HTMLElement>('[data-testid="wrapped-artist-carousel"]');
+    expect(summary?.textContent).toContain("Tus top artistas");
+    expect(summary?.textContent).toContain("1Artista de prueba");
+    expect(summary?.textContent).toContain("2Otro artista");
   });
 
   it("uses the Spotify artist portrait without showing global follower metrics", async () => {
@@ -602,17 +601,18 @@ describe("WrappedStory interaction and global playback", () => {
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
     const nextSlide = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "artists" && guard < 14) {
+    while (story.dataset.wrappedSlide !== "artists" && guard < 30) {
       await act(async () => click(nextSlide));
       guard += 1;
     }
     await act(async () => click(document.body.querySelector('button[aria-label="Artista siguiente"]')));
     const card = document.body.querySelector<HTMLElement>('[data-testid="wrapped-artist-card"]');
+    expect(card?.dataset.artistRank).toBe("1");
     expect(card?.textContent).not.toContain("SEGUIDORES GLOBALES");
     expect(card?.textContent).not.toContain("234.567");
-    expect(card?.querySelectorAll(".wrapped-artist-profile-card__metric")).toHaveLength(1);
     expect(card?.querySelector(".wrapped-artist-profile-card__portrait")?.getAttribute("data-src")).toBe("https://images.example.test/artist-1.jpg");
-    expect(card?.textContent).toContain("Tu canción más escuchada");
+    expect(card?.textContent).toContain("PRIMERA REPRODUCCIÓN");
+    expect(card?.textContent).toContain("TOP CANCIÓN");
   });
 
   it("shows the TOP 3, then TOP 2, then TOP 1 before the general songs and plays a selected song", async () => {
@@ -625,11 +625,11 @@ describe("WrappedStory interaction and global playback", () => {
       guard += 1;
     }
     expect(story.dataset.wrappedSlide).toBe("top-track-3");
-    expect(document.body.querySelector('[data-wrapped-slide="top-track-3"] .wrapped-slide-kicker')?.textContent).toContain("TOP 3");
+    expect(document.body.querySelector('[data-wrapped-slide="top-track-3"] .wrapped-slide-kicker')?.textContent).toContain("N.º 3");
 
     await act(async () => click(next));
     expect(story.dataset.wrappedSlide).toBe("top-track-2");
-    expect(document.body.querySelector('[data-wrapped-slide="top-track-2"] .wrapped-slide-kicker')?.textContent).toContain("TOP 2");
+    expect(document.body.querySelector('[data-wrapped-slide="top-track-2"] .wrapped-slide-kicker')?.textContent).toContain("N.º 2");
     const playSecond = document.body.querySelector<HTMLElement>('[role="button"][aria-label="Escuchar TOP 2: Otra canción"]');
     await act(async () => click(playSecond));
     expect(playerMock.play).toHaveBeenLastCalledWith([secondAlbumTrack], 0, "wrapped:2026-09:ranking");
@@ -637,6 +637,8 @@ describe("WrappedStory interaction and global playback", () => {
 
     await act(async () => click(next));
     expect(story.dataset.wrappedSlide).toBe("top-track-1");
+    expect(document.body.querySelector('[data-wrapped-slide="top-track-1"] .wrapped-slide-kicker')?.textContent).toBe("Tu top canción");
+    expect(story.dataset.wrappedScene).toBe("photo");
     await act(async () => click(next));
     expect(story.dataset.wrappedSlide).toBe("tracks");
     await act(async () => swipe(story, 240, 160));
@@ -652,26 +654,27 @@ describe("WrappedStory interaction and global playback", () => {
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
     const nextSlide = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "artists" && guard < 20) {
+    while (story.dataset.wrappedSlide !== "artists" && guard < 30) {
       await act(async () => click(nextSlide));
       guard += 1;
     }
 
     expect(story.dataset.wrappedSlide).toBe("artists");
-    expect(document.body.querySelectorAll('.wrapped-artist-summary-card__list li')).toHaveLength(2);
-    expect(document.body.querySelector('[data-testid="wrapped-artist-card"]')).toBeNull();
-
     let card = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-artist-card"]');
+    expect(card?.dataset.artistRank).toBe("2");
+    const pageDots = document.body.querySelectorAll<HTMLButtonElement>('.wrapped-artist-pagination__dots [role="tab"]');
+    expect(pageDots).toHaveLength(3);
+    expect(pageDots[0]?.getAttribute("aria-selected")).toBe("true");
+
     await act(async () => click(document.body.querySelector('button[aria-label="Artista siguiente"]')));
     card = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-artist-card"]');
     expect(card?.dataset.artistRank).toBe("1");
     expect(card?.textContent).toContain("PORCENTAJE DE TUS ESCUCHAS");
     expect(card?.className).toContain("pointer-events-auto");
     expect(card?.className).toContain("wrapped-artist-profile-card--top-one");
-    const pageDots = document.body.querySelectorAll<HTMLButtonElement>('.wrapped-artist-pagination__dots [role="tab"]');
-    expect(pageDots).toHaveLength(3);
-    expect(pageDots[1]?.getAttribute("aria-selected")).toBe("true");
-    expect(pageDots[1]?.className).toContain("is-active");
+    const dotsAfter = document.body.querySelectorAll<HTMLButtonElement>('.wrapped-artist-pagination__dots [role="tab"]');
+    expect(dotsAfter[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(dotsAfter[1]?.className).toContain("is-active");
 
     const carousel = document.body.querySelector<HTMLElement>('[data-testid="wrapped-artist-carousel"]')!;
     const captureOnTap = vi.fn();
@@ -683,23 +686,25 @@ describe("WrappedStory interaction and global playback", () => {
     });
     expect(captureOnTap).not.toHaveBeenCalled();
     expect(card?.className).toContain("wrapped-artist-profile-card--flipped");
-    expect(card?.textContent).toContain("Tu canción más escuchada");
     await act(async () => click(card));
     expect(card?.className).not.toContain("wrapped-artist-profile-card--flipped");
 
     await act(async () => swipe(carousel, 230, 330));
     expect(story.dataset.wrappedSlide).toBe("artists");
-    card = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-artist-card"]');
-    expect(card?.dataset.artistRank).toBe("2");
-    expect(card?.textContent).toContain("Otro artista");
-    expect(card?.className).toContain("wrapped-artist-profile-card--enter-next");
-    expect(card?.className).not.toContain("wrapped-artist-profile-card--top-one");
+    expect(document.body.querySelector('[data-testid="wrapped-artist-card"]')).toBeNull();
+    expect(document.body.querySelectorAll(".wrapped-artist-summary-card__list li")).toHaveLength(2);
 
     await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-artist-carousel"]')!, 330, 230));
     card = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-artist-card"]');
     expect(story.dataset.wrappedSlide).toBe("artists");
     expect(card?.dataset.artistRank).toBe("1");
-    expect(card?.className).toContain("wrapped-artist-profile-card--top-one");
+    expect(card?.className).toContain("wrapped-artist-profile-card--enter-previous");
+
+    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-artist-carousel"]')!, 330, 230));
+    card = document.body.querySelector<HTMLButtonElement>('[data-testid="wrapped-artist-card"]');
+    expect(card?.dataset.artistRank).toBe("2");
+    expect(card?.textContent).toContain("Otro artista");
+    expect(card?.className).not.toContain("wrapped-artist-profile-card--top-one");
   });
 
   it("shows the listening place as a boarding pass and the musical self card before the outro", async () => {
@@ -708,19 +713,25 @@ describe("WrappedStory interaction and global playback", () => {
     const next = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
     const seen: string[] = [];
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "outro" && guard < 40) {
+    while (story.dataset.wrappedSlide !== "party" && guard < 50) {
       seen.push(story.dataset.wrappedSlide ?? "");
       if (story.dataset.wrappedSlide === "listening-place") {
-        expect(document.body.querySelector('[aria-label^="Pase de abordar a"]')).not.toBeNull();
+        expect(document.body.textContent).toContain("Tu lugar musical");
       }
       if (story.dataset.wrappedSlide === "music-self") {
         expect(document.body.textContent).toContain("Tu yo musical");
+        const self = document.body.querySelector<HTMLElement>("[data-self-card]");
+        await act(async () => click(self));
+        expect(self?.dataset.selfCard).toBe("1");
       }
       await act(async () => click(next));
       guard += 1;
     }
     expect(seen).toContain("listening-place");
-    expect(seen.at(-1)).toBe("music-self");
+    expect(seen.indexOf("listening-place")).toBeLessThan(seen.indexOf("artist-count"));
+    expect(seen.slice(-2)).toEqual(["outro", "music-self"]);
+    expect(story.textContent).toContain("Empieza una Wrapped Party");
+    expect([...document.body.querySelectorAll("button")].some((button) => button.textContent?.includes("Empezar una fiesta"))).toBe(true);
   });
 
   it("plays from the active genre row, advances its queue, and switches genres", async () => {
@@ -769,7 +780,7 @@ describe("WrappedStory interaction and global playback", () => {
     }
 
     const listenButton = document.body.querySelector<HTMLButtonElement>('button[aria-label^="Escuchar mi TOP 30"]');
-    expect(listenButton?.textContent).toContain("30 canciones");
+    expect(listenButton?.getAttribute("aria-label")).toContain("30 canciones");
     await act(async () => click(listenButton));
 
     expect(playerMock.play).toHaveBeenLastCalledWith(top30Tracks, 0, "wrapped:2026-09:top30");

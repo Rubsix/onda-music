@@ -84,3 +84,20 @@ describe("edad musical", () => {
     expect(musicalAge([{ year: 2020, weight: 1 }], 2026)).toBeNull();
   });
 });
+
+describe("tarjetas de artista", () => {
+  it("cuenta primera escucha, canciones, días y minutos sin importar tildes", async () => {
+    const { artistCardStats, firstPlayOf } = await import("@/lib/wrapped-2026");
+    const track = (key: string, artist: string): Track => ({ key, spotifyId: null, uri: null, title: key, artists: [{ id: null, name: artist }], album: null, image: null, durationMs: 180_000, explicit: false });
+    const day = 86_400_000;
+    const entries: ListeningEntry[] = [
+      { id: "1", playedAt: 10 * day, track: track("a", "Rosalía") },
+      { id: "2", playedAt: 10 * day + 1000, track: track("a", "Rosalía") },
+      { id: "3", playedAt: 12 * day, track: track("b", "ROSALIA") },
+    ];
+    const stats = artistCardStats(entries, ["Rosalía", "Nadie"]);
+    expect(stats.get("Rosalía")).toEqual({ firstPlayedAt: 10 * day, songs: 2, days: 2, minutes: 9, plays: 3 });
+    expect(stats.get("Nadie")?.plays).toBe(0);
+    expect(firstPlayOf(entries, "b")).toBe(12 * day);
+  });
+});
