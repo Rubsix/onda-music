@@ -1053,3 +1053,43 @@ body::before {
 [data-surface="web"] .onda-web-topbar .onda-web-search input::-webkit-search-cancel-button {
   display: none;
 }
+
+/* ---------- Mis dedicatorias: buzón de cartas ---------- */
+.mailbox-modal { background: radial-gradient(120% 60% at 0% 0%, rgba(255, 140, 90, .16), transparent 60%), linear-gradient(180deg, #17110f, #0d0c0d 46%); }
+.mailbox-hero { background: linear-gradient(135deg, #ff6f61 0%, #d6457f 46%, #6a3dd8 100%); }
+.mailbox-hero__stripes { position: absolute; inset: auto 0 0 0; height: 6px; background: repeating-linear-gradient(-45deg, #fff 0 10px, #e63946 10px 20px, #fff 20px 30px, #1d4ed8 30px 40px); opacity: .9; }
+.mailbox-hero__envelope { position: relative; display: grid; height: 3.6rem; width: 4.8rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: #fff6ec; box-shadow: 0 12px 30px rgba(0,0,0,.35); transform: rotate(-6deg); animation: mailbox-float 4s ease-in-out infinite; }
+.mailbox-hero__flap { position: absolute; inset: 0 0 auto 0; height: 55%; background: #ffe3c9; clip-path: polygon(0 0, 100% 0, 50% 100%); border-radius: .6rem .6rem 0 0; }
+.mailbox-hero__heart { position: relative; margin-top: .6rem; display: grid; height: 1.5rem; width: 1.5rem; place-items: center; border-radius: 50%; background: #c81d4e; color: #fff; font-size: .75rem; box-shadow: 0 2px 0 #8e0f33; }
+@keyframes mailbox-float { 50% { transform: rotate(-3deg) translateY(-4px); } }
+.mailbox-stat { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; border-radius: 1rem; background: rgba(0,0,0,.24); padding: .55rem .7rem; color: rgba(255,255,255,.75); font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; backdrop-filter: blur(8px); }
+.mailbox-stat strong { font-size: 1.35rem; color: #fff; letter-spacing: -.02em; line-height: 1.1; }
+.mailbox-skeleton { height: 9rem; border-radius: 1.2rem; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size: 200% 100%; animation: mailbox-shimmer 1.3s linear infinite; }
+@keyframes mailbox-shimmer { to { background-position: -200% 0; } }
+.mailbox-letter { overflow: hidden; border-radius: 1.2rem; background: linear-gradient(180deg, #fffaf3, #f6ebdd); color: #2a1d17; box-shadow: 0 14px 34px rgba(0,0,0,.35); animation: mailbox-letter-in .5s cubic-bezier(.2,.8,.2,1) both; }
+.mailbox-letter:nth-child(2) { animation-delay: .06s; } .mailbox-letter:nth-child(3) { animation-delay: .12s; } .mailbox-letter:nth-child(4) { animation-delay: .18s; }
+@keyframes mailbox-letter-in { from { opacity: 0; transform: translateY(14px) rotate(-1deg); } }
+.mailbox-letter__airmail { position: absolute; inset: 0 auto 0 0; width: 6px; background: repeating-linear-gradient(180deg, #e63946 0 12px, #fffaf3 12px 18px, #1d4ed8 18px 30px, #fffaf3 30px 36px); }
+.mailbox-letter__postmark { position: absolute; right: .9rem; top: .7rem; transform: rotate(10deg); border: 2px solid currentColor; border-radius: 999px; padding: .1rem .55rem; font-size: .6rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: #16794a; opacity: .85; }
+.mailbox-letter[data-status="closed"] .mailbox-letter__postmark { color: #8b8580; }
+.mailbox-letter[data-status="opened"] .mailbox-letter__postmark { color: #c2185b; }
+.mailbox-letter[data-status="closed"] { filter: grayscale(.6); opacity: .82; }
+.mailbox-letter__stamp { display: grid; height: 2.9rem; width: 2.6rem; flex-shrink: 0; place-items: center; background: #ff6f61; color: #fff; outline: 2px dashed #fffaf3; outline-offset: -5px; box-shadow: 0 4px 10px rgba(0,0,0,.2); transform: rotate(-4deg); }
+.mailbox-letter[data-status="opened"] .mailbox-letter__stamp { background: #6a3dd8; }
+.mailbox-letter h3 { color: #2a1d17; padding-right: 5.5rem; }
+.mailbox-letter .text-sub, .mailbox-letter .text-white\/40 { color: #7a6a60 !important; }
+.mailbox-letter__ledger { background: rgba(42, 29, 23, .06); border: 1px dashed rgba(42, 29, 23, .2); }
+.mailbox-letter__ledger .text-white, .mailbox-letter__ledger .text-white\/75 { color: #2a1d17 !important; }
+.mailbox-letter__ledger .text-white\/45 { color: #7a6a60 !important; }
+.mailbox-letter button.bg-white { background: #2a1d17; color: #fffaf3; }
+.mailbox-letter a.border-white\/15, .mailbox-letter button.border-white\/15, .mailbox-letter button.border-white\/10 { border-color: rgba(42,29,23,.25); color: #2a1d17; }
+@media (prefers-reduced-motion: reduce) { .mailbox-hero__envelope, .mailbox-letter, .mailbox-skeleton { animation: none; } }
+.buzon-view-step { display: flex; align-items: center; gap: .45rem; border-radius: 999px; background: rgba(0,0,0,.25); padding: .5rem .8rem; backdrop-filter: blur(6px); }
+.buzon-view-hero__letters span { position: absolute; right: -1rem; top: 1rem; height: 4.5rem; width: 6.5rem; border-radius: .5rem; background: rgba(255,246,236,.16); transform: rotate(14deg); animation: buzon-view-drift 7s ease-in-out infinite; }
+.buzon-view-hero__letters span:nth-child(2) { right: 5rem; top: -1.5rem; transform: rotate(-12deg); animation-delay: -2s; opacity: .7; }
+.buzon-view-hero__letters span:nth-child(3) { right: 2rem; top: 6.5rem; height: 3rem; width: 4.5rem; animation-delay: -4s; opacity: .5; }
+@keyframes buzon-view-drift { 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .buzon-view-hero__letters span { animation: none; } }
+.dedicate-song-stamp { position: relative; border-radius: 1rem; background: linear-gradient(180deg, #fffaf3, #f3e6d6); color: #2a1d17; box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+.dedicate-song-stamp .text-sub { color: #7a6a60; }
+.dedicate-song-stamp__cover { height: 3.4rem; width: 3.4rem; flex-shrink: 0; object-fit: cover; outline: 3px dashed #fffaf3; outline-offset: -6px; transform: rotate(-4deg); box-shadow: 0 4px 12px rgba(0,0,0,.25); }

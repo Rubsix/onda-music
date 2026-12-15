@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { ArrowDown, ArrowLeft, AudioLines, ChevronDown, ChevronLeft, ChevronRight, Flame, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AudioLines, BookOpen, Clock3, Globe2, HeartHandshake, Receipt, ChevronDown, ChevronLeft, ChevronRight, Flame, Headphones, Loader2, ListMusic, Music2, Play, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { sp, spAllFast } from "@/lib/api";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -17,6 +17,12 @@ import type { WrappedStats } from "@/lib/wrapped";
 import { useWrappedGenreRanking } from "@/lib/use-wrapped-genres";
 import { tracksForWrappedGenre, type WrappedGenreCount } from "@/lib/wrapped-genres";
 import { Cover } from "@/components/ui";
+import { useStatsListeningHistory } from "@/lib/listening-history";
+import { useListeningArchive } from "@/lib/listening-archive";
+import {
+  entriesInPeriod, hourLabel, introTrack as findIntroTrack, listeningPlace, listeningReceipt, soundStatus as findSoundStatus,
+  timeMachine as buildTimeMachine, wrappedPeriod, yearAsBook, type ListeningReceipt,
+} from "@/lib/wrapped-2026";
 import { sharePngImage } from "@/lib/share-image";
 import { toast } from "@/lib/toast";
 import {
@@ -101,7 +107,12 @@ function wrappedPaletteForSlide(slideId: string, annual: boolean): "coral" | "li
     case "artists":
     case "top-album":
     case "albums": return "violet";
-    case "year-archive-note": return "cyan";
+    case "year-archive-note":
+    case "time-machine": return "cyan";
+    case "intro-track":
+    case "year-book": return "lime";
+    case "sound-status": return "coral";
+    case "listening-place": return "violet";
     default: return "coral";
   }
 }
@@ -804,6 +815,86 @@ interface WrappedPlaylistTrackEntry {
   track?: SpTrack | null;
 }
 
+/**
+ * Fondo de la edición 2026: curvas de nivel concéntricas que se deforman despacio y
+ * laten al ritmo mientras suena la música del Wrapped (como un mapa topográfico).
+ */
+function WrappedTopo({ playing, seed }: { playing: boolean; seed: string }) {
+  const rings = useMemo(() => {
+    let hash = 0;
+    for (let index = 0; index < seed.length; index++) hash = (hash * 31 + seed.charCodeAt(index)) | 0;
+    const wobble = (index: number, angle: number) => Math.sin(angle * 3 + index * 0.7 + (hash % 7)) * (6 + index * 1.4)
+      + Math.cos(angle * 5 - index * 0.4 + (hash % 5)) * (3 + index * 0.6);
+    return Array.from({ length: 14 }, (_, index) => {
+      const radius = 26 + index * 22;
+      const points = Array.from({ length: 48 }, (_, step) => {
+        const angle = (step / 48) * Math.PI * 2;
+        const r = radius + wobble(index, angle);
+        return `${(300 + Math.cos(angle) * r).toFixed(1)},${(300 + Math.sin(angle) * r).toFixed(1)}`;
+      });
+      return `M${points.join("L")}Z`;
+    });
+  }, [seed]);
+  return (
+    <div aria-hidden="true" data-playing={playing ? "true" : "false"} className="wrapped-topo pointer-events-none absolute inset-0 z-[2]">
+      <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" className="wrapped-topo__svg">
+        <defs>
+          <radialGradient id="wrapped-topo-stroke" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="var(--wrapped-topo-a)" />
+            <stop offset="60%" stopColor="var(--wrapped-topo-b)" />
+            <stop offset="100%" stopColor="var(--wrapped-topo-c)" />
+          </radialGradient>
+        </defs>
+        {rings.map((path, index) => (
+          <path key={index} d={path} className="wrapped-topo__ring" style={{ animationDelay: `${index * -0.09}s`, opacity: Math.max(0.12, 0.85 - index * 0.05) } as CSSProperties} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+function formatReceiptDate(time: number | null): string {
+  if (time === null) return "—";
+  return new Date(time).toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+}
+
+/** Recibo de escucha: el porqué de cada top, listo para compartir como captura. */
+function WrappedReceiptSheet({ receipt, periodLabel, onClose }: { receipt: ListeningReceipt; periodLabel: string; onClose: () => void }) {
+  const rows: [string, string][] = [
+    ["Reproducciones", receipt.plays.toLocaleString("es-CO")],
+    ["Minutos", receipt.minutes.toLocaleString("es-CO")],
+    ["Del total que escuchaste", `${Math.round(receipt.share * 100)} %`],
+    ["Días en que sonó", receipt.activeDays.toLocaleString("es-CO")],
+    ["Primera vez", formatReceiptDate(receipt.firstPlayedAt)],
+    ["Última vez", formatReceiptDate(receipt.lastPlayedAt)],
+    ["Racha seguida", receipt.repeatStreak > 1 ? `${receipt.repeatStreak} veces` : "—"],
+    ["Lo pones más", receipt.peakHour === null ? "—" : hourLabel(receipt.peakHour)],
+  ];
+  return (
+    <div data-wrapped-control="true" className="wrapped-receipt-layer pointer-events-auto absolute inset-0 z-[60] grid place-items-center bg-black/70 p-5 backdrop-blur-md" onClick={onClose}>
+      <div role="dialog" aria-label={`Recibo de escucha: ${receipt.title}`} className="wrapped-receipt" onClick={(event) => event.stopPropagation()}>
+        <div className="wrapped-receipt__head">
+          <span>ONDA · RECIBO DE ESCUCHA</span>
+          <span>{periodLabel}</span>
+        </div>
+        <p className="wrapped-receipt__title">{receipt.title}</p>
+        <p className="wrapped-receipt__subtitle">{receipt.subtitle}</p>
+        <div className="wrapped-receipt__rule" />
+        <dl className="wrapped-receipt__rows">
+          {rows.map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        <div className="wrapped-receipt__rule" />
+        <p className="wrapped-receipt__total"><span>TOTAL</span><span>{receipt.plays.toLocaleString("es-CO")}×</span></p>
+        <p className="wrapped-receipt__thanks">Gracias por escuchar. Vuelve pronto.</p>
+        <div className="wrapped-receipt__barcode" aria-hidden="true" />
+        <button type="button" className="wrapped-receipt__close" onClick={onClose}>Cerrar recibo</button>
+      </div>
+    </div>
+  );
+}
+
 export default function WrappedStory({ stats, onClose }: { stats: WrappedPresentationStats; onClose: () => void }) {
   const [slide, setSlide] = useState(0);
   const [slideMotion, setSlideMotion] = useState<{ axis: "x" | "y"; direction: 1 | -1 }>({ axis: "y", direction: 1 });
@@ -852,6 +943,25 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const top30ContextId = `wrapped:${periodKey}:top30`;
   const rankingContextId = `wrapped:${periodKey}:ranking`;
   const genreRanking = useWrappedGenreRanking(stats.rankings.artists);
+  /* ---- Edición 2026: historias nuevas calculadas con el historial ---- */
+  const { entries: historyEntries } = useStatsListeningHistory();
+  const listeningArchive = useListeningArchive(historyEntries);
+  const period = useMemo(() => wrappedPeriod(annual ? String(stats.year) : stats.month), [annual, stats]);
+  const periodEntries = useMemo(() => period ? entriesInPeriod(historyEntries, period) : [], [historyEntries, period]);
+  const firstTrack = useMemo(() => findIntroTrack(periodEntries), [periodEntries]);
+  const periodDays = period ? Math.max(1, Math.round((Math.min(Date.now(), period.end) - period.start) / 86_400_000)) : 30;
+  const relationship = useMemo(() => findSoundStatus(periodEntries, periodDays), [periodEntries, periodDays]);
+  const place = useMemo(() => listeningPlace(genreRanking.genres), [genreRanking.genres]);
+  const pastYears = useMemo(() => annual ? buildTimeMachine(listeningArchive, stats.year) : [], [annual, listeningArchive, stats]);
+  const book = useMemo(() => yearAsBook({
+    periodKey,
+    topArtist: stats.topArtists[0]?.name ?? null,
+    topTrack: stats.topTracks[0]?.track.title ?? null,
+    bestMonthLabel: annual ? stats.bestMonth?.monthLabel ?? null : null,
+    topGenre: genreRanking.genres[0]?.name ?? null,
+    status: relationship,
+  }), [annual, genreRanking.genres, periodKey, relationship, stats]);
+  const [receipt, setReceipt] = useState<ListeningReceipt | null>(null);
   const genreTracklists = useMemo(
     () => new Map(genreRanking.genres.map((genre) => [
       genre.id,
@@ -1217,6 +1327,24 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         </div>
       ),
     });
+    if (firstTrack) {
+      list.push({
+        id: "intro-track",
+        song: firstTrack.track,
+        body: (
+          <div className="wrapped26-card wrapped26-intro-track">
+            <p className="wrapped26-kicker">{annual ? `Tu primera canción de ${periodLabel}` : `Así empezó ${periodLabel}`}</p>
+            <div className="wrapped26-intro-track__cover">
+              <Cover src={firstTrack.track.image} alt="" className="h-full w-full" rounded="rounded-[1.6rem]" />
+              <span className="wrapped26-intro-track__date">{formatReceiptDate(firstTrack.playedAt)}</span>
+            </div>
+            <h2 className="wrapped26-title">{firstTrack.track.title}</h2>
+            <p className="wrapped26-sub">{artistLine(firstTrack.track)}</p>
+            <p className="wrapped26-note">Con esta abriste el {annual ? "año" : "mes"}. Lo que vino después, ya lo sabes.</p>
+          </div>
+        ),
+      });
+    }
     list.push({
       id: "minutes",
       song: topN(1),
@@ -1562,6 +1690,47 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         </div>
       ),
     });
+    if (relationship) {
+      list.push({
+        id: "sound-status",
+        song: topN(3),
+        body: (
+          <div className="wrapped26-card wrapped26-status">
+            <p className="wrapped26-kicker"><HeartHandshake className="h-4 w-4" /> Tu estado sentimental musical</p>
+            <h2 className="wrapped26-title wrapped26-title--xl">{relationship.label}</h2>
+            <p className="wrapped26-sub">{relationship.blurb}</p>
+            <div className="wrapped26-status__meters">
+              {[
+                ["Fidelidad", relationship.signals.topArtistShare],
+                ["Repetición", relationship.signals.replayRate],
+                ["Artistas nuevos", Math.min(1, relationship.signals.newArtistRate * 2)],
+                ["Constancia", relationship.signals.activeDayRate],
+              ].map(([label, value]) => (
+                <div key={label as string} className="wrapped26-meter">
+                  <span>{label as string}</span>
+                  <span className="wrapped26-meter__track"><span style={{ width: `${Math.round((value as number) * 100)}%` }} /></span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      });
+    }
+    if (place) {
+      list.push({
+        id: "listening-place",
+        song: topN(2),
+        body: (
+          <div className="wrapped26-card wrapped26-place">
+            <p className="wrapped26-kicker"><Globe2 className="h-4 w-4" /> Tu lugar de escucha</p>
+            <div className="wrapped26-place__globe" aria-hidden="true"><span /><span /><span /><span /></div>
+            <h2 className="wrapped26-title wrapped26-title--xl">{place.city}</h2>
+            <p className="wrapped26-sub">{place.country}</p>
+            <p className="wrapped26-note">{place.why}</p>
+          </div>
+        ),
+      });
+    }
     const podiumTracks = stats.topTracks.slice(0, 3);
     for (let index = podiumTracks.length - 1; index >= 0; index--) {
       const item = podiumTracks[index];
@@ -1821,6 +1990,50 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       }
     }
 
+    if (pastYears.length > 0) {
+      list.push({
+        id: "time-machine",
+        song: pastYears[0]?.track ?? topN(0),
+        body: (
+          <div className="wrapped26-card wrapped26-time">
+            <p className="wrapped26-kicker"><Clock3 className="h-4 w-4" /> Máquina del tiempo</p>
+            <h2 className="wrapped26-title">Antes de {periodLabel}…</h2>
+            <ol className="wrapped26-time__list">
+              {pastYears.map((year) => (
+                <li key={year.year}>
+                  <span className="wrapped26-time__year">{year.year}</span>
+                  <Cover src={year.track?.image ?? null} alt="" className="wrapped26-time__cover" rounded="rounded-lg" />
+                  <span className="min-w-0 flex-1">
+                    <span className="wrapped26-time__song">{year.track?.title ?? "Sin canción top"}</span>
+                    <span className="wrapped26-time__meta">{year.track ? artistLine(year.track) : ""} · {year.plays.toLocaleString("es-CO")} reproducciones</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ),
+      });
+    }
+    if (book) {
+      list.push({
+        id: "year-book",
+        song: topN(0),
+        body: (
+          <div className="wrapped26-card wrapped26-book">
+            <p className="wrapped26-kicker"><BookOpen className="h-4 w-4" /> {annual ? "Tu año como libro" : "Tu mes como libro"}</p>
+            <div className="wrapped26-book__cover">
+              <span className="wrapped26-book__spine" aria-hidden="true" />
+              <span className="wrapped26-book__edition">ONDA EDICIONES · {periodLabel}</span>
+              <span className="wrapped26-book__title">{book.title}</span>
+              <span className="wrapped26-book__author">una novela de {stats.topArtists[0]?.name ?? "ti"} y tú</span>
+            </div>
+            <ul className="wrapped26-book__chapters">
+              {book.chapters.map((chapter) => <li key={chapter}>{chapter}</li>)}
+            </ul>
+          </div>
+        ),
+      });
+    }
     if (stats.bestDay) {
       list.push({
         id: "best-day",
@@ -1944,6 +2157,11 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     stats,
+    firstTrack,
+    relationship,
+    place,
+    pastYears,
+    book,
     playlistPickerIndex,
     top30Tracks,
     playTops,
@@ -1990,6 +2208,25 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const isWrappedPlayerContext = player.contextId?.startsWith(`wrapped:${periodKey}:`) ?? false;
   const soundtrackTrack = isWrappedPlayerContext ? player.current ?? active.song : active.song;
   const soundtrackPlaying = isWrappedPlayerContext && Boolean(player.current) && !player.paused && !player.buffering;
+  const receiptTarget = useMemo(() => {
+    const id = active?.id ?? "";
+    const topTrackItem = stats.topTracks[0];
+    const topArtistItem = stats.topArtists[0];
+    const topAlbumItem = stats.topAlbums[0];
+    if ((id === "tracks" || id.startsWith("top-track")) && topTrackItem) {
+      const key = topTrackItem.track.key;
+      return { title: topTrackItem.track.title, build: () => listeningReceipt(periodEntries, (track) => track.key === key, topTrackItem.track.title, artistLine(topTrackItem.track), topTrackItem.plays) };
+    }
+    if ((id === "artists" || id === "artist-count" || id === "top-artist") && topArtistItem) {
+      const name = topArtistItem.name.toLocaleLowerCase("es");
+      return { title: topArtistItem.name, build: () => listeningReceipt(periodEntries, (track) => track.artists.some((artist) => artist.name.toLocaleLowerCase("es") === name), topArtistItem.name, "Tu artista n.º 1", topArtistItem.plays) };
+    }
+    if ((id === "albums" || id.startsWith("top-album")) && topAlbumItem) {
+      const albumName = topAlbumItem.name;
+      return { title: albumName, build: () => listeningReceipt(periodEntries, (track) => track.album?.name === albumName, albumName, topAlbumItem.artist, topAlbumItem.plays) };
+    }
+    return null;
+  }, [active?.id, periodEntries, stats.topAlbums, stats.topArtists, stats.topTracks]);
   const soundtrackLoading = isWrappedPlayerContext && player.buffering;
   const soundtrackError = isWrappedPlayerContext ? player.playbackError : null;
   const audioNeedsGesture = isWrappedPlayerContext && player.manualPlaybackRequired;
@@ -2487,6 +2724,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         style={active.song?.image ? { backgroundImage: `url(${JSON.stringify(active.song.image)})` } : undefined}
       />
       <div aria-hidden="true" className="wrapped-aurora z-[2]" />
+      <WrappedTopo playing={soundtrackPlaying} seed={active.id} />
       <div aria-hidden="true" className="wrapped-contrast-wash pointer-events-none absolute inset-0 z-[3]" />
       <div aria-hidden="true" className="wrapped-story-grain pointer-events-none absolute inset-0 z-[4]" />
       <div className="absolute inset-x-3 top-[max(env(safe-area-inset-top),0.75rem)] z-40 flex items-center gap-2 sm:inset-x-5">
@@ -2539,6 +2777,18 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-default"
       />
 
+      {receiptTarget && (
+        <button
+          type="button"
+          data-wrapped-control="true"
+          aria-label={`Ver recibo de escucha de ${receiptTarget.title}`}
+          onClick={() => setReceipt(receiptTarget.build())}
+          className="wrapped-receipt-button absolute bottom-[calc(max(env(safe-area-inset-bottom),1rem)+5.25rem)] right-4 z-40"
+        >
+          <Receipt className="h-4 w-4" /> Recibo
+        </button>
+      )}
+      {receipt && <WrappedReceiptSheet receipt={receipt} periodLabel={periodLabel} onClose={() => setReceipt(null)} />}
       <div
         key={`story-content-${active.id}`}
         data-wrapped-story-content="true"

@@ -488,29 +488,32 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
   return createPortal(
     <div className="fixed inset-0 z-[70] grid animate-fade-in place-items-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92dvh] w-full max-w-md animate-pop-in overflow-y-auto rounded-3xl border border-white/10 bg-card p-6 shadow-2xl">
+      <div className="mailbox-modal dedicate-modal relative max-h-[92dvh] w-full max-w-md animate-pop-in overflow-y-auto rounded-[1.75rem] border border-white/10 p-6 pt-0 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub transition-colors hover:bg-white/10 hover:text-white"
+          className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/25 text-white transition-colors hover:bg-black/40"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="mb-4 flex items-center gap-3 pr-8">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-green/15">
-            <Gift className="h-5 w-5 text-green" />
+        <div className="mailbox-hero relative -mx-6 mb-5 flex items-center gap-4 overflow-hidden px-6 pb-6 pt-6 pr-12">
+          <div aria-hidden="true" className="mailbox-hero__stripes" />
+          <span className="mailbox-hero__envelope" aria-hidden="true">
+            <span className="mailbox-hero__flap" />
+            <Gift className="relative mt-2 h-5 w-5 text-[#c81d4e]" />
           </span>
-          <div>
-            <h2 className="text-lg font-extrabold">{miniMix ? "Crear una mini-mixtape" : "Dedicar esta canción"}</h2>
-            <p className="text-xs text-sub">
+          <div className="relative">
+            <h2 className="text-xl font-black tracking-tight">{miniMix ? "Crear una mini-mixtape" : "Dedicar esta canción"}</h2>
+            <p className="text-xs text-white/80">
               {miniMix ? "Elige varias canciones para un solo regalo." : "Elige YouTube, sube un audio o pega un enlace directo."}
             </p>
           </div>
         </div>
 
-        <div className="mb-4 flex items-center gap-3 rounded-2xl bg-white/5 px-4 py-3">
+        <div className="dedicate-song-stamp mb-4 flex items-center gap-3 px-3 py-3">
+          {track.image && <img src={track.image} alt="" className="dedicate-song-stamp__cover" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{track.title}</p>
             <p className="truncate text-xs text-sub">{artist}</p>

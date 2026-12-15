@@ -7,11 +7,13 @@ export interface JamSnapshot { track: Track | null; positionMs: number; paused: 
 export interface JamRequestInfo { id: string; track: Track; byName: string; at: number; votes?: string[] }
 export interface JamRequestLite { id: string; title: string; artist: string; byName: string; image: string | null; votes: number; voted: boolean }
 export interface JamReactionInfo { id: string; emoji: string; byName: string; at: number }
+/** Mensaje del chat del Jam: corto, sin enlaces activos y visible para toda la sala. */
+export interface JamMessageInfo { id: string; text: string; byName: string; at: number; host?: boolean }
 export interface JamSession extends JamSnapshot {
   code: string; hostToken: string; hostName: string; createdAt: number; beatAt: number; guests: Record<string, JamGuestInfo>;
-  requests: JamRequestInfo[]; reactions: JamReactionInfo[];
+  requests: JamRequestInfo[]; reactions: JamReactionInfo[]; messages?: JamMessageInfo[];
 }
-export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[] }
+export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[] }
 const HOST_TIMEOUT_MS = 60_000;
 const GUEST_TIMEOUT_MS = 30_000;
 const SESSION_MAX_AGE_MS = 6 * 3_600_000;
@@ -21,6 +23,13 @@ const REQUEST_CAP = 12;
 const REACTION_CAP = 40;
 const REACTION_TTL_MS = 15_000;
 const REACTION_EMOJIS = new Set(["🔥", "❤️", "😂", "🎉", "👏", "🤩"]);
+const MESSAGE_CAP = 40;
+const MESSAGE_MAX_CHARS = 140;
+/** Limpia el texto del chat: sin saltos de línea ni caracteres de control, y como máximo 140 caracteres. */
+export function cleanJamMessage(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, MESSAGE_MAX_CHARS);
+}
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
 const cleanName = (raw: string, fallback: string) => String(raw).trim().slice(0, 40) || fallback;
@@ -64,6 +73,7 @@ function publicState(session: JamSession, voterToken?: string): JamPublicState {
     queueIndex: session.queueIndex,
     requests: requestLites(session, voterToken),
     reactions: (session.reactions ?? []).filter((reaction) => now - reaction.at < REACTION_TTL_MS),
+    messages: (session.messages ?? []).slice(-30),
   };
 }
 function cleanTrack(raw: unknown): Track | null {
@@ -136,6 +146,7 @@ export async function heartbeatJam(
   guests?: { name: string }[];
   requests?: JamRequestLite[];
   reactions?: JamReactionInfo[];
+  messages?: JamMessageInfo[];
 }> {
   return mutate<{
     ok: boolean;
@@ -143,6 +154,7 @@ export async function heartbeatJam(
     guests?: { name: string }[];
     requests?: JamRequestLite[];
     reactions?: JamReactionInfo[];
+    messages?: JamMessageInfo[];
   }>(code, (session) => {
     if (!session) return { result: { ok: false, reason: "not_found" } };
     if (session.hostToken !== token) return { result: { ok: false, reason: "host_changed" } };
@@ -156,6 +168,7 @@ export async function heartbeatJam(
         guests: Object.values(session.guests).map((guest) => ({ name: guest.name })),
         requests: requestLites(session, session.hostToken),
         reactions: session.reactions,
+        messages: (session.messages ?? []).slice(-30),
       },
     };
   });
@@ -290,6 +303,31 @@ export async function reactJam(
     session.reactions.push(reaction);
     if (session.reactions.length > REACTION_CAP) session.reactions.splice(0, session.reactions.length - REACTION_CAP);
     return { result: { ok: true, count: session.reactions.length, reaction } };
+  });
+}
+
+export async function chatJam(
+  code: string,
+  guestToken: string | undefined,
+  hostToken: string | undefined,
+  rawText: unknown,
+): Promise<{ ok: boolean; reason?: string; message?: JamMessageInfo }> {
+  const text = cleanJamMessage(rawText);
+  if (!text) return { ok: false, reason: "empty" };
+  return mutate<{ ok: boolean; reason?: string; message?: JamMessageInfo }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    pruneGuests(session, now);
+    let byName: string | null = null;
+    let host = false;
+    if (guestToken && session.guests[guestToken]) {
+      byName = session.guests[guestToken].name;
+      session.guests[guestToken].lastSeen = now;
+    } else if (hostToken && session.hostToken === hostToken) { byName = session.hostName; host = true; }
+    if (!byName) return { result: { ok: false, reason: "unknown_guest" } };
+    const message: JamMessageInfo = { id: randomBytes(10).toString("base64url"), text, byName, at: now, ...(host ? { host: true } : {}) };
+    session.messages = [...(session.messages ?? []), message].slice(-MESSAGE_CAP);
+    return { result: { ok: true, message } };
   });
 }
 

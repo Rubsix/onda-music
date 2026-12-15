@@ -36,15 +36,29 @@ export default function BuzonView() {
 
   return (
     <div className="px-4 pb-10 pt-2 md:px-6">
-      <section className="mb-6 overflow-hidden rounded-3xl border border-green/20 bg-gradient-to-br from-green/15 via-emerald-950/50 to-panel p-5 sm:p-7">
-        <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-green text-black shadow-lg shadow-green/10">
-          <Gift className="h-6 w-6" />
+      <section className="mailbox-hero buzon-view-hero relative mb-6 overflow-hidden rounded-[1.75rem] p-5 sm:p-8">
+        <div aria-hidden="true" className="mailbox-hero__stripes" />
+        <div aria-hidden="true" className="buzon-view-hero__letters">
+          <span /><span /><span />
         </div>
-        <p className="mb-1 text-xs font-extrabold uppercase tracking-[0.18em] text-green">Un detalle para alguien</p>
-        <h1 className="mb-2 text-2xl font-extrabold sm:text-3xl">Buzón de canciones</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-white/75">
+        <div className="relative flex items-center gap-4">
+          <span className="mailbox-hero__envelope" aria-hidden="true">
+            <span className="mailbox-hero__flap" />
+            <span className="mailbox-hero__heart">♥</span>
+          </span>
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-extrabold uppercase tracking-[0.18em] text-[#ffd8a8]">Un detalle para alguien</p>
+            <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Buzón de canciones</h1>
+          </div>
+        </div>
+        <p className="relative mt-3 max-w-2xl text-sm leading-relaxed text-white/85">
           Busca una canción, añade un mensaje opcional y comparte un enlace secreto. La persona que lo reciba podrá escucharla sin saber quién se la envió.
         </p>
+        <ol className="relative mt-4 grid grid-cols-1 gap-2 text-xs font-bold sm:grid-cols-3">
+          <li className="buzon-view-step"><Search className="h-4 w-4" /> 1. Elige la canción</li>
+          <li className="buzon-view-step"><Gift className="h-4 w-4" /> 2. Escribe tu carta</li>
+          <li className="buzon-view-step"><Music2 className="h-4 w-4" /> 3. Comparte el enlace</li>
+        </ol>
       </section>
 
       <label htmlFor="buzon-song-search" className="mb-2 block text-sm font-bold">¿Qué canción quieres regalar?</label>

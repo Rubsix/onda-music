@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, ExternalLink, History, Loader2, Mail, RefreshCw, Share2, ShieldCheck, Trash2, X } from "lucide-react";
+import { Check, Copy, Eye, ExternalLink, History, Loader2, Mail, MailOpen, RefreshCw, Send, Share2, ShieldCheck, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "@/lib/toast";
@@ -193,15 +193,25 @@ function MailHistoryModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="mail-history-title"
-        className="relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#151816] shadow-2xl"
+        className="mailbox-modal relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] border border-white/10 shadow-2xl"
       >
-        <header className="flex items-start gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
-          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green/15 text-green-hi">
-            <Mail className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1 pr-8">
-            <h2 id="mail-history-title" className="text-lg font-extrabold">Mis dedicatorias</h2>
-            <p className="mt-1 text-xs leading-relaxed text-sub">Historial privado de este navegador. El destinatario no recibe la clave de gestión.</p>
+        <header className="mailbox-hero relative overflow-hidden px-5 pb-5 pt-6 sm:px-7">
+          <div aria-hidden="true" className="mailbox-hero__stripes" />
+          <div className="relative flex items-start gap-4">
+            <span className="mailbox-hero__envelope" aria-hidden="true">
+              <span className="mailbox-hero__flap" />
+              <span className="mailbox-hero__heart">♥</span>
+            </span>
+            <div className="min-w-0 flex-1 pr-8">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#ffd8a8]">Tu buzón · ONDA</p>
+              <h2 id="mail-history-title" className="mt-1 text-2xl font-black tracking-tight">Mis dedicatorias</h2>
+              <p className="mt-1 text-xs leading-relaxed text-white/70">Historial privado de este navegador. El destinatario no recibe la clave de gestión.</p>
+            </div>
+          </div>
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            <div className="mailbox-stat"><Send className="h-4 w-4" /><strong>{items.length}</strong><span>enviadas</span></div>
+            <div className="mailbox-stat"><MailOpen className="h-4 w-4" /><strong>{Object.values(snapshots).filter((snapshot) => snapshot && snapshot.openCount > 0).length}</strong><span>abiertas</span></div>
+            <div className="mailbox-stat"><Eye className="h-4 w-4" /><strong>{Object.values(snapshots).reduce((sum, snapshot) => sum + (snapshot?.openCount ?? 0), 0)}</strong><span>vistas</span></div>
           </div>
           <button
             ref={closeButtonRef}
@@ -231,7 +241,12 @@ function MailHistoryModal() {
           </div>
 
           {error && <p role="alert" className="mb-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs leading-relaxed text-amber-100">{error}</p>}
-          {loading && <p role="status" className="py-8 text-center text-sm text-sub">Cargando estadísticas…</p>}
+          {loading && (
+            <div role="status" className="space-y-3 py-2">
+              <span className="sr-only">Cargando estadísticas…</span>
+              {[0, 1].map((index) => <div key={index} className="mailbox-skeleton" />)}
+            </div>
+          )}
           {!loading && items.length === 0 && (
             <div className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-white/10 px-5 text-center">
               <div>
@@ -252,27 +267,25 @@ function MailHistoryModal() {
               const isScheduled = Boolean(scheduledAt && now > 0 && scheduledAt > now);
               const notVerified = !loading && !snapshot && !isExpired;
               const status = isRevoked ? "Revocada" : isExpired ? "Caducada" : notVerified ? "Sin verificar" : isScheduled ? "Programada" : "Activa";
-              const statusStyle = isRevoked || isExpired || notVerified
-                ? "border-white/10 bg-white/[0.04] text-white/45"
-                : "border-green/20 bg-green/10 text-green-hi";
               const collectionTitle = snapshot?.collectionTitle ?? item.collectionTitle ?? null;
               const trackCount = snapshot?.trackCount ?? item.trackCount ?? 1;
               const isWorking = workingCode === item.code;
               return (
-                <article key={item.code} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+                <article key={item.code} data-status={isRevoked || isExpired ? "closed" : snapshot && snapshot.openCount > 0 ? "opened" : "sealed"} className="mailbox-letter relative p-4 pl-5">
+                  <span aria-hidden="true" className="mailbox-letter__airmail" />
+                  <span aria-hidden="true" className="mailbox-letter__postmark">{status}</span>
                   <div className="flex items-start gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-green/20 to-white/5 text-green-hi"><Mail className="h-5 w-5" /></span>
+                    <span className="mailbox-letter__stamp" aria-hidden="true">{snapshot && snapshot.openCount > 0 ? <MailOpen className="h-5 w-5" /> : <Mail className="h-5 w-5" />}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="max-w-full truncate text-sm font-extrabold">{collectionTitle || item.title}</h3>
-                        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${statusStyle}`}>{status}</span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-sub">{trackCount > 1 ? `${trackCount} canciones` : item.artist || "Artista desconocido"}</p>
                       <p className="mt-2 text-[11px] text-white/40">Creada {formatDate(item.createdAt)} · código {item.code}</p>
                     </div>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-3 text-[11px]">
+                  <div className="mailbox-letter__ledger mt-3 grid grid-cols-2 gap-2 rounded-xl p-3 text-[11px]">
                     <span className="text-white/45">Aperturas</span>
                     <span className="text-right font-bold text-white">{snapshot ? snapshot.openCount : "—"}</span>
                     <span className="text-white/45">Última apertura</span>

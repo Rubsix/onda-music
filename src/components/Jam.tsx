@@ -18,7 +18,7 @@ import { ensureUnrestrictedBackground } from "@/lib/download-background";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
-import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, Music, Radio, Users, X } from "lucide-react";
+import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, MessageCircle, Music, Radio, Send, Users, X } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import {
   buildJamAppIntentUri,
@@ -79,8 +79,72 @@ interface JamReactionRow {
   byName: string;
   at: number;
 }
+interface JamMessageRow {
+  id: string;
+  text: string;
+  byName: string;
+  at: number;
+  host?: boolean;
+}
 
-const JAM_REACTIONS = ["🔥", "❤️", "😂", "🎉"] as const;
+/** Chat de la sala: mensajes cortos entre anfitrión e invitados, encima de las barras del Jam. */
+function JamChatPanel({ messages, myName, onSend, onClose }: {
+  messages: JamMessageRow[];
+  myName: string;
+  onSend: (text: string) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages.length]);
+  const submit = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    const ok = await onSend(text);
+    setSending(false);
+    if (ok) setDraft("");
+  };
+  return createPortal(
+    <section role="dialog" aria-label="Chat del Jam" className="jam-chat fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] flex w-[min(94vw,24rem)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101214]/95 shadow-2xl backdrop-blur-xl md:bottom-36">
+      <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+        <MessageCircle className="h-4 w-4 text-cyan-300" />
+        <h2 className="flex-1 text-sm font-extrabold">Chat del Jam</h2>
+        <button type="button" onClick={onClose} aria-label="Cerrar chat" className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+      </header>
+      <ol ref={listRef} className="max-h-72 min-h-32 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
+        {messages.length === 0 && <li className="py-6 text-center text-xs text-sub">Nadie ha escrito todavía. ¡Rompe el hielo!</li>}
+        {messages.map((message) => {
+          const mine = message.byName === myName;
+          return (
+            <li key={message.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+              <span className="mb-0.5 text-[10px] font-bold text-sub">{message.byName}{message.host ? " · anfitrión" : ""}</span>
+              <span className={`max-w-[85%] break-words rounded-2xl px-3 py-2 text-sm ${mine ? "rounded-br-md bg-cyan-400 text-black" : message.host ? "rounded-bl-md bg-green/20 text-white" : "rounded-bl-md bg-white/10 text-white"}`}>{message.text}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <form className="flex items-center gap-2 border-t border-white/10 p-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value.slice(0, 140))}
+          maxLength={140}
+          placeholder="Escribe a la sala…"
+          aria-label="Mensaje para el Jam"
+          className="min-w-0 flex-1 rounded-full bg-white/10 px-4 py-2.5 text-sm outline-none placeholder:text-sub focus:ring-2 focus:ring-cyan-400/40"
+        />
+        <button type="submit" disabled={!draft.trim() || sending} aria-label="Enviar mensaje" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-400 text-black disabled:opacity-40"><Send className="h-4 w-4" /></button>
+      </form>
+    </section>,
+    document.body,
+  );
+}
+
+const JAM_REACTIONS = ["🔥", "❤️", "😂", "🎉", "👏", "🤩"] as const;
 
 function sameJamTrack(a: Track | null | undefined, b: Track | null | undefined): boolean {
   return Boolean(a && b && (a.key === b.key || (a.spotifyId != null && a.spotifyId === b.spotifyId)));
@@ -154,6 +218,10 @@ export default function JamManager({ me }: { me: SpUser }) {
   const [requests, setRequests] = useState<JamRequestLite[]>([]);
   const [votingRequestId, setVotingRequestId] = useState<string | null>(null);
   const [floating, setFloating] = useState<{ key: string; emoji: string; byName: string }[]>([]);
+  const [messages, setMessages] = useState<JamMessageRow[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [readMessageId, setReadMessageId] = useState<string | null>(null);
+  const knownGuestsRef = useRef<Set<string> | null>(null);
   const [guestView, setGuestView] = useState<{ title: string; artist: string; positionMs: number } | null>(null);
   const [hostOffline, setHostOffline] = useState(false);
   const [jamConnectivity, setJamConnectivity] = useState<"connected" | "offline" | "reconnecting">("connected");
@@ -280,6 +348,43 @@ export default function JamManager({ me }: { me: SpUser }) {
     }
   }, [showFloating]);
 
+  const sendMessage = async (text: string): Promise<boolean> => {
+    if (!jam) return false;
+    try {
+      const result = await jamPost<{ ok: boolean; message?: JamMessageRow }>({
+        action: "chat",
+        code: jam.code,
+        ...(jam.role === "host" ? { hostToken: jam.token } : { guestToken: jam.token }),
+        text,
+      });
+      if (!result.ok || !result.message) return false;
+      const sent = result.message;
+      setMessages((current) => current.some((message) => message.id === sent.id) ? current : [...current, sent].slice(-40));
+      setReadMessageId(sent.id);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+  const unreadMessages = chatOpen ? 0 : (() => {
+    if (!lastMessageId) return 0;
+    const readIndex = readMessageId ? messages.findIndex((message) => message.id === readMessageId) : -1;
+    return messages.slice(readIndex + 1).filter((message) => message.byName !== myName).length;
+  })();
+  const chatButton = (
+    <button
+      type="button"
+      onClick={() => { setChatOpen((open) => !open); setReadMessageId(lastMessageId); }}
+      aria-label={unreadMessages > 0 ? `Abrir chat del Jam (${unreadMessages} sin leer)` : "Abrir chat del Jam"}
+      title="Chat del Jam"
+      className="relative inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[11px] font-extrabold text-white hover:bg-white/20"
+    >
+      <MessageCircle className="h-3.5 w-3.5" />
+      {unreadMessages > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-400 px-1 text-[9px] font-black text-black">{unreadMessages}</span>}
+    </button>
+  );
+
   const sendReaction = async (emoji: string, now: number, nonce: string) => {
     if (!jam) return;
     const key = `me:${now}:${nonce}`;
@@ -371,6 +476,7 @@ export default function JamManager({ me }: { me: SpUser }) {
           guests?: { name: string }[];
           requests?: JamRequestLite[];
           reactions?: JamReactionRow[];
+          messages?: JamMessageRow[];
         }>({
           action: "heartbeat",
           code: jam.code,
@@ -395,7 +501,14 @@ export default function JamManager({ me }: { me: SpUser }) {
         }
         setJamConnectivity("connected");
         setGuests(data.guests ?? []);
+        // Aviso cuando alguien entra a la sala (no en el primer latido).
+        const names = new Set((data.guests ?? []).map((guest) => guest.name));
+        if (knownGuestsRef.current) {
+          for (const name of names) if (!knownGuestsRef.current.has(name)) p.flash(`${name} se unió al Jam 🎧`);
+        }
+        knownGuestsRef.current = names;
         setRequests(data.requests ?? []);
+        setMessages(data.messages ?? []);
         ingestReactions(data.reactions, Date.now());
       } catch {
         setJamConnectivity(online ? "reconnecting" : "offline");
@@ -499,6 +612,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             queueIndex: number;
             reactions?: JamReactionRow[];
             requests?: JamRequestLite[];
+            messages?: JamMessageRow[];
           };
         }>({ action: "touch", code: jam.code, guestToken: jam.token });
         if (stop) return;
@@ -551,6 +665,7 @@ export default function JamManager({ me }: { me: SpUser }) {
         setGuestCount(s.guestCount ?? 0);
         setHostOffline(s.hostOnline === false);
         setRequests(s.requests ?? []);
+        setMessages(s.messages ?? []);
         if (!st) {
           setGuestView(null);
           setGuestSyncStatus("synced");
@@ -947,6 +1062,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             {copied ? <Check className="h-3 w-3 text-green" /> : <Link2 className="h-3 w-3" />}
             <span className="hidden sm:inline">{copied ? "¡Copiado!" : "Invitar"}</span>
           </button>
+          {chatButton}
           <div className="flex shrink-0 items-center gap-0 rounded-full bg-white/5 px-0.5 py-0.5 sm:gap-0.5 sm:px-1">
             {JAM_REACTIONS.map((emoji, index) => (
               <button
@@ -955,7 +1071,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                 onClick={() => void sendReaction(emoji, Date.now(), Math.random().toString(36).slice(2, 6))}
                 title={`Reaccionar ${emoji}`}
                 aria-label={`Reaccionar ${emoji}`}
-                className={`jam-emoji grid h-6 w-6 place-items-center rounded-full text-sm transition-transform hover:scale-125 active:scale-95 ${index >= 2 ? "hidden min-[380px]:grid" : ""}`}
+                className={`jam-emoji grid h-6 w-6 place-items-center rounded-full text-sm transition-transform hover:scale-125 active:scale-95 ${index >= 4 ? "hidden md:grid" : index >= 2 ? "hidden min-[380px]:grid" : ""}`}
               >
                 {emoji}
               </button>
@@ -994,6 +1110,7 @@ export default function JamManager({ me }: { me: SpUser }) {
               </span>
             )}
           </span>
+          {chatButton}
           <div className="flex shrink-0 items-center gap-0 rounded-full bg-white/5 px-0.5 py-0.5 sm:gap-0.5 sm:px-1">
             {JAM_REACTIONS.map((emoji, index) => (
               <button
@@ -1002,7 +1119,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                 onClick={() => void sendReaction(emoji, Date.now(), Math.random().toString(36).slice(2, 6))}
                 title={`Reaccionar ${emoji}`}
                 aria-label={`Reaccionar ${emoji}`}
-                className={`jam-emoji grid h-6 w-6 place-items-center rounded-full text-sm transition-transform hover:scale-125 active:scale-95 ${index >= 2 ? "hidden min-[380px]:grid" : ""}`}
+                className={`jam-emoji grid h-6 w-6 place-items-center rounded-full text-sm transition-transform hover:scale-125 active:scale-95 ${index >= 4 ? "hidden md:grid" : index >= 2 ? "hidden min-[380px]:grid" : ""}`}
               >
                 {emoji}
               </button>
@@ -1020,6 +1137,15 @@ export default function JamManager({ me }: { me: SpUser }) {
             <span className="hidden sm:inline">Salir</span>
           </button>
         </div>
+      )}
+
+      {jam && chatOpen && typeof document !== "undefined" && (
+        <JamChatPanel
+          messages={messages}
+          myName={myName}
+          onSend={sendMessage}
+          onClose={() => { setChatOpen(false); setReadMessageId(lastMessageId); }}
+        />
       )}
 
       {/* Fuera del encabezado sticky para que Android no recorte las reacciones flotantes. */}

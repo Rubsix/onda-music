@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addJamRequest,
+  chatJam,
+  cleanJamMessage,
   voteJamRequest,
   createJamSession,
   dismissJamRequest,
@@ -19,6 +21,21 @@ import type { Track } from "@/lib/types";
 const track: Track = { key: "track-a", spotifyId: null, uri: null, title: "Tema A", artists: [{ id: null, name: "Artista" }], album: null, image: null, durationMs: 120_000, explicit: false };
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe("Jam", () => {
+  it("chat: anfitrión e invitados escriben a la sala y se limpia el texto", async () => {
+    const session = await createJamSession("Host", { track, queue: [track], queueIndex: 0, paused: false, positionMs: 0 });
+    const guest = await joinJam(session.code, "Amigo");
+    const sent = await chatJam(session.code, guest.guestToken, undefined, "  hola\n  a todos  ");
+    expect(sent).toMatchObject({ ok: true, message: { text: "hola a todos", byName: "Amigo" } });
+    expect(sent.message).not.toHaveProperty("host");
+    expect(await chatJam(session.code, undefined, session.hostToken, "bienvenidos")).toMatchObject({ ok: true, message: { byName: "Host", host: true } });
+    expect(await chatJam(session.code, undefined, "token-falso", "hola")).toMatchObject({ ok: false, reason: "unknown_guest" });
+    expect(await chatJam(session.code, guest.guestToken, undefined, "   ")).toMatchObject({ ok: false, reason: "empty" });
+    const heartbeat = await heartbeatJam(session.code, session.hostToken, { track, queue: [track], positionMs: 0, paused: false });
+    expect(heartbeat.messages?.map((message) => message.text)).toEqual(["hola a todos", "bienvenidos"]);
+    expect((await touchJam(session.code, guest.guestToken!)).state?.messages).toHaveLength(2);
+    expect(cleanJamMessage("x".repeat(500))).toHaveLength(140);
+    expect(cleanJamMessage(42)).toBe("");
+  });
   it("sincroniza host e invitados sin exponer tokens del host", async () => {
     const session = await createJamSession("Rubsix", { track, queue: [track], queueIndex: 0, paused: false, positionMs: 1234 });
     expect(session.hostToken.length).toBeGreaterThanOrEqual(32);

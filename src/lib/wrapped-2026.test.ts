@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import type { ListeningEntry } from "@/lib/listening-history";
+import type { Track } from "@/lib/types";
+import { entriesInPeriod, introTrack, listeningPlace, listeningReceipt, soundStatus, timeMachine, wrappedPeriod, yearAsBook } from "@/lib/wrapped-2026";
+
+const track = (key: string, artist: string, album = "Álbum"): Track => ({
+  key, spotifyId: key, uri: `spotify:track:${key}`, title: `Canción ${key}`,
+  artists: [{ id: artist, name: artist }], album: { id: album, name: album }, image: null, durationMs: 180_000, explicit: false,
+});
+const entry = (t: Track, playedAt: number, index = 0): ListeningEntry => ({ id: `${t.key}-${playedAt}-${index}`, track: t, playedAt });
+
+describe("Wrapped 2026", () => {
+  it("delimita años y meses y ordena la escucha del periodo", () => {
+    const period = wrappedPeriod("2026-03")!;
+    const inside = entry(track("a", "x"), new Date(2026, 2, 10).getTime());
+    const before = entry(track("b", "x"), new Date(2026, 1, 28).getTime());
+    const first = entry(track("c", "x"), new Date(2026, 2, 1, 8).getTime());
+    const result = entriesInPeriod([inside, before, first], period);
+    expect(result.map((item) => item.track.key)).toEqual(["c", "a"]);
+    expect(introTrack(result)?.track.key).toBe("c");
+    expect(wrappedPeriod("2026")!.end).toBe(new Date(2027, 0, 1).getTime());
+    expect(wrappedPeriod("2026-13")).toBeNull();
+  });
+
+  it("asigna «Casado» a quien escucha casi siempre al mismo artista", () => {
+    const base = new Date(2026, 0, 1).getTime();
+    const entries = Array.from({ length: 40 }, (_, index) => entry(track(`t${index % 4}`, index < 30 ? "fiel" : `otro${index}`), base + index * 86_400_000));
+    expect(soundStatus(entries, 60)?.id).toBe("married");
+  });
+
+  it("asigna «Soltero y explorando» a quien cambia de artista todo el tiempo", () => {
+    const base = new Date(2026, 0, 1).getTime();
+    const entries = Array.from({ length: 40 }, (_, index) => entry(track(`t${index}`, `artista${index}`), base + index * 86_400_000));
+    expect(soundStatus(entries, 40)?.id).toBe("single");
+    expect(soundStatus(entries.slice(0, 5), 40)).toBeNull();
+  });
+
+  it("elige un lugar del mundo según los géneros principales", () => {
+    expect(listeningPlace([{ name: "Reggaeton", plays: 10 }])?.city).toBe("San Juan");
+    expect(listeningPlace([{ name: "zzz", plays: 3 }, { name: "Rock alternativo", plays: 2 }])?.city).toBe("Londres");
+    expect(listeningPlace([{ name: "desconocido", plays: 1 }])).toBeNull();
+  });
+
+  it("titula el año como un libro de forma estable", () => {
+    const input = { periodKey: "2026", topArtist: "Bad Bunny", topTrack: "DtMF", bestMonthLabel: "enero 2026", topGenre: "Reggaeton", status: null };
+    const book = yearAsBook(input)!;
+    expect(book.title.length).toBeGreaterThan(5);
+    expect(yearAsBook(input)!.title).toBe(book.title);
+    expect(book.chapters[0]).toContain("DtMF");
+    expect(yearAsBook({ ...input, topArtist: null, topTrack: null })).toBeNull();
+  });
+
+  it("resume años anteriores para la máquina del tiempo", () => {
+    const old = track("viejo", "x");
+    const years = timeMachine({ days: [], months: [
+      { month: "2024-05", plays: 30, tracks: [{ track: old, plays: 20 }] },
+      { month: "2025-01", plays: 10, tracks: [{ track: track("n", "y"), plays: 9 }] },
+      { month: "2026-01", plays: 99, tracks: [] },
+    ] }, 2026);
+    expect(years.map((item) => item.year)).toEqual([2025, 2024]);
+    expect(years[1].track?.key).toBe("viejo");
+  });
+
+  it("arma el recibo de escucha con racha, días y minutos", () => {
+    const hit = track("hit", "x");
+    const base = new Date(2026, 4, 1, 22).getTime();
+    const entries = [entry(hit, base), entry(hit, base + 1000, 1), entry(hit, base + 2000, 2), entry(track("o", "y"), base + 3000), entry(hit, base + 86_400_000)];
+    const receipt = listeningReceipt(entries, (item) => item.key === "hit", "Hit", "x");
+    expect(receipt.plays).toBe(4);
+    expect(receipt.repeatStreak).toBe(3);
+    expect(receipt.activeDays).toBe(2);
+    expect(receipt.minutes).toBe(12);
+    expect(receipt.share).toBeCloseTo(0.8);
+    expect(listeningReceipt([], () => false, "x", "y", 7).plays).toBe(7);
+  });
+});

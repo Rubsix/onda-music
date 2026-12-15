@@ -364,7 +364,7 @@ export default function HomeView({
       )}
       <div className="relative mb-5 animate-fade-up flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
-          {homeFeed?.greeting || greeting()}
+          {greeting()}
           {me.display_name && me.display_name !== "Spotify"
             ? `, ${me.display_name.split(" ")[0]}`
             : ""}

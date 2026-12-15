@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   addJamRequest,
+  chatJam,
   createJamSession,
   dismissJamRequest,
   endJam,
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
       requestTrack?: unknown;
       requestId?: string;
       emoji?: string;
+      text?: string;
       positionMs?: number;
       paused?: boolean;
       queue?: Parameters<typeof createJamSession>[1]["queue"];
@@ -117,6 +119,11 @@ export async function POST(req: NextRequest) {
         if (!body.code) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
         const result = await reactJam(body.code, body.guestToken, body.hostToken, body.emoji ?? "");
         return NextResponse.json(result, { status: result.ok ? 200 : 404 });
+      }
+      case "chat": {
+        if (!body.code || (!body.guestToken && !body.hostToken)) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await chatJam(body.code, body.guestToken, body.hostToken, body.text);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "empty" ? 400 : 404 });
       }
       case "leave": {
         if (body.code && body.guestToken) await leaveJam(body.code, body.guestToken);
