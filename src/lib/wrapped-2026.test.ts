@@ -101,3 +101,17 @@ describe("tarjetas de artista", () => {
     expect(firstPlayOf(entries, "b")).toBe(12 * day);
   });
 });
+
+describe("datos de álbum", () => {
+  it("cuenta minutos, días, meses y el día pico", async () => {
+    const { albumFacts } = await import("@/lib/wrapped-2026");
+    const day = 86_400_000;
+    const track = (key: string): Track => ({ key, spotifyId: null, uri: null, title: key, artists: [{ id: null, name: "A" }], album: { id: null, name: "Disco" }, image: null, durationMs: 120_000, explicit: false } as Track);
+    const entries: ListeningEntry[] = [
+      { id: "1", playedAt: 40 * day, track: track("a") },
+      { id: "2", playedAt: 40 * day + 5000, track: track("b") },
+      { id: "3", playedAt: 80 * day, track: track("a") },
+    ];
+    expect(albumFacts(entries, "disco")).toEqual({ minutes: 6, days: 2, months: 2, peakDay: 40 * day, peakDayPlays: 2 });
+  });
+});

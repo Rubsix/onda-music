@@ -341,12 +341,20 @@ describe("WrappedStory interaction and global playback", () => {
     await act(async () => click(next));
     expect(story.dataset.wrappedSlide).toBe("playlists");
     let overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
-    expect(overview?.textContent).toContain("Explora una portada a la vez");
-    expect(overview?.querySelectorAll(".wrapped-playlist-picker__cover")).toHaveLength(1);
-    expect(overview?.dataset.playlistRank).toBe("1");
+    expect(overview?.textContent).toContain("Toca para explorar");
+    expect(overview?.dataset.playlistRank).toBe("0");
+    expect(overview?.querySelectorAll(".wrapped-playlist-picker__cover")).toHaveLength(5);
+    expect(overview?.textContent).toContain("1 Palabras que no encontraron voz");
     expect(overview?.querySelector(".wrapped-playlist-picker__image")?.getAttribute("data-src"))
       .toBe("https://images.example.test/playlist-1.jpg");
-    expect(overview?.querySelectorAll(".wrapped-playlist-pagination__dot")).toHaveLength(5);
+
+    // Tocar una portada la trae al centro con sus datos, sin cambiar de lámina.
+    await act(async () => click(document.body.querySelector('button[aria-label="Explorar playlist TOP 1: Palabras que no encontraron voz"]')));
+    overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
+    expect(story.dataset.wrappedSlide).toBe("playlists");
+    expect(overview?.dataset.playlistRank).toBe("1");
+    expect(overview?.querySelector(".wrapped-playlist-picker__cover.is-focus")?.getAttribute("aria-label")).toContain("Palabras que no encontraron voz");
+    expect(overview?.textContent).toContain("9 reproducciones totales");
 
     await act(async () => {
       swipe(overview!, 270, 90);
@@ -354,41 +362,17 @@ describe("WrappedStory interaction and global playback", () => {
     });
     overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
     expect(overview?.dataset.playlistRank).toBe("2");
-    expect(overview?.querySelector(".wrapped-playlist-picker__title")?.textContent).toBe("Música pa caminar");
+    expect(overview?.querySelector(".wrapped-playlist-picker__title")?.textContent).toBe("2 Música pa caminar");
 
-    await act(async () => click(next));
-    let playlistCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-card"]');
-    expect(story.dataset.wrappedSlide).toBe("top-playlist-1");
-    expect(playlistCard?.dataset.playlistRank).toBe("1");
-    expect(playlistCard?.className).toContain("wrapped-playlist-spotlight--top-one");
-    expect(playlistCard?.textContent).toContain("Palabras que no encontraron voz");
-    expect(playlistCard?.textContent).toContain("9 reproducciones totales");
-    expect(playlistCard?.querySelectorAll(".wrapped-art-stack__tile")).toHaveLength(0);
-    expect(playlistCard?.querySelector(".wrapped-playlist-spotlight__art [data-src]")?.getAttribute("data-src"))
-      .toBe("https://images.example.test/playlist-1.jpg");
-
-    await act(async () => {
-      swipe(playlistCard!.querySelector(".wrapped-playlist-spotlight__art-wrap")!, 270, 90);
-      click(document.body.querySelector('button[aria-label="Siguiente lámina"]'));
-    });
-    playlistCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-card"]');
-    expect(story.dataset.wrappedSlide).toBe("top-playlist-2");
-    expect(playlistCard?.dataset.playlistRank).toBe("2");
-
-    const back = document.body.querySelector<HTMLButtonElement>('button[aria-label="Lámina anterior"]')!;
-    await act(async () => click(back));
-    await act(async () => click(back));
-    expect(story.dataset.wrappedSlide).toBe("playlists");
-    await act(async () => click(document.body.querySelector('button[aria-label="Seleccionar playlist TOP 4: Combined Dynamic Playlist"]')));
+    await act(async () => click(document.body.querySelector('button[aria-label="Explorar playlist TOP 4: Combined Dynamic Playlist"]')));
     overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
     expect(overview?.dataset.playlistRank).toBe("4");
-    expect(overview?.querySelector(".wrapped-playlist-picker__image")?.getAttribute("data-src"))
-      .toBe("https://images.example.test/playlist-4.jpg");
-    await act(async () => click(document.body.querySelector('button[aria-label="Abrir detalle de playlist TOP 4: Combined Dynamic Playlist"]')));
-    playlistCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-card"]');
-    expect(story.dataset.wrappedSlide).toBe("top-playlist-4");
-    expect(playlistCard?.dataset.playlistRank).toBe("4");
-    expect(playlistCard?.textContent).toContain("Combined Dynamic Playlist");
+    expect(overview?.textContent).toContain("Combined Dynamic Playlist");
+    expect(story.dataset.wrappedSlide).toBe("playlists");
+
+    // El botón TOP abre directamente el ranking de playlists.
+    await act(async () => click(document.body.querySelector('button[aria-label^="Abrir TOP 5"]')));
+    expect(document.body.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain("Playlists");
   });
 
   it("gives the annual Wrapped a vivid cover, charts all 12 months, and animates in the travel direction", async () => {

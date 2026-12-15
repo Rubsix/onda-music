@@ -204,7 +204,7 @@ describe("Wrapped mensual: integración visual", () => {
     expect(story).not.toContain("wrapped-genre-tabs");
     expect(story).not.toContain("wrapped-genre-featured");
 
-    expect(story).toContain('aria-label={`Abrir TOP 20 de ${periodLabel}`}');
+    expect(story).toContain('aria-label={`Abrir TOP ${slideRankingCount} de ${periodLabel}`}');
     expect(story).toContain('data-wrapped-overlay="true"');
     expect(story).toContain("Desglose mensual");
     expect(css).toContain("@keyframes wrapped-story-enter");
@@ -213,9 +213,13 @@ describe("Wrapped mensual: integración visual", () => {
     expect(css).toContain("@keyframes wrapped-top-playlist-shine");
     expect(css).toContain("@keyframes wrapped-top-playlist-halo");
     expect(story).toContain("function WrappedPlaylistSelector");
-    expect(story).toContain("function WrappedPlaylistPagination");
-    expect(css).toContain(".wrapped-playlist-picker__cover");
-    expect(css).toContain(".wrapped-playlist-spotlight--top-one .wrapped-playlist-spotlight__art");
+    expect(story).toContain("PLAYLIST_FOCUS_SLOT");
+    expect(css).toContain(".w26-playlists__cover");
+    // Canciones: cuadrícula de portadas que elige cada puesto; álbumes: caja de discos.
+    expect(story).toContain("function WrappedSongScan");
+    expect(story).toContain("<WrappedSongScan images={scanImages} chosenImage={item.track.image}");
+    expect(story).toContain('className="w26-crate"');
+    expect(css).toContain("@keyframes w26-album-pull");
   });
 
   it("TOP 30 y las acciones del ranking usan el reproductor global", () => {
@@ -225,7 +229,8 @@ describe("Wrapped mensual: integración visual", () => {
     expect(story).toContain("playerRef.current.play(tracks, safeIndex, contextId)");
     expect(story).toContain("closeStory();");
     expect(story).toContain('contextId = mode === "top30" ? top30ContextId : rankingContextId');
-    expect(story).toContain("onClick={() => setRankingOpen(true)}");
+    expect(story).toContain("onClick={openRanking}");
+    expect(story).toContain("setRankingTab(slideRankingTab)");
   });
 
   it("las láminas usan el reproductor global y conservan la reproducción al cerrar Wrapped", () => {
@@ -250,8 +255,7 @@ describe("Wrapped mensual: integración visual", () => {
     expect(story).toContain("WRAPPED_PREVIEW_FADE_MS");
     expect(story).toContain("setTransientGain");
     expect(story).toContain("playerRef.current.seek(preview.startMs)");
-    expect(story).toContain('id: `top-playlist-${rank}`');
-    expect(story).toContain('data-testid="wrapped-playlist-card"');
+    expect(story).toContain("void playRankedPlaylist(playlist)");
     expect(story).toContain("No detener nada aquí");
     expect(story).toContain("closeRef.current();");
     expect(story).not.toContain("getCachedWrappedAudioUrl");

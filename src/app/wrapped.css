@@ -2224,3 +2224,116 @@
 .wrapped-artist-profile-stage:has(.wrapped-artist-top-note) .wrapped-artist-profile-stack { height: clamp(260px, 40vh, 380px); }
 .wrapped-artist-top-note { gap: .35rem; margin-bottom: .2rem; }
 .wrapped-artist-top-note .w26-title { font-size: 1.35rem; }
+
+/* ---------- Cuenta regresiva: cuadrícula de portadas que elige la canción ---------- */
+.w26-scan {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #1c1b1f;
+  animation: w26-scene-in 400ms ease-out both;
+}
+.w26-scan__grid { display: grid; width: min(96vw, 30rem); gap: clamp(10px, 3.4vw, 18px); padding: 0 2vw; }
+.w26-scan__tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .07);
+  opacity: .55;
+  transform: scale(.55);
+  transition: transform 260ms cubic-bezier(.2, .8, .2, 1), opacity 260ms ease, background-color 260ms ease;
+}
+.w26-scan__tile.is-lit { opacity: 1; transform: scale(1.18); background: rgba(255, 255, 255, .16); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); z-index: 1; }
+.w26-scan[data-landed="true"] .w26-scan__tile:not(.is-chosen) { opacity: .25; transform: scale(.55); }
+.w26-scan__tile.is-chosen { z-index: 2; transform: scale(2.4); transition-duration: 600ms; }
+.w26-cover--picked { animation: w26-picked 750ms cubic-bezier(.2, .9, .25, 1) both !important; }
+@keyframes w26-picked { from { opacity: .4; transform: scale(.32); } to { opacity: 1; transform: none; } }
+
+/* ---------- Top playlists: collage sobre remolino ---------- */
+.w26-playlists { display: flex; width: min(100%, 24rem); flex-direction: column; align-items: center; text-align: center; }
+.w26-playlists .w26-heading { margin-bottom: .2rem; }
+.w26-playlists__hint { margin-bottom: .2rem; }
+.w26-playlists__stage { position: relative; width: 100%; aspect-ratio: 1 / .92; margin: .4rem 0 .6rem; }
+.w26-swirl {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 140%;
+  height: 62%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 50%, #1c1b1f 0 26%, transparent 27%),
+    conic-gradient(from 0deg, #c8f26b, #7fe6df, #2f6cff, #aea0ff, #f0314f, #ffd23f, #c8f26b);
+  filter: blur(14px) saturate(1.2);
+  opacity: .8;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  animation: w26-swirl 14s linear infinite;
+}
+@keyframes w26-swirl { to { transform: translate(-50%, -50%) rotate(352deg); } }
+.w26-playlists__cover {
+  position: absolute;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: #2b2a30;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+  transform: translate(-50%, -50%) rotate(var(--cover-rotate));
+  transition: left 620ms cubic-bezier(.2, .8, .2, 1), top 620ms cubic-bezier(.2, .8, .2, 1), width 620ms cubic-bezier(.2, .8, .2, 1), transform 620ms cubic-bezier(.2, .8, .2, 1);
+  animation: w26-cover-drop 700ms calc(var(--cover-i) * 110ms) cubic-bezier(.2, 1.2, .4, 1) both;
+}
+.w26-playlists__cover.is-focus { z-index: 5; box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+@keyframes w26-cover-drop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
+.w26-playlists__list { display: flex; flex-direction: column; gap: .35rem; margin: 0; padding: 0; color: var(--wrapped-accent); font-size: .95rem; list-style: none; }
+.w26-playlists__list li { animation: w26-rise 500ms calc(400ms + var(--row-i) * 90ms) both; }
+.w26-playlists__detail { display: flex; flex-direction: column; gap: .45rem; animation: w26-rise 520ms both; }
+.wrapped-story-root .w26-playlists .wrapped-playlist-picker__title { margin: 0; }
+
+/* ---------- Álbumes: caja de discos y portadas que salen de ella ---------- */
+.w26-crate { position: relative; width: min(58vw, 13.5rem); aspect-ratio: 1; margin: 3rem 0 .6rem; }
+.w26-crate__record {
+  position: absolute;
+  left: 6%;
+  width: 88%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, .45);
+  transform: translateY(calc(-14% - var(--rec-i) * 4%)) rotate(calc((var(--rec-i) - 2) * 2deg));
+  animation: w26-crate-rise 900ms calc(300ms + var(--rec-i) * 120ms) cubic-bezier(.2, .9, .3, 1) both;
+}
+@keyframes w26-crate-rise { from { transform: translateY(10%); } }
+.w26-crate__front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid #e9e6f2;
+  background: linear-gradient(160deg, #26243a, #17161d);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+}
+.w26-crate__vortex {
+  display: grid;
+  width: 74%;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #1a1830 0 6%, #4b3bd0 7% 9%, #1a1830 10% 14%);
+  box-shadow: 0 0 40px rgba(110, 90, 255, .55);
+  animation: w26-vortex 9s linear infinite;
+}
+.w26-crate__vortex span { color: #c9c2ff; font-size: clamp(1.8rem, 9vw, 2.6rem); font-style: italic; font-weight: 900; letter-spacing: -.05em; animation: w26-vortex 9s linear infinite reverse; }
+@keyframes w26-vortex { to { transform: rotate(360deg); } }
+.w26-album-stage { position: relative; display: grid; place-items: center; }
+.w26-album-pull { animation: w26-album-pull 820ms cubic-bezier(.2, .9, .25, 1) both !important; }
+@keyframes w26-album-pull { from { opacity: 0; transform: translateY(38%) rotateX(35deg) scale(.82); } to { opacity: 1; transform: none; } }
+.w26-album-peek { position: absolute; top: 12%; width: 72%; aspect-ratio: 1; overflow: hidden; opacity: .55; filter: brightness(.7); }
+.w26-album-peek--left { right: calc(100% + 14px); transform: rotate(-4deg); }
+.w26-album-peek--right { left: calc(100% + 14px); transform: rotate(4deg); animation: w26-peek-in 700ms 300ms both; }
+@keyframes w26-peek-in { from { opacity: 0; transform: translateX(40%) rotate(10deg); } }
+.w26-collage--scatter { height: 10.5rem; }
+.w26-collage--scatter span { transform: rotate(calc((var(--tile-i) - 2) * 9deg)) translateY(calc((var(--tile-i) % 2) * 14px)); }
+@media (prefers-reduced-motion: reduce) { .w26-swirl, .w26-crate__vortex, .w26-crate__vortex span { animation: none !important; } }
+.w26-scan__tile img { opacity: .16; transition: opacity 260ms ease; }
+.w26-scan__tile.is-lit img, .w26-scan__tile.is-chosen img { opacity: 1; }
+.wrapped-story-root .wrapped-receipt-button { top: calc(max(env(safe-area-inset-top), .75rem) + 3.6rem); bottom: auto; }

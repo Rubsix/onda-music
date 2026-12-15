@@ -26,7 +26,7 @@ import { useStatsListeningHistory } from "@/lib/listening-history";
 import { useListeningArchive } from "@/lib/listening-archive";
 import {
   entriesInPeriod, hourLabel, introTrack as findIntroTrack, listeningPlace, listeningReceipt, soundStatus as findSoundStatus,
-  artistCardStats, firstPlayOf, musicalAge, timeMachine as buildTimeMachine, wrappedPeriod, type ListeningReceipt,
+  albumFacts, artistCardStats, firstPlayOf, musicalAge, trackPeakDay, timeMachine as buildTimeMachine, wrappedPeriod, type ListeningReceipt,
 } from "@/lib/wrapped-2026";
 import { sharePngImage } from "@/lib/share-image";
 import { useReleaseYears } from "@/lib/release-years";
@@ -95,103 +95,139 @@ function sentenceCase(label: string): string {
   return first ? `${first.toLocaleUpperCase("es-CO")}${label.slice(first.length)}` : label;
 }
 
-function WrappedPlaylistPagination({
+/* Posiciones del collage de playlists (centro x/y y ancho en % del escenario). */
+const PLAYLIST_OVERVIEW_SLOTS = [
+  { x: 30, y: 32, s: 40, r: -4 },
+  { x: 73, y: 27, s: 31, r: 5 },
+  { x: 22, y: 72, s: 25, r: 3 },
+  { x: 53, y: 66, s: 27, r: -6 },
+  { x: 82, y: 66, s: 23, r: 4 },
+];
+const PLAYLIST_FOCUS_SLOT = { x: 50, y: 47, s: 60, r: 0 };
+const PLAYLIST_EDGE_SLOTS = [
+  { x: 9, y: 20, s: 19, r: -6 },
+  { x: 92, y: 26, s: 17, r: 6 },
+  { x: 8, y: 80, s: 18, r: 5 },
+  { x: 93, y: 76, s: 16, r: -5 },
+];
+
+/**
+ * «Tus top playlists»: collage sobre un remolino. Toca una portada para traerla al
+ * centro con sus datos; el resto queda en los bordes para seguir explorando.
+ */
+function WrappedPlaylistSelector({
   items,
+  facts,
   selectedIndex,
   onSelect,
-  label,
 }: {
   items: WrappedRankedPlaylist[];
+  facts: string[];
   selectedIndex: number;
   onSelect: (index: number) => void;
-  label: string;
 }) {
-  if (items.length <= 1) return null;
-  const previous = selectedIndex - 1;
-  const next = selectedIndex + 1;
+  const selected = selectedIndex >= 0 ? items[selectedIndex] ?? null : null;
+  let edge = 0;
   return (
-    <div role="group" aria-label={label} className="wrapped-playlist-pagination pointer-events-auto">
-      <button
-        type="button"
-        data-wrapped-control="true"
-        aria-label={previous >= 0 ? `Playlist anterior: ${items[previous].name}` : "Playlist anterior"}
-        disabled={previous < 0}
-        onClick={() => { if (previous >= 0) onSelect(previous); }}
-        className="wrapped-playlist-pagination__step"
-      >
-        <ChevronLeft aria-hidden="true" />
-      </button>
-      <div role="group" aria-label="Seleccionar posición del TOP" className="wrapped-playlist-pagination__dots">
-        {items.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            data-wrapped-control="true"
-            aria-label={`Seleccionar playlist TOP ${index + 1}: ${item.name}`}
-            aria-pressed={index === selectedIndex}
-            onClick={() => onSelect(index)}
-            className={`wrapped-playlist-pagination__dot ${index === selectedIndex ? "is-active" : ""}`}
-          >
-            <span className="sr-only">TOP {index + 1}</span>
-          </button>
-        ))}
+    <div data-testid="wrapped-playlist-overview" data-playlist-rank={selected ? selectedIndex + 1 : 0} className="wrapped-playlist-picker w26-playlists">
+      <p className="wrapped-slide-kicker w26-heading">Tus top playlists</p>
+      {!selected && <p className="w26-text w26-text--xs w26-playlists__hint">Toca para explorar</p>}
+      <div className="w26-playlists__stage">
+        <span className="w26-swirl" aria-hidden="true" />
+        {items.map((playlist, index) => {
+          const slot = selected
+            ? index === selectedIndex ? PLAYLIST_FOCUS_SLOT : PLAYLIST_EDGE_SLOTS[edge++ % PLAYLIST_EDGE_SLOTS.length]
+            : PLAYLIST_OVERVIEW_SLOTS[index % PLAYLIST_OVERVIEW_SLOTS.length];
+          return (
+            <button
+              key={playlist.id}
+              type="button"
+              data-wrapped-control="true"
+              aria-label={`Explorar playlist TOP ${index + 1}: ${playlist.name}`}
+              aria-pressed={index === selectedIndex}
+              onClick={() => onSelect(index === selectedIndex ? -1 : index)}
+              className={`wrapped-playlist-picker__cover w26-playlists__cover pointer-events-auto ${index === selectedIndex ? "is-focus" : ""}`}
+              style={{
+                left: `${slot.x}%`,
+                top: `${slot.y}%`,
+                width: `${slot.s}%`,
+                "--cover-rotate": `${slot.r}deg`,
+                "--cover-i": index,
+              } as CSSProperties}
+            >
+              <Cover src={playlist.image} alt="" className="wrapped-playlist-picker__image h-full w-full" rounded="rounded-none" />
+            </button>
+          );
+        })}
       </div>
-      <button
-        type="button"
-        data-wrapped-control="true"
-        aria-label={next < items.length ? `Playlist siguiente: ${items[next].name}` : "Playlist siguiente"}
-        disabled={next >= items.length}
-        onClick={() => { if (next < items.length) onSelect(next); }}
-        className="wrapped-playlist-pagination__step"
-      >
-        <ChevronRight aria-hidden="true" />
-      </button>
+      {selected ? (
+        <div key={selected.id} className="w26-playlists__detail">
+          <h2 className="wrapped-playlist-picker__title w26-title">{selectedIndex + 1} {selected.name}</h2>
+          <p className="w26-text w26-text--xs">{selected.plays.toLocaleString("es-CO")} reproducciones totales.</p>
+          {facts[selectedIndex] && <p className="w26-text w26-text--xs">{facts[selectedIndex]}</p>}
+        </div>
+      ) : (
+        <ol className="w26-playlists__list">
+          {items.map((playlist, index) => (
+            <li key={playlist.id} style={{ "--row-i": index } as CSSProperties}>{index + 1} {playlist.name}</li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
 
-function WrappedPlaylistSelector({
-  items,
-  selectedIndex,
-  onSelect,
-  onOpen,
-}: {
-  items: WrappedRankedPlaylist[];
-  selectedIndex: number;
-  onSelect: (index: number) => void;
-  onOpen: (index: number) => void;
-}) {
-  const playlist = items[selectedIndex];
-  if (!playlist) return null;
-  const rank = selectedIndex + 1;
+/** Camino del foco por la cuadrícula de portadas: salta y termina en el centro. */
+function songScanPath(seed: number, cols: number, rows: number) {
+  let hash = (seed * 2654435761) >>> 0;
+  const random = () => {
+    hash = (hash * 1103515245 + 12345) >>> 0;
+    return (hash % 1000) / 1000;
+  };
+  const steps = Array.from({ length: 6 }, () => ({
+    c: 1 + Math.floor(random() * (cols - 2)),
+    r: 1 + Math.floor(random() * (rows - 2)),
+  }));
+  steps.push({ c: Math.floor(cols / 2), r: Math.floor(rows / 2) });
+  return steps;
+}
+
+/**
+ * Cuenta regresiva de canciones: una cuadrícula tenue de portadas de lo que
+ * escuchaste; un foco las recorre y se detiene en la elegida, que crece al centro.
+ */
+function WrappedSongScan({ images, chosenImage, seed }: { images: (string | null)[]; chosenImage: string | null; seed: number }) {
+  const cols = 7;
+  const rows = 11;
+  const path = useMemo(() => songScanPath(seed, cols, rows), [seed]);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setStep((current) => Math.min(path.length - 1, current + 1)), 300);
+    return () => window.clearInterval(timer);
+  }, [path]);
+  const spot = path[step] ?? path[0];
+  const landed = step === path.length - 1;
+  const pool = images.filter(Boolean) as string[];
   return (
-    <div data-testid="wrapped-playlist-overview" data-playlist-rank={rank} className="wrapped-playlist-picker">
-      <p className="wrapped-slide-kicker">TUS TOP PLAYLISTS</p>
-      <p className="wrapped-playlist-picker__hint">Explora una portada a la vez</p>
-      <button
-        key={playlist.id}
-        type="button"
-        data-wrapped-control="true"
-        data-wrapped-playlist-swipe-area="true"
-        aria-label={`Abrir detalle de playlist TOP ${rank}: ${playlist.name}`}
-        onClick={() => onOpen(selectedIndex)}
-        className="wrapped-playlist-picker__cover pointer-events-auto"
-      >
-        <Cover src={playlist.image} alt="" className="wrapped-playlist-picker__image h-full w-full" rounded="rounded-[1.65rem]" />
-        <span className="wrapped-playlist-picker__rank">TOP {rank}</span>
-        <span className="wrapped-playlist-picker__open" aria-hidden="true"><ChevronRight /></span>
-      </button>
-      <div className="wrapped-playlist-picker__copy">
-        <h2 className="wrapped-playlist-picker__title">{playlist.name}</h2>
-        <p className="wrapped-playlist-picker__plays">{playlist.plays.toLocaleString("es-CO")} reproducciones</p>
+    <div aria-hidden="true" className="w26-scan" data-landed={landed ? "true" : "false"}>
+      <div className="w26-scan__grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+        {Array.from({ length: cols * rows }, (_, index) => {
+          const c = index % cols;
+          const r = Math.floor(index / cols);
+          const lit = Math.abs(c - spot.c) <= 1 && Math.abs(r - spot.r) <= 1;
+          const chosen = landed && c === spot.c && r === spot.r;
+          const isTarget = c === path[path.length - 1].c && r === path[path.length - 1].r;
+          // La casilla donde aterriza el foco guarda la portada de la canción elegida.
+          const image = isTarget && chosenImage ? chosenImage : pool.length > 0 ? pool[(index * 7 + seed) % pool.length] : null;
+          return (
+            <span key={index} className={`w26-scan__tile ${lit ? "is-lit" : ""} ${chosen ? "is-chosen" : ""}`}>
+              {/* Imagen precargada (no diferida): el foco salta cada 300 ms y debe verse al instante. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {image ? <img src={image} alt="" decoding="async" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" /> : null}
+            </span>
+          );
+        })}
       </div>
-      <WrappedPlaylistPagination
-        items={items}
-        selectedIndex={selectedIndex}
-        onSelect={onSelect}
-        label="Cambiar playlist destacada"
-      />
-      <p className="wrapped-playlist-picker__hint wrapped-playlist-picker__hint--footer">Toca la portada para ver su detalle</p>
     </div>
   );
 }
@@ -907,7 +943,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     setRenderedSlide(slide);
     setExitingSlide(motionAllowed ? { index: renderedSlide, axis: slideMotion.axis, direction: slideMotion.direction, seq: (exitingSlide?.seq ?? 0) + 1 } : null);
   }
-  const [playlistPickerIndex, setPlaylistPickerIndex] = useState(0);
+  const [playlistPickerIndex, setPlaylistPickerIndex] = useState(-1);
   const [artistCardIndex, setArtistCardIndex] = useState(0);
   const [artistCardDirection, setArtistCardDirection] = useState<1 | -1>(1);
   const [artistCardFlipped, setArtistCardFlipped] = useState(false);
@@ -1549,24 +1585,21 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     }
 
     /* ---------- 7. Canciones ---------- */
+    // Portadas de todo lo que sonó: alimentan la cuadrícula que «elige» cada puesto.
+    const scanImages = [
+      ...stats.rankings.songs.map((item) => item.track.image),
+      ...stats.topTracks.map((item) => item.track.image),
+      ...stats.topAlbums.map((album) => album.image),
+    ];
     if (topTrack) {
       list.push({
         id: "tracks-intro",
         song: topN(3),
         tone: "coral",
-        scene: "dark",
-        phases: [0, 1700],
+        scene: "thermal",
+        phases: [0, 1500],
         render: (phase) => (
           <div className="w26-center">
-            {phase >= 1 && (
-              <div className="w26-mosaic" aria-hidden="true">
-                {stats.topTracks.slice(0, 15).map((item, index) => (
-                  <span key={item.track.key} style={{ "--tile-i": index } as CSSProperties}>
-                    <Cover src={item.track.image} alt="" className="h-full w-full" rounded="rounded-none" />
-                  </span>
-                ))}
-              </div>
-            )}
             <h2 className="w26-title">Te hicieron compañía {stats.uniqueTracks.toLocaleString("es-CO")} canciones</h2>
             {phase >= 1 && <p className="w26-text w26-text--xs">Pero una se destacó sobre todas las demás. Empieza la cuenta regresiva.</p>}
           </div>
@@ -1579,36 +1612,48 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       const rank = index + 1;
       const first = rank === 1 ? firstPlayOf(periodEntries, item.track.key) : null;
       const firstMonth = first ? new Date(first).toLocaleDateString("es-CO", { month: "long" }) : null;
+      const peak = trackPeakDay(periodEntries, item.track.key);
+      const fact = rank === 1 && firstMonth
+        ? `Reprodujiste esta canción por primera vez en ${firstMonth} y la seguiste escuchando ${Math.max(0, item.plays - 1).toLocaleString("es-CO")} veces más.`
+        : peak && peak.plays >= 3
+          ? rank === 3
+            ? `Reprodujiste esta canción ${peak.plays.toLocaleString("es-CO")} veces en un solo día. Una hermosa maratón.`
+            : `El ${new Date(peak.at).toLocaleDateString("es-CO", { day: "numeric", month: "long" })} la escuchaste ${peak.plays.toLocaleString("es-CO")} veces. No parabas de ponerla.`
+          : `La reprodujiste ${item.plays.toLocaleString("es-CO")} veces. Toca para escucharla.`;
+      const play = () => playWrappedTracks([item.track], 0, "ranking");
       list.push({
         id: `top-track-${rank}`,
         song: item.track,
         tone: "coral",
         scene: rank === 1 ? "photo" : "thermal",
         photo: rank === 1 ? item.track.image : null,
-        render: () => (
+        phases: rank === 1 ? [0, 2400, 3700] : [0, 2400],
+        render: (phase) => phase === 0 ? (
+          <WrappedSongScan images={scanImages} chosenImage={item.track.image} seed={rank * 13 + stats.uniqueTracks} />
+        ) : (
           <div
             role="button"
             tabIndex={0}
             data-wrapped-control="true"
             aria-label={`Escuchar TOP ${rank}: ${item.track.title}`}
-            onClick={() => playWrappedTracks([item.track], 0, "ranking")}
+            onClick={play}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                playWrappedTracks([item.track], 0, "ranking");
+                play();
               }
             }}
-            className={`wrapped-track-spotlight w26-center pointer-events-auto cursor-pointer ${rank === 1 ? "w26-bottom" : ""}`}
+            className={`wrapped-track-spotlight w26-center pointer-events-auto cursor-pointer ${rank === 1 && phase >= 2 ? "w26-bottom" : ""}`}
           >
-            {rank > 1 && <Cover src={item.track.image} alt="" className="w26-cover" rounded="rounded-none" />}
-            <span className="wrapped-slide-kicker w26-text w26-text--xs">{rank === 1 ? "Tu top canción" : `N.º ${rank}`}</span>
-            <span className="w26-title block">{item.track.title}</span>
-            <span className="w26-text w26-text--xs block">{artistLine(item.track)}</span>
-            <span className="w26-text w26-text--xs w26-fade-late block">
-              {rank === 1 && firstMonth
-                ? `La escuchaste por primera vez en ${firstMonth} y la seguiste reproduciendo ${Math.max(0, item.plays - 1).toLocaleString("es-CO")} veces más.`
-                : `La reprodujiste ${item.plays.toLocaleString("es-CO")} veces. Toca para escucharla.`}
-            </span>
+            {(rank > 1 || phase === 1) && <Cover src={item.track.image} alt="" className="w26-cover w26-cover--picked" rounded="rounded-none" />}
+            {(rank > 1 || phase >= 2) && (
+              <>
+                <span className="wrapped-slide-kicker w26-text w26-text--xs">{rank === 1 ? "Tu top canción" : `N.º ${rank}`}</span>
+                <span className="w26-title block">{item.track.title}</span>
+                <span className="w26-text w26-text--xs block">{artistLine(item.track)}</span>
+                <span className="w26-text w26-text--xs w26-fade-late block">{fact}</span>
+              </>
+            )}
           </div>
         ),
       });
@@ -1696,31 +1741,30 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     /* ---------- 8. Playlists ---------- */
     if (stats.rankings.playlists.length > 0) {
       const topPlaylists = stats.rankings.playlists.slice(0, 5);
-      const selectedIndex = Math.max(0, Math.min(topPlaylists.length - 1, playlistPickerIndex));
-      const playlistDetailStartIndex = list.length + 2;
-      const openPlaylistCard = (index: number) => {
-        if (suppressClickRef.current) {
-          suppressClickRef.current = false;
-          if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current);
-          suppressClickTimerRef.current = null;
-          return;
+      const selectedIndex = Math.max(-1, Math.min(topPlaylists.length - 1, playlistPickerIndex));
+      const playlistPeriodKey = annual ? String(stats.year) : stats.month;
+      const totalPlaylistPlays = topPlaylists.reduce((sum, item) => sum + item.plays, 0) || 1;
+      const playlistFacts = topPlaylists.map((playlist, index) => {
+        const periodActivity = playlist.monthly.filter((month) => annual
+          ? month.month.startsWith(`${playlistPeriodKey}-`)
+          : month.month === playlistPeriodKey);
+        const peakMonth = periodActivity.reduce<WrappedMonthBreakdown | null>(
+          (best, month) => !best || month.plays > best.plays ? month : best,
+          null,
+        );
+        if (annual && peakMonth) {
+          return `${sentenceCase(peakMonth.label)} fue el mes en el que más contenido escuchaste. Alcanzaste ${peakMonth.plays.toLocaleString("es-CO")} reproducciones.`;
         }
-        if (index < 0 || index >= topPlaylists.length) return;
-        setPlaylistPickerIndex(index);
-        setSlideMotion({ axis: "x", direction: 1 });
-        setSlide(playlistDetailStartIndex + index);
-      };
-      const moveToPlaylistCard = (index: number, currentIndex: number) => {
-        if (index < 0 || index >= topPlaylists.length || index === currentIndex) return;
-        setPlaylistPickerIndex(index);
-        setSlideMotion({ axis: "x", direction: index > currentIndex ? 1 : -1 });
-        setSlide(playlistDetailStartIndex + index);
-      };
+        const share = Math.round((playlist.plays / totalPlaylistPlays) * 100);
+        return index === 0
+          ? `Fue la playlist que más te acompañó en ${periodLabel}: el ${share}% de lo que sonó en tus top playlists.`
+          : `El ${share}% de lo que sonó en tus top playlists salió de aquí.`;
+      });
       list.push({
         id: "playlist-count",
         song: topN(3),
         tone: "lime",
-        scene: "thermal",
+        scene: "waves",
         render: () => (
           <div className="wrapped-playlist-count w26-center">
             <h2 className="w26-title">Hablando de playlists, escuchaste <strong>{stats.rankings.playlistCount.toLocaleString("es-CO")}</strong></h2>
@@ -1736,60 +1780,16 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         render: () => (
           <WrappedPlaylistSelector
             items={topPlaylists}
+            facts={playlistFacts}
             selectedIndex={selectedIndex}
-            onSelect={setPlaylistPickerIndex}
-            onOpen={openPlaylistCard}
+            onSelect={(index) => {
+              setPlaylistPickerIndex(index);
+              const playlist = index >= 0 ? topPlaylists[index] : null;
+              if (playlist) void playRankedPlaylist(playlist);
+            }}
           />
         ),
       });
-      for (let playlistIndex = 0; playlistIndex < topPlaylists.length; playlistIndex++) {
-        const playlist = topPlaylists[playlistIndex];
-        const rank = playlistIndex + 1;
-        const playlistPeriodKey = annual ? String(stats.year) : stats.month;
-        const periodActivity = playlist.monthly.filter((month) => annual
-          ? month.month.startsWith(`${playlistPeriodKey}-`)
-          : month.month === playlistPeriodKey);
-        const peakMonth = periodActivity.reduce<WrappedMonthBreakdown | null>(
-          (best, month) => !best || month.plays > best.plays ? month : best,
-          null,
-        );
-        list.push({
-          id: `top-playlist-${rank}`,
-          song: topN(2),
-          tone: "lime",
-          scene: "thermal",
-          render: () => (
-            <div
-              data-testid="wrapped-playlist-card"
-              data-playlist-rank={rank}
-              className={`wrapped-playlist-spotlight w26-center ${rank === 1 ? "wrapped-playlist-spotlight--top-one" : ""}`}
-            >
-              <p className="wrapped-slide-kicker w26-heading">Tus top playlists</p>
-              <div className="wrapped-playlist-spotlight__art-wrap">
-                {rank === 1 && <span aria-hidden="true" className="wrapped-playlist-spotlight__halo" />}
-                <div className="wrapped-playlist-spotlight__art">
-                  <Cover src={playlist.image} alt="" className="h-full w-full" rounded="rounded-none" />
-                </div>
-              </div>
-              <h2 className="w26-title">{rank} {playlist.name}</h2>
-              <p className="w26-text w26-text--xs">{playlist.plays.toLocaleString("es-CO")} reproducciones totales.</p>
-              <p className="w26-text w26-text--xs">
-                {annual && peakMonth
-                  ? `${sentenceCase(peakMonth.label)} fue el mes en el que más contenido escuchaste: ${peakMonth.plays.toLocaleString("es-CO")} reproducciones.`
-                  : rank === 1
-                    ? `Fue la playlist que más te acompañó en ${periodLabel}.`
-                    : `Una de las playlists que más te acompañó en ${periodLabel}.`}
-              </p>
-              <WrappedPlaylistPagination
-                items={topPlaylists}
-                selectedIndex={playlistIndex}
-                onSelect={(index) => moveToPlaylistCard(index, playlistIndex)}
-                label="Explorar otras playlists del TOP"
-              />
-            </div>
-          ),
-        });
-      }
     }
 
     /* ---------- 9. Álbumes ---------- */
@@ -1802,10 +1802,13 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         scene: "thermal",
         render: () => (
           <div className="w26-center">
-            <div className="w26-sleeve" aria-hidden="true">
-              <span className="w26-sleeve__paper" />
-              <span className="w26-sleeve__paper w26-sleeve__paper--2" />
-              <span className="w26-sleeve__front"><span>{annual ? periodLabel : String(new Date().getFullYear())}</span></span>
+            <div className="w26-crate" aria-hidden="true">
+              {rankedAlbums.map((album, index) => (
+                <span key={album.id} className="w26-crate__record" style={{ "--rec-i": index } as CSSProperties}>
+                  <Cover src={album.image} alt="" className="h-full w-full" rounded="rounded-none" />
+                </span>
+              ))}
+              <span className="w26-crate__front"><span className="w26-crate__vortex"><span>{annual ? periodLabel : String(new Date().getFullYear())}</span></span></span>
             </div>
             <h2 className="w26-title">Reprodujiste {stats.rankings.albums.length.toLocaleString("es-CO")} álbumes</h2>
             <p className="w26-text w26-text--xs w26-fade-late">Explora tu biblioteca para encontrar tu número uno.</p>
@@ -1819,6 +1822,18 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         const mostPlayedTrack = albumRanking?.tracks.find((item) => item.track.key === album.topTrack?.key);
         const albumTrackQueue = albumRanking?.tracks.map((item) => item.track) ?? [];
         if (albumTrackQueue.length === 0 && album.topTrack) albumTrackQueue.push(album.topTrack);
+        const facts = albumFacts(periodEntries, album.name);
+        const albumFact = rank === 1 && facts.minutes > 0
+          ? `Lo escuchaste durante ${facts.minutes.toLocaleString("es-CO")} minutos.`
+          : rank % 2 === 0 && facts.peakDay
+            ? `Pasaste la mayor parte del tiempo escuchando este álbum el ${new Date(facts.peakDay).toLocaleDateString("es-CO", { day: "numeric", month: "long" })}.`
+            : annual && facts.months > 1
+              ? `Reprodujiste este álbum en ${facts.months} meses diferentes.`
+              : facts.days > 1
+                ? `Volviste a este álbum ${facts.days} días distintos.`
+                : null;
+        const previousAlbum = rankedAlbums[albumIndex + 1] ?? null;
+        const nextAlbum = rankedAlbums[albumIndex - 1] ?? null;
         list.push({
           id: `top-album-${rank}`,
           song: album.topTrack ?? topN(2),
@@ -1842,10 +1857,15 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
               onPointerUp={finishAlbumCardDrag}
               onPointerCancel={(event) => finishAlbumCardDrag(event, true)}
             >
-              <Cover src={album.image} alt="" className="w26-cover" rounded="rounded-none" />
+              <div className="w26-album-stage">
+                {previousAlbum && <span className="w26-album-peek w26-album-peek--left" aria-hidden="true"><Cover src={previousAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" /></span>}
+                <Cover key={album.id} src={album.image} alt="" className="w26-cover w26-album-pull" rounded="rounded-none" />
+                {nextAlbum && <span className="w26-album-peek w26-album-peek--right" aria-hidden="true"><Cover src={nextAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" /></span>}
+              </div>
               <p className="wrapped-slide-kicker w26-text w26-text--xs">Tu álbum n.º {rank}</p>
               <h2 className="w26-title">{album.name}</h2>
               <p className="w26-text w26-text--xs">{album.artist}</p>
+              {albumFact && <p className="w26-album-fact w26-text w26-text--xs w26-fade-late">{albumFact}</p>}
               {album.topTrack && (
                 <p className="wrapped-album-spotlight__note w26-text w26-text--xs w26-fade-late">
                   {album.topTrack.title} fue la canción que más escuchaste de este álbum{mostPlayedTrack ? `, con ${mostPlayedTrack.plays.toLocaleString("es-CO")} reproducciones` : ""}.
@@ -1873,7 +1893,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         render: () => (
           <div className="wrapped-story-ranking w26-list-wrap">
             <p className="wrapped-slide-kicker w26-heading">Tus top álbumes</p>
-            <div className="w26-collage" aria-hidden="true">
+            <div className="w26-collage w26-collage--scatter" aria-hidden="true">
               {rankedAlbums.map((album, index) => (
                 <span key={album.id} style={{ "--tile-i": index } as CSSProperties}>
                   <Cover src={album.image} alt="" className="h-full w-full" rounded="rounded-none" />
@@ -2307,8 +2327,6 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       }, 700);
       return;
     }
-    const targetPlaylistRank = /^top-playlist-(\d+)$/.exec(slides[target]?.id ?? "");
-    if (targetPlaylistRank) setPlaylistPickerIndex(Number(targetPlaylistRank[1]) - 1);
     setSlideMotion({ axis, direction });
     setSlide(target);
   };
@@ -2370,6 +2388,26 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     }
     return null;
   }, [active?.id, periodEntries, stats.topAlbums, stats.topArtists, stats.topTracks]);
+  /* El botón TOP abre el ranking de la categoría de la lámina (como «TOP 9» en álbumes). */
+  const slideRankingTab: "playlists" | "songs" | "albums" | "artists" | null = /album/.test(active.id)
+    ? "albums"
+    : /track|songs/.test(active.id)
+      ? "songs"
+      : /playlist/.test(active.id)
+        ? "playlists"
+        : /artist/.test(active.id)
+          ? "artists"
+          : null;
+  const slideRankingCount = slideRankingTab
+    ? Math.max(1, Math.min(20, slideRankingTab === "songs" ? stats.rankings.songs.length : slideRankingTab === "albums" ? stats.rankings.albums.length : slideRankingTab === "playlists" ? stats.rankings.playlists.length : stats.rankings.artists.length))
+    : 20;
+  const openRanking = () => {
+    if (slideRankingTab) {
+      setRankingTab(slideRankingTab);
+      setExpandedRankId(null);
+    }
+    setRankingOpen(true);
+  };
   const soundtrackLoading = isWrappedPlayerContext && player.buffering;
   const soundtrackError = isWrappedPlayerContext ? player.playbackError : null;
   const audioNeedsGesture = isWrappedPlayerContext && player.manualPlaybackRequired;
@@ -2496,18 +2534,11 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     if (!moved) return;
     const horizontalSwipe = Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15;
     const horizontalAlbumSwipe = active.id.startsWith("top-album-") && horizontalSwipe;
-    const horizontalPlaylistSwipe = (active.id === "playlists" || active.id.startsWith("top-playlist-")) && horizontalSwipe;
+    const horizontalPlaylistSwipe = active.id === "playlists" && horizontalSwipe;
     if (horizontalPlaylistSwipe) {
       suppressNextClick();
       const playlistCount = Math.min(5, stats.rankings.playlists.length);
-      if (active.id === "playlists") {
-        const nextIndex = Math.max(0, Math.min(playlistCount - 1, playlistPickerIndex + (deltaX < 0 ? 1 : -1)));
-        setPlaylistPickerIndex(nextIndex);
-      } else {
-        const rank = Number(active.id.slice("top-playlist-".length));
-        const nextRank = rank + (deltaX < 0 ? 1 : -1);
-        if (nextRank >= 1 && nextRank <= playlistCount) navigateSlide(deltaX < 0 ? 1 : -1, "x");
-      }
+      setPlaylistPickerIndex((current) => Math.max(-1, Math.min(playlistCount - 1, current + (deltaX < 0 ? 1 : -1))));
       return;
     }
     if (horizontalAlbumSwipe || horizontalSwipe) return;
@@ -2997,11 +3028,11 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         <button
           type="button"
           data-wrapped-control="true"
-          aria-label={`Abrir TOP 20 de ${periodLabel}`}
-          onClick={() => setRankingOpen(true)}
+          aria-label={`Abrir TOP ${slideRankingCount} de ${periodLabel}`}
+          onClick={openRanking}
           className="wrapped-top20-button grid h-12 min-w-12 place-items-center rounded-full px-2 text-center text-[9px] font-black uppercase tracking-wide shadow-lg transition-transform active:scale-95"
         >
-          TOP<br /><span>20</span>
+          TOP<br /><span>{slideRankingCount}</span>
         </button>
       </div>
 

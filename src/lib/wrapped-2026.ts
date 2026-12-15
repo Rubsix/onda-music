@@ -345,3 +345,44 @@ export function firstPlayOf(entries: readonly ListeningEntry[], trackKey: string
   }
   return first;
 }
+
+/* ---------- Datos curiosos de cada álbum ---------- */
+
+export interface AlbumFacts { minutes: number; days: number; months: number; peakDay: number | null; peakDayPlays: number }
+
+/** Minutos, días y meses distintos, y el día en que más sonó un álbum. */
+export function albumFacts(entries: readonly ListeningEntry[], albumName: string): AlbumFacts {
+  const target = albumName.trim().toLocaleLowerCase("es");
+  const days = new Map<string, { at: number; plays: number }>();
+  const months = new Set<string>();
+  let ms = 0;
+  for (const entry of entries) {
+    if ((entry.track.album?.name ?? "").trim().toLocaleLowerCase("es") !== target) continue;
+    const date = new Date(entry.playedAt);
+    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const day = days.get(dayKey) ?? { at: entry.playedAt, plays: 0 };
+    day.plays += 1;
+    days.set(dayKey, day);
+    months.add(`${date.getFullYear()}-${date.getMonth()}`);
+    ms += Math.max(0, entry.track.durationMs || 0);
+  }
+  let peak: { at: number; plays: number } | null = null;
+  for (const day of days.values()) if (!peak || day.plays > peak.plays) peak = day;
+  return { minutes: Math.round(ms / 60_000), days: days.size, months: months.size, peakDay: peak?.at ?? null, peakDayPlays: peak?.plays ?? 0 };
+}
+
+/** Día en que más sonó una canción del periodo. */
+export function trackPeakDay(entries: readonly ListeningEntry[], trackKey: string): { at: number; plays: number } | null {
+  const days = new Map<string, { at: number; plays: number }>();
+  for (const entry of entries) {
+    if (entry.track.key !== trackKey) continue;
+    const date = new Date(entry.playedAt);
+    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const day = days.get(key) ?? { at: entry.playedAt, plays: 0 };
+    day.plays += 1;
+    days.set(key, day);
+  }
+  let peak: { at: number; plays: number } | null = null;
+  for (const day of days.values()) if (!peak || day.plays > peak.plays) peak = day;
+  return peak;
+}
