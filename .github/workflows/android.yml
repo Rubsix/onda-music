@@ -155,7 +155,8 @@ jobs:
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag"
           cp android/app/build/outputs/apk/release/app-release.apk "update-feed/ONDA-$code.apk"
           cp android/app/build/outputs/apk/side/app-side.apk "update-feed/ONDA-Test-$code.apk"
-          notes=$(git log -1 --pretty=%s | head -c 600)
+          # Novedades para la app: resumen + lista «- …» del mensaje del cambio, sin la marca ni la coautoría.
+          notes=$(git log -1 --format=%B | sed -e '1s/ *\[apk\]//' -e '/^Co-Authored-By:/d' | head -c 1200)
           python3 - "$code" "$base" "$notes" <<'PY'
           import hashlib, json, sys, pathlib
           code, base, notes = int(sys.argv[1]), sys.argv[2], sys.argv[3]

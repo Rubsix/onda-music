@@ -2,11 +2,30 @@
 
 import { App } from "@capacitor/app";
 import { Network } from "@capacitor/network";
-import { Download, Loader2, PackageCheck, X } from "lucide-react";
+import { Download, Loader2, PackageCheck, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { isAndroid, Onda } from "@/lib/native";
+import { parseReleaseNotes, rememberPendingReleaseNotes, takeReleaseNotesFor, type PendingReleaseNotes } from "@/lib/release-notes";
+
+/** Novedades en lista: resumen en negrita y cada cambio con su viñeta. */
+function ReleaseNotesList({ notes }: { notes: string }) {
+  const { title, items } = parseReleaseNotes(notes);
+  if (!title && items.length === 0) return null;
+  return (
+    <div className="mt-4">
+      {title && <p className="text-sm font-bold text-white">{title}</p>}
+      {items.length > 0 && (
+        <ul className="mt-2 space-y-2 text-sm leading-relaxed text-sub">
+          {items.map((item, index) => (
+            <li key={index} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-green" /><span>{item}</span></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 interface AndroidUpdateManifest {
   versionCode: number;
@@ -65,6 +84,19 @@ export default function MobileUpdatePrompt() {
   const [phase, setPhase] = useState<UpdatePhase>("idle");
   const [progress, setProgress] = useState({ downloadedBytes: 0, totalBytes: 0, progress: -1 });
   const [error, setError] = useState("");
+  // «Novedades de esta versión»: se muestra una vez al abrir la versión recién instalada.
+  const [whatsNew, setWhatsNew] = useState<PendingReleaseNotes | null>(null);
+  useEffect(() => {
+    if (!isAndroid()) return;
+    let alive = true;
+    void App.getInfo().then((info) => {
+      const current = Number.parseInt(info.build, 10);
+      if (!alive || !Number.isSafeInteger(current)) return;
+      const notes = takeReleaseNotesFor(current);
+      if (notes) setWhatsNew(notes);
+    }).catch(() => { /* sin info de la app: no hay novedades que mostrar */ });
+    return () => { alive = false; };
+  }, []);
   const ignoredVersion = useRef<number | null>(null);
   const activeVersion = useRef<number | null>(null);
   /* Modo automático: descarga en segundo plano (Wi-Fi) y, si Android lo permite,
@@ -95,6 +127,8 @@ export default function MobileUpdatePrompt() {
         setError("");
       }
       setUpdate(manifest);
+      // Se guardan antes de instalar para enseñarlas al abrir la versión nueva.
+      rememberPendingReleaseNotes({ versionCode: manifest.versionCode, versionName: manifest.versionName, notes: manifest.notes });
       if (getAutoUpdate() && !autoState.current.busy && !autoState.current.ready && await onUnmeteredNetwork()) {
         autoState.current = { ...autoState.current, update: manifest, busy: true };
         setQuiet(true);
@@ -175,6 +209,8 @@ export default function MobileUpdatePrompt() {
     return true;
   }, [phase, update]);
   useAndroidBack(Boolean(update), dismiss, 150);
+  // Atrás de Android cierra «Novedades de esta versión».
+  useAndroidBack(!update && Boolean(whatsNew), () => { setWhatsNew(null); return true; }, 150);
 
   const download = async () => {
     if (!update || phase === "downloading") return;
@@ -204,6 +240,21 @@ export default function MobileUpdatePrompt() {
     }
   };
 
+  if (!update && whatsNew) {
+    return <div className="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-xl" onClick={() => setWhatsNew(null)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="whats-new-title" className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 text-green"><Sparkles className="h-6 w-6" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA se actualizó</p>
+            <h2 id="whats-new-title" className="mt-1 text-xl font-extrabold">Novedades de la versión {whatsNew.versionName}</h2>
+          </div>
+        </div>
+        <ReleaseNotesList notes={whatsNew.notes} />
+        <button type="button" onClick={() => setWhatsNew(null)} className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-green text-sm font-extrabold text-black">¡Entendido!</button>
+      </section>
+    </div>;
+  }
   if (!update) return null;
   if (quiet && phase === "downloading") return null; // descarga automática en segundo plano
   if (quiet && phase === "ready" && silent) {
@@ -231,7 +282,7 @@ export default function MobileUpdatePrompt() {
         <button type="button" disabled={phase === "downloading"} onClick={dismiss} aria-label="Más tarde" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X className="h-5 w-5" /></button>
       </div>
 
-      {update.notes && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-sub">{update.notes}</p>}
+      {update.notes && <ReleaseNotesList notes={update.notes} />}
       {phase === "downloading" && <div className="mt-5" role="status" aria-live="polite">
         <div className="mb-2 flex justify-between text-xs text-sub"><span>Descargando y verificando el APK</span><span>{progressLabel}</span></div>
         {progress.progress >= 0

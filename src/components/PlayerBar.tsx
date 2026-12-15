@@ -146,6 +146,9 @@ export default function PlayerBar({
   // canción vive arriba a la derecha de esa pantalla.
   const openPanel = (e: React.MouseEvent) => {
     if (!current || blindDuel || showNp) return;
+    // Tocar la barra abre la pantalla de la canción solo en el teléfono (app de Spotify).
+    // En PC con mouse, como Spotify de escritorio, solo la portada/título la abren.
+    if (typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px) and (pointer: fine)").matches) return;
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, select, [data-no-menu]")) return;
     onToggleNp();

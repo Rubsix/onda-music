@@ -1165,7 +1165,8 @@ function TrackTableRow({
     onPlayRow(index);
   };
   const startPress = (e: ReactPointerEvent) => {
-    if (!onLongPress) return;
+    // Mantener pulsado es un gesto de dedo; en PC con mouse se usa el clic derecho.
+    if (!onLongPress || e.pointerType === "mouse") return;
     cancelPress();
     pressPos.current = { x: e.clientX, y: e.clientY };
     pressTimer.current = window.setTimeout(() => {

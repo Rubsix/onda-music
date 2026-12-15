@@ -36,7 +36,9 @@ export function useSwipeGestures(handlers: SwipeHandlers) {
   useEffect(() => { ref.current = handlers; });
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Gestos de dedo (app Android / pantallas táctiles). Con el mouse en PC no hay
+    // arrastre: la barra y la portada se quedan quietas, como en Spotify de escritorio.
+    if (e.pointerType === "mouse") return;
     start.current = { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId };
     swiped.current = false;
   }, []);
