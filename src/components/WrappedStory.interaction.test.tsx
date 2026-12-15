@@ -348,6 +348,8 @@ describe("WrappedStory interaction and global playback", () => {
     expect(overview?.querySelector(".wrapped-playlist-picker__image")?.getAttribute("data-src"))
       .toBe("https://images.example.test/playlist-1.jpg");
 
+    const coverLeft = (rank: number) => document.body.querySelector<HTMLElement>(`button[aria-label^="Explorar playlist TOP ${rank}:"]`)?.style.left;
+    const overviewLeft = coverLeft(2);
     // Tocar una portada la trae al centro con sus datos, sin cambiar de lámina.
     await act(async () => click(document.body.querySelector('button[aria-label="Explorar playlist TOP 1: Palabras que no encontraron voz"]')));
     overview = document.body.querySelector<HTMLElement>('[data-testid="wrapped-playlist-overview"]');
@@ -355,6 +357,13 @@ describe("WrappedStory interaction and global playback", () => {
     expect(overview?.dataset.playlistRank).toBe("1");
     expect(overview?.querySelector(".wrapped-playlist-picker__cover.is-focus")?.getAttribute("aria-label")).toContain("Palabras que no encontraron voz");
     expect(overview?.textContent).toContain("9 reproducciones totales");
+    // Las demás conservan su lado del collage: la TOP 2 (arriba a la derecha) sigue a la derecha.
+    const aroundLeft = parseFloat(coverLeft(2) ?? "0");
+    expect(aroundLeft).toBeGreaterThan(50);
+    expect(coverLeft(2)).not.toBe(overviewLeft);
+    await act(async () => click(document.body.querySelector('button[aria-label^="Explorar playlist TOP 3:"]')));
+    expect(parseFloat(coverLeft(2) ?? "0")).toBe(aroundLeft);
+    await act(async () => click(document.body.querySelector('button[aria-label^="Explorar playlist TOP 1:"]')));
 
     await act(async () => {
       swipe(overview!, 270, 90);
@@ -430,50 +439,62 @@ describe("WrappedStory interaction and global playback", () => {
     const story = document.body.querySelector<HTMLElement>('[data-wrapped-kind="monthly"]')!;
     const next = document.body.querySelector<HTMLButtonElement>('button[aria-label="Siguiente lámina"]');
     let guard = 0;
-    while (story.dataset.wrappedSlide !== "top-album-3" && guard < 20) {
+    while (story.dataset.wrappedSlide !== "album-crate" && guard < 30) {
       await act(async () => click(next));
       guard += 1;
     }
-    expect(story.dataset.wrappedSlide).toBe("top-album-3");
-    const albumCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-album-card"]')!;
-    expect(albumCard.dataset.albumCount).toBe("3");
-    expect(albumCard.className).toContain("pointer-events-auto");
-    expect(albumCard.getAttribute("aria-label")).toContain("Desliza a la izquierda hacia el TOP 1");
-    expect(albumCard.textContent).toContain("Tu álbum n.º 3");
-    expect(albumCard.textContent).toContain("Desliza a la izquierda para acercarte al TOP 1");
+    expect(story.dataset.wrappedSlide).toBe("album-crate");
+    const crate = () => document.body.querySelector<HTMLElement>('[data-testid="wrapped-album-card"]')!;
+    expect(crate().dataset.albumCount).toBe("3");
+    expect(crate().dataset.albumRank).toBe("0");
+    expect(crate().textContent).toContain("Reprodujiste");
+    expect(crate().textContent).toContain("Desliza para explorar");
 
+    // Deslizar a la izquierda saca los discos del n.º 3 al n.º 1 sin cambiar de lámina.
+    await act(async () => swipe(crate(), 240, 160));
+    expect(story.dataset.wrappedSlide).toBe("album-crate");
+    expect(crate().dataset.albumRank).toBe("3");
+    expect(document.body.querySelector('[data-wrapped-slide="album-crate"] .wrapped-slide-kicker')?.textContent).toBe("Tu álbum n.º 3");
+
+    await act(async () => click(document.body.querySelector('button[aria-label="Disco siguiente"]')));
+    expect(crate().dataset.albumRank).toBe("2");
+    expect(crate().dataset.crateDirection).toBe("forward");
+    await act(async () => swipe(crate(), 240, 160));
+    expect(crate().dataset.albumRank).toBe("1");
+    expect(document.body.querySelector('[data-wrapped-slide="album-crate"] .wrapped-slide-kicker')?.textContent).toBe("Tu top álbum");
+    expect(document.body.querySelector('[data-wrapped-slide="album-crate"] .wrapped-album-spotlight__note')?.textContent).toContain("6 reproducciones");
+    expect(playerMock.play).toHaveBeenLastCalledWith([track], 0, storyContextId);
+
+    await act(async () => swipe(crate(), 160, 240));
+    expect(crate().dataset.albumRank).toBe("2");
+    expect(crate().dataset.crateDirection).toBe("back");
+    await act(async () => click(document.body.querySelector('button[aria-label="Disco anterior"]')));
+    await act(async () => click(document.body.querySelector('button[aria-label="Disco anterior"]')));
+    expect(crate().dataset.albumRank).toBe("0");
+
+    // Ciclo continuo: desde la caja hacia atrás aparece el TOP 1, y tras el TOP 1 vuelve la caja.
+    await act(async () => click(document.body.querySelector('button[aria-label="Disco anterior"]')));
+    expect(crate().dataset.albumRank).toBe("1");
+    await act(async () => swipe(crate(), 240, 160));
+    expect(crate().dataset.albumRank).toBe("0");
+    await act(async () => swipe(crate(), 240, 160));
+    expect(crate().dataset.albumRank).toBe("3");
+    expect(story.dataset.wrappedSlide).toBe("album-crate");
+
+    // El disco sigue al dedo mientras se arrastra.
     await act(async () => {
-      albumCard.dispatchEvent(pointerEvent("pointerdown", 240, 220));
-      albumCard.dispatchEvent(pointerEvent("pointermove", 160, 220));
+      crate().dispatchEvent(pointerEvent("pointerdown", 240, 220));
+      crate().dispatchEvent(pointerEvent("pointermove", 180, 222));
     });
-    expect(albumCard.className).toContain("wrapped-album-spotlight--dragging");
-    expect(albumCard.style.getPropertyValue("--wrapped-album-drag-x")).toBe("-80px");
-    expect(albumCard.style.getPropertyValue("--wrapped-album-drag-angle")).toBe("-3.2deg");
-    await act(async () => albumCard.dispatchEvent(pointerEvent("pointerup", 160, 220)));
-    expect(story.dataset.wrappedSlide).toBe("top-album-2");
-    expect(document.body.querySelector('[data-wrapped-slide="top-album-2"] .wrapped-slide-kicker')?.textContent).toBe("Tu álbum n.º 2");
-    expect(document.body.querySelector<HTMLElement>("[data-wrapped-story-content]")?.dataset.transitionAxis).toBe("x");
+    expect(crate().dataset.dragging).toBe("true");
+    expect(crate().style.getPropertyValue("--crate-drag-x")).toBe("-60px");
+    await act(async () => crate().dispatchEvent(pointerEvent("pointerup", 180, 222)));
+    expect(crate().dataset.dragging).toBeUndefined();
+    expect(crate().dataset.albumRank).toBe("2");
 
-    const secondAlbumCard = document.body.querySelector<HTMLElement>('[data-testid="wrapped-album-card"]')!;
-    await act(async () => swipe(secondAlbumCard, 240, 160));
-    expect(story.dataset.wrappedSlide).toBe("top-album-1");
-    expect(document.body.querySelector('[data-wrapped-slide="top-album-1"] .wrapped-slide-kicker')?.textContent).toBe("Tu álbum n.º 1");
-    expect(document.body.querySelector('[data-wrapped-slide="top-album-1"] .wrapped-album-spotlight__note')?.textContent).toContain("6 reproducciones");
-    expect(document.body.querySelector('[data-testid="wrapped-album-card"]')?.textContent).toContain("Desliza a la derecha para volver al TOP 2");
-
-    const playAlbum = document.body.querySelector<HTMLButtonElement>('button[aria-label="Reproducir álbum Álbum de prueba"]');
-    expect(playAlbum).not.toBeNull();
-    await act(async () => click(playAlbum));
-    expect(playerMock.play).toHaveBeenLastCalledWith([track], 0, "wrapped:2026-09:ranking");
-
-    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-album-card"]')!, 160, 240));
-    expect(story.dataset.wrappedSlide).toBe("top-album-2");
-    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-album-card"]')!, 160, 240));
-    expect(story.dataset.wrappedSlide).toBe("top-album-3");
-    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-album-card"]')!, 240, 160));
-    expect(story.dataset.wrappedSlide).toBe("top-album-2");
-    await act(async () => swipe(document.body.querySelector('[data-testid="wrapped-album-card"]')!, 240, 160));
-    expect(story.dataset.wrappedSlide).toBe("top-album-1");
+    await act(async () => click(next));
+    expect(story.dataset.wrappedSlide).toBe("albums");
+    expect(story.textContent).toContain("Tus top álbumes");
   });
 
   it("shows the requested genre count card before the vertical genre list", async () => {

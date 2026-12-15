@@ -177,12 +177,10 @@ describe("Wrapped mensual: integración visual", () => {
     expect(story).toContain("deltaY < 0");
     expect(story).toContain("const podiumTracks = stats.topTracks.slice(0, 3)");
     expect(story).toContain('data-testid="wrapped-album-card"');
-    expect(story).toContain("data-album-rank={rank}");
+    expect(story).toContain("data-album-rank={crateRank}");
     expect(story).toContain("data-album-count={rankedAlbums.length}");
-    expect(story).toContain("const hasAdjacentAlbum = direction > 0 ? rank > 1 : rank < albumCount");
-    expect(story).toContain("setSlide((current) => current + direction)");
-    expect(story).toContain('data-album-play="true"');
-    expect(story).toContain("Reproducir álbum");
+    expect(story).toContain("move(deltaX < 0 ? 1 : -1)");
+    expect(story).toContain("Desliza para explorar");
 
     // Artistas: sobre, recuento, collage TOP 5 y tarjetas individuales volteables.
     expect(story).toContain("wrapped-artist-envelope__title");
@@ -219,7 +217,9 @@ describe("Wrapped mensual: integración visual", () => {
     expect(story).toContain("function WrappedSongScan");
     expect(story).toContain("<WrappedSongScan images={scanImages} chosenImage={item.track.image}");
     expect(story).toContain('className="w26-crate"');
-    expect(css).toContain("@keyframes w26-album-pull");
+    expect(css).toContain("@keyframes w26-record-out");
+    expect(css).toContain(".w26-neon__ring");
+    expect(story).toContain("wrappedThumb");
   });
 
   it("TOP 30 y las acciones del ranking usan el reproductor global", () => {

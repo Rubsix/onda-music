@@ -97,19 +97,32 @@ function sentenceCase(label: string): string {
 
 /* Posiciones del collage de playlists (centro x/y y ancho en % del escenario). */
 const PLAYLIST_OVERVIEW_SLOTS = [
-  { x: 30, y: 32, s: 40, r: -4 },
-  { x: 73, y: 27, s: 31, r: 5 },
-  { x: 22, y: 72, s: 25, r: 3 },
-  { x: 53, y: 66, s: 27, r: -6 },
-  { x: 82, y: 66, s: 23, r: 4 },
+  { x: 27, y: 30, s: 41, r: 0 },
+  { x: 69, y: 27, s: 36, r: 0 },
+  { x: 19, y: 69, s: 33, r: 0 },
+  { x: 46, y: 75, s: 24, r: 0 },
+  { x: 79, y: 64, s: 36, r: 0 },
 ];
-const PLAYLIST_FOCUS_SLOT = { x: 50, y: 47, s: 60, r: 0 };
-const PLAYLIST_EDGE_SLOTS = [
-  { x: 9, y: 20, s: 19, r: -6 },
-  { x: 92, y: 26, s: 17, r: 6 },
-  { x: 8, y: 80, s: 18, r: 5 },
-  { x: 93, y: 76, s: 16, r: -5 },
-];
+/* Al explorar, la elegida crece al centro. */
+const PLAYLIST_FOCUS_SLOT = { x: 52, y: 50, s: 60, r: 0 };
+
+/**
+ * Las demás no saltan a casillas fijas: cada una conserva su dirección en el collage
+ * (arriba a la izquierda sigue arriba a la izquierda), se encoge y se aparta lo justo
+ * para asomarse por detrás de la elegida.
+ */
+function playlistSlotAround(index: number) {
+  const base = PLAYLIST_OVERVIEW_SLOTS[index % PLAYLIST_OVERVIEW_SLOTS.length];
+  const dx = base.x - PLAYLIST_FOCUS_SLOT.x;
+  const dy = base.y - PLAYLIST_FOCUS_SLOT.y;
+  const length = Math.hypot(dx, dy) || 1;
+  return {
+    x: Math.max(9, Math.min(91, PLAYLIST_FOCUS_SLOT.x + (dx / length) * 40)),
+    y: Math.max(12, Math.min(88, PLAYLIST_FOCUS_SLOT.y + (dy / length) * 36)),
+    s: Math.round(base.s * 0.6),
+    r: 0,
+  };
+}
 
 /**
  * «Tus top playlists»: collage sobre un remolino. Toca una portada para traerla al
@@ -127,7 +140,6 @@ function WrappedPlaylistSelector({
   onSelect: (index: number) => void;
 }) {
   const selected = selectedIndex >= 0 ? items[selectedIndex] ?? null : null;
-  let edge = 0;
   return (
     <div data-testid="wrapped-playlist-overview" data-playlist-rank={selected ? selectedIndex + 1 : 0} className="wrapped-playlist-picker w26-playlists">
       <p className="wrapped-slide-kicker w26-heading">Tus top playlists</p>
@@ -136,7 +148,7 @@ function WrappedPlaylistSelector({
         <span className="w26-swirl" aria-hidden="true" />
         {items.map((playlist, index) => {
           const slot = selected
-            ? index === selectedIndex ? PLAYLIST_FOCUS_SLOT : PLAYLIST_EDGE_SLOTS[edge++ % PLAYLIST_EDGE_SLOTS.length]
+            ? index === selectedIndex ? PLAYLIST_FOCUS_SLOT : playlistSlotAround(index)
             : PLAYLIST_OVERVIEW_SLOTS[index % PLAYLIST_OVERVIEW_SLOTS.length];
           return (
             <button
@@ -177,6 +189,12 @@ function WrappedPlaylistSelector({
   );
 }
 
+/** Miniatura de 64 px para portadas de Spotify: la cuadrícula carga decenas a la vez. */
+function wrappedThumb(url: string | null): string | null {
+  if (!url) return null;
+  return url.replace(/ab67616d0000b273|ab67616d00001e02/, "ab67616d00004851");
+}
+
 /** Camino del foco por la cuadrícula de portadas: salta y termina en el centro. */
 function songScanPath(seed: number, cols: number, rows: number) {
   let hash = (seed * 2654435761) >>> 0;
@@ -184,7 +202,7 @@ function songScanPath(seed: number, cols: number, rows: number) {
     hash = (hash * 1103515245 + 12345) >>> 0;
     return (hash % 1000) / 1000;
   };
-  const steps = Array.from({ length: 6 }, () => ({
+  const steps = Array.from({ length: 5 }, () => ({
     c: 1 + Math.floor(random() * (cols - 2)),
     r: 1 + Math.floor(random() * (rows - 2)),
   }));
@@ -197,17 +215,21 @@ function songScanPath(seed: number, cols: number, rows: number) {
  * escuchaste; un foco las recorre y se detiene en la elegida, que crece al centro.
  */
 function WrappedSongScan({ images, chosenImage, seed }: { images: (string | null)[]; chosenImage: string | null; seed: number }) {
-  const cols = 7;
-  const rows = 11;
+  const cols = 6;
+  const rows = 9;
   const path = useMemo(() => songScanPath(seed, cols, rows), [seed]);
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => setStep((current) => Math.min(path.length - 1, current + 1)), 300);
+    const timer = window.setInterval(() => setStep((current) => {
+      if (current >= path.length - 1) window.clearInterval(timer);
+      return Math.min(path.length - 1, current + 1);
+    }), 260);
     return () => window.clearInterval(timer);
   }, [path]);
   const spot = path[step] ?? path[0];
   const landed = step === path.length - 1;
-  const pool = images.filter(Boolean) as string[];
+  // Pocas miniaturas únicas: se decodifican una vez y se reutilizan en toda la cuadrícula.
+  const pool = useMemo(() => [...new Set(images.map(wrappedThumb).filter(Boolean) as string[])].slice(0, 24), [images]);
   return (
     <div aria-hidden="true" className="w26-scan" data-landed={landed ? "true" : "false"}>
       <div className="w26-scan__grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
@@ -218,12 +240,12 @@ function WrappedSongScan({ images, chosenImage, seed }: { images: (string | null
           const chosen = landed && c === spot.c && r === spot.r;
           const isTarget = c === path[path.length - 1].c && r === path[path.length - 1].r;
           // La casilla donde aterriza el foco guarda la portada de la canción elegida.
-          const image = isTarget && chosenImage ? chosenImage : pool.length > 0 ? pool[(index * 7 + seed) % pool.length] : null;
+          const image = isTarget && chosenImage ? chosenImage : pool.length > 0 ? pool[(index * 5 + seed) % pool.length] : null;
           return (
             <span key={index} className={`w26-scan__tile ${lit ? "is-lit" : ""} ${chosen ? "is-chosen" : ""}`}>
               {/* Imagen precargada (no diferida): el foco salta cada 300 ms y debe verse al instante. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {image ? <img src={image} alt="" decoding="async" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" /> : null}
+              {image ? <img src={image} alt="" decoding="async" draggable={false} onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" /> : null}
             </span>
           );
         })}
@@ -769,7 +791,7 @@ interface WrappedPlaylistTrackEntry {
 /* ====================== Edición 2026 (como el video) ====================== */
 
 type WrappedTone = "lime" | "coral" | "violet" | "cyan";
-type WrappedSceneKind = "thermal" | "waves" | "violet" | "photo" | "warp" | "dark";
+type WrappedSceneKind = "thermal" | "waves" | "violet" | "photo" | "warp" | "dark" | "lime" | "neon";
 
 interface WrappedSlideDef {
   id: string;
@@ -874,6 +896,14 @@ function WrappedScene({ scene, seed, photo, playing }: { scene: WrappedSceneKind
       {scene === "thermal" && <WrappedThermal seed={seed} playing={playing} />}
       {scene === "waves" && <WrappedWaves playing={playing} />}
       {scene === "violet" && <span className="w26-violet" />}
+      {scene === "lime" && <span className="w26-lime" />}
+      {scene === "neon" && (
+        <span className="w26-neon">
+          <span className="w26-neon__ring w26-neon__ring--a" />
+          <span className="w26-neon__ring w26-neon__ring--b" />
+          <span className="w26-neon__ring w26-neon__ring--c" />
+        </span>
+      )}
       {scene === "photo" && (
         <>
           {photo && <span className="w26-photo" style={{ backgroundImage: `url(${JSON.stringify(photo)})` }} />}
@@ -968,6 +998,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const artistDeckClickTimerRef = useRef<number | null>(null);
   const suppressArtistDeckClickRef = useRef(false);
   const albumCardPressRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const albumDragClickUntilRef = useRef(0);
   const suppressClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
   const closeRef = useRef(onClose);
@@ -1078,6 +1109,8 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
   const visibleArtistStats = visibleArtistCard ? artistStats.get(visibleArtistCard.name) ?? null : null;
   const [timeYearIndex, setTimeYearIndex] = useState(0);
   const [selfCard, setSelfCard] = useState(0);
+  const [albumCrateStep, setAlbumCrateStep] = useState(-1);
+  const [albumCrateDirection, setAlbumCrateDirection] = useState<1 | -1>(1);
 
   useEffect(() => {
     if (!artistProfileQuery) return;
@@ -1186,53 +1219,48 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
 
   const startAlbumCardDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.isPrimary === false || (event.pointerType === "mouse" && event.button !== 0)) return;
-    if (event.target instanceof Element && event.target.closest("[data-album-play]")) return;
     if (albumCardPressRef.current) return;
     albumCardPressRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-    event.currentTarget.classList.add("wrapped-album-spotlight--dragging");
-    if (typeof event.currentTarget.setPointerCapture === "function") {
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture is optional in test/browser fallbacks. */ }
-    }
   };
 
+  /** El disco sigue al dedo en horizontal mientras lo arrastras. */
   const moveAlbumCardDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = albumCardPressRef.current;
     if (!press || press.pointerId !== event.pointerId) return;
     const deltaX = event.clientX - press.x;
     const deltaY = event.clientY - press.y;
-    if (Math.abs(deltaX) > 12 || Math.abs(deltaY) > 12) press.moved = true;
-    if (Math.abs(deltaX) > Math.abs(deltaY) * 1.1) {
-      const offset = Math.max(-150, Math.min(150, deltaX));
-      event.currentTarget.style.setProperty("--wrapped-album-drag-x", `${offset}px`);
-      event.currentTarget.style.setProperty("--wrapped-album-drag-angle", `${offset * 0.04}deg`);
-      event.currentTarget.style.setProperty("--wrapped-album-drag-scale", `${1 - Math.min(0.025, Math.abs(offset) / 6000)}`);
+    if (!press.moved && Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      press.moved = true;
+      event.currentTarget.dataset.dragging = "true";
+      if (typeof event.currentTarget.setPointerCapture === "function") {
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Opcional en navegadores de prueba. */ }
+      }
     }
+    if (!press.moved) return;
+    const offset = Math.max(-170, Math.min(170, deltaX));
+    event.currentTarget.style.setProperty("--crate-drag-x", `${offset}px`);
+    event.currentTarget.style.setProperty("--crate-drag-r", `${(offset / 28).toFixed(2)}deg`);
   };
 
-  const finishAlbumCardDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+  /** Deslizar sobre la caja saca el siguiente disco (izquierda) o lo devuelve (derecha). */
+  const finishAlbumCardDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean, move: (direction: 1 | -1) => void) => {
     const press = albumCardPressRef.current;
     if (!press || press.pointerId !== event.pointerId) return;
     albumCardPressRef.current = null;
-    if (typeof event.currentTarget.releasePointerCapture === "function" && event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* It may already have been released by the browser. */ }
+    const element = event.currentTarget;
+    delete element.dataset.dragging;
+    element.style.setProperty("--crate-drag-x", "0px");
+    element.style.setProperty("--crate-drag-r", "0deg");
+    if (typeof element.releasePointerCapture === "function" && element.hasPointerCapture?.(event.pointerId)) {
+      try { element.releasePointerCapture(event.pointerId); } catch { /* Ya liberado. */ }
     }
-    event.currentTarget.classList.remove("wrapped-album-spotlight--dragging");
-    event.currentTarget.style.setProperty("--wrapped-album-drag-x", "0px");
-    event.currentTarget.style.setProperty("--wrapped-album-drag-angle", "0deg");
-    event.currentTarget.style.setProperty("--wrapped-album-drag-scale", "1");
     if (cancelled) return;
-
     const deltaX = event.clientX - press.x;
     const deltaY = event.clientY - press.y;
     if (Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
-      const direction = deltaX < 0 ? 1 : -1;
-      const rank = Number(event.currentTarget.dataset.albumRank);
-      const albumCount = Number(event.currentTarget.dataset.albumCount);
-      const hasAdjacentAlbum = direction > 0 ? rank > 1 : rank < albumCount;
-      if (hasAdjacentAlbum) {
-        setSlideMotion({ axis: "x", direction });
-        setSlide((current) => current + direction);
-      }
+      // Ignora el clic que el navegador genera al soltar un arrastre con ratón.
+      albumDragClickUntilRef.current = Date.now() + 400;
+      move(deltaX < 0 ? 1 : -1);
     }
   };
 
@@ -1627,7 +1655,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         tone: "coral",
         scene: rank === 1 ? "photo" : "thermal",
         photo: rank === 1 ? item.track.image : null,
-        phases: rank === 1 ? [0, 2400, 3700] : [0, 2400],
+        phases: rank === 1 ? [0, 1900, 3100] : [0, 1900],
         render: (phase) => phase === 0 ? (
           <WrappedSongScan images={scanImages} chosenImage={item.track.image} seed={rank * 13 + stats.uniqueTracks} />
         ) : (
@@ -1776,7 +1804,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
         id: "playlists",
         song: topN(2),
         tone: "lime",
-        scene: "thermal",
+        scene: "lime",
         render: () => (
           <WrappedPlaylistSelector
             items={topPlaylists}
@@ -1795,105 +1823,114 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     /* ---------- 9. Álbumes ---------- */
     if (topAlbum) {
       const rankedAlbums = stats.topAlbums.slice(0, 5);
-      list.push({
-        id: "album-count",
-        song: topAlbum.topTrack ?? topN(2),
-        tone: "violet",
-        scene: "thermal",
-        render: () => (
-          <div className="w26-center">
-            <div className="w26-crate" aria-hidden="true">
-              {rankedAlbums.map((album, index) => (
-                <span key={album.id} className="w26-crate__record" style={{ "--rec-i": index } as CSSProperties}>
-                  <Cover src={album.image} alt="" className="h-full w-full" rounded="rounded-none" />
-                </span>
-              ))}
-              <span className="w26-crate__front"><span className="w26-crate__vortex"><span>{annual ? periodLabel : String(new Date().getFullYear())}</span></span></span>
-            </div>
-            <h2 className="w26-title">Reprodujiste {stats.rankings.albums.length.toLocaleString("es-CO")} álbumes</h2>
-            <p className="w26-text w26-text--xs w26-fade-late">Explora tu biblioteca para encontrar tu número uno.</p>
-          </div>
-        ),
-      });
-      for (let albumIndex = rankedAlbums.length - 1; albumIndex >= 0; albumIndex--) {
-        const album = rankedAlbums[albumIndex];
-        const rank = albumIndex + 1;
-        const albumRanking = stats.rankings.albums.find((item) => item.id === album.id);
-        const mostPlayedTrack = albumRanking?.tracks.find((item) => item.track.key === album.topTrack?.key);
-        const albumTrackQueue = albumRanking?.tracks.map((item) => item.track) ?? [];
-        if (albumTrackQueue.length === 0 && album.topTrack) albumTrackQueue.push(album.topTrack);
-        const facts = albumFacts(periodEntries, album.name);
-        const albumFact = rank === 1 && facts.minutes > 0
+      const crateYear = annual ? periodLabel : String(new Date().getFullYear());
+      // Caja de discos: paso -1 = la caja; 0..n-1 = discos del n.º 5 al n.º 1.
+      const crateStep = Math.max(-1, Math.min(rankedAlbums.length - 1, albumCrateStep));
+      const crateAlbum = crateStep >= 0 ? rankedAlbums[rankedAlbums.length - 1 - crateStep] ?? null : null;
+      const crateRank = crateAlbum ? rankedAlbums.length - crateStep : 0;
+      let crateFact: string | null = null;
+      let crateNote: string | null = null;
+      if (crateAlbum) {
+        const facts = albumFacts(periodEntries, crateAlbum.name);
+        const ranking = stats.rankings.albums.find((item) => item.id === crateAlbum.id);
+        const topPlays = ranking?.tracks.find((item) => item.track.key === crateAlbum.topTrack?.key)?.plays;
+        crateNote = crateAlbum.topTrack
+          ? `${crateAlbum.topTrack.title} fue la canción que más escuchaste de este álbum${topPlays ? `, con ${topPlays.toLocaleString("es-CO")} reproducciones` : ""}.`
+          : null;
+        crateFact = crateRank === 1 && facts.minutes > 0
           ? `Lo escuchaste durante ${facts.minutes.toLocaleString("es-CO")} minutos.`
-          : rank % 2 === 0 && facts.peakDay
+          : crateRank % 2 === 0 && facts.peakDay
             ? `Pasaste la mayor parte del tiempo escuchando este álbum el ${new Date(facts.peakDay).toLocaleDateString("es-CO", { day: "numeric", month: "long" })}.`
             : annual && facts.months > 1
               ? `Reprodujiste este álbum en ${facts.months} meses diferentes.`
-              : facts.days > 1
-                ? `Volviste a este álbum ${facts.days} días distintos.`
-                : null;
-        const previousAlbum = rankedAlbums[albumIndex + 1] ?? null;
-        const nextAlbum = rankedAlbums[albumIndex - 1] ?? null;
-        list.push({
-          id: `top-album-${rank}`,
-          song: album.topTrack ?? topN(2),
-          tone: "violet",
-          scene: "thermal",
-          render: () => (
-            <div
-              data-testid="wrapped-album-card"
-              data-album-rank={rank}
-              data-album-count={rankedAlbums.length}
-              role="group"
-              aria-label={`Álbum TOP ${rank} de ${rankedAlbums.length}: ${album.name}. Desliza a la izquierda hacia el TOP 1 y a la derecha para volver.`}
-              className="wrapped-album-spotlight w26-center pointer-events-auto"
-              style={{
-                "--wrapped-album-drag-x": "0px",
-                "--wrapped-album-drag-angle": "0deg",
-                "--wrapped-album-drag-scale": "1",
-              } as CSSProperties}
-              onPointerDown={startAlbumCardDrag}
-              onPointerMove={moveAlbumCardDrag}
-              onPointerUp={finishAlbumCardDrag}
-              onPointerCancel={(event) => finishAlbumCardDrag(event, true)}
-            >
-              <div className="w26-album-stage">
-                {previousAlbum && <span className="w26-album-peek w26-album-peek--left" aria-hidden="true"><Cover src={previousAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" /></span>}
-                <Cover key={album.id} src={album.image} alt="" className="w26-cover w26-album-pull" rounded="rounded-none" />
-                {nextAlbum && <span className="w26-album-peek w26-album-peek--right" aria-hidden="true"><Cover src={nextAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" /></span>}
-              </div>
-              <p className="wrapped-slide-kicker w26-text w26-text--xs">Tu álbum n.º {rank}</p>
-              <h2 className="w26-title">{album.name}</h2>
-              <p className="w26-text w26-text--xs">{album.artist}</p>
-              {albumFact && <p className="w26-album-fact w26-text w26-text--xs w26-fade-late">{albumFact}</p>}
-              {album.topTrack && (
-                <p className="wrapped-album-spotlight__note w26-text w26-text--xs w26-fade-late">
-                  {album.topTrack.title} fue la canción que más escuchaste de este álbum{mostPlayedTrack ? `, con ${mostPlayedTrack.plays.toLocaleString("es-CO")} reproducciones` : ""}.
-                </p>
-              )}
-              <button
-                type="button"
-                data-wrapped-control="true"
-                data-album-play="true"
-                aria-label={`Reproducir álbum ${album.name}`}
-                disabled={albumTrackQueue.length === 0}
-                onClick={() => playWrappedTracks(albumTrackQueue, 0, "ranking")}
-                className="w26-pill w26-pill--ghost w26-pill--sm pointer-events-auto"
-              ><Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" /> Reproducir álbum</button>
-              <p className="w26-swipe-note">{rank > 1 ? "Desliza a la izquierda para acercarte al TOP 1" : rankedAlbums.length > 1 ? "Desliza a la derecha para volver al TOP 2" : "Tu álbum más escuchado"}</p>
-            </div>
-          ),
-        });
+              : crateNote;
       }
+      // Ciclo continuo, como en el video: caja → n.º 5 … n.º 1 → caja otra vez (y al revés).
+      const moveCrate = (direction: 1 | -1) => {
+        let target = crateStep + direction;
+        if (target > rankedAlbums.length - 1) target = -1;
+        if (target < -1) target = rankedAlbums.length - 1;
+        setAlbumCrateDirection(direction);
+        setAlbumCrateStep(target);
+      };
+      list.push({
+        id: "album-crate",
+        song: crateAlbum?.topTrack ?? topAlbum.topTrack ?? topN(2),
+        tone: "violet",
+        scene: "neon",
+        render: () => (
+          <div
+            data-testid="wrapped-album-card"
+            data-album-rank={crateRank}
+            data-album-count={rankedAlbums.length}
+            data-crate-direction={albumCrateDirection > 0 ? "forward" : "back"}
+            role="group"
+            aria-label={crateAlbum
+              ? `Álbum TOP ${crateRank} de ${rankedAlbums.length}: ${crateAlbum.name}. Desliza a la izquierda hacia el TOP 1 y a la derecha para volver.`
+              : `Caja con tus ${rankedAlbums.length} álbumes más escuchados. Desliza a la izquierda para explorar.`}
+            className="wrapped-album-spotlight w26-crate-slide pointer-events-auto"
+            onPointerDown={startAlbumCardDrag}
+            onPointerMove={moveAlbumCardDrag}
+            onPointerUp={(event) => finishAlbumCardDrag(event, false, moveCrate)}
+            onPointerCancel={(event) => finishAlbumCardDrag(event, true, moveCrate)}
+          >
+            <div className="w26-crate">
+              <span className="w26-crate__sleeve w26-crate__sleeve--3" aria-hidden="true" />
+              <span className="w26-crate__sleeve w26-crate__sleeve--2" aria-hidden="true" />
+              <span className="w26-crate__sleeve w26-crate__sleeve--1" aria-hidden="true" />
+              {crateAlbum ? (
+                <button
+                  key={crateAlbum.id}
+                  type="button"
+                  data-wrapped-control="true"
+                  aria-label={crateRank > 1 ? `Sacar el siguiente disco de la caja: TOP ${crateRank - 1}` : "Guardar los discos y volver a empezar"}
+                  onClick={() => { if (Date.now() >= albumDragClickUntilRef.current) moveCrate(1); }}
+                  className="w26-crate__record pointer-events-auto"
+                >
+                  <Cover src={crateAlbum.image} alt="" className="h-full w-full" rounded="rounded-none" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-wrapped-control="true"
+                  aria-label="Abrir la caja de discos"
+                  onClick={() => { if (Date.now() >= albumDragClickUntilRef.current) moveCrate(1); }}
+                  className="w26-crate__front pointer-events-auto"
+                >
+                  <span className="w26-crate__vortex"><span>{crateYear}</span></span>
+                </button>
+              )}
+            </div>
+            <div className="w26-crate__nav" aria-label="Explorar la caja de discos">
+              <button type="button" data-wrapped-control="true" aria-label="Disco anterior" onClick={() => moveCrate(-1)} className="pointer-events-auto"><ChevronLeft aria-hidden="true" /></button>
+              <span>Desliza para explorar</span>
+              <button type="button" data-wrapped-control="true" aria-label="Disco siguiente" onClick={() => moveCrate(1)} className="pointer-events-auto"><ChevronRight aria-hidden="true" /></button>
+            </div>
+            {crateAlbum ? (
+              <div key={`copy-${crateAlbum.id}`} className="w26-crate__copy">
+                <p className="wrapped-slide-kicker w26-text w26-text--xs">{crateRank === 1 ? "Tu top álbum" : `Tu álbum n.º ${crateRank}`}</p>
+                <h2 className="w26-title">{crateAlbum.name}</h2>
+                <p className="w26-text w26-text--xs">{crateAlbum.artist}</p>
+                {crateFact && <p className="wrapped-album-spotlight__note w26-text w26-text--xs">{crateFact}{crateFact !== crateNote && crateNote ? <span className="sr-only"> {crateNote}</span> : null}</p>}
+              </div>
+            ) : (
+              <div className="w26-crate__copy">
+                <h2 className="w26-title">Reprodujiste {stats.rankings.albums.length.toLocaleString("es-CO")} álbumes</h2>
+                <p className="w26-text w26-text--xs">Explora tu biblioteca para encontrar tu número uno.</p>
+              </div>
+            )}
+          </div>
+        ),
+      });
       list.push({
         id: "albums",
         song: topAlbum.topTrack ?? topN(2),
         tone: "violet",
-        scene: "thermal",
+        scene: "neon",
         render: () => (
           <div className="wrapped-story-ranking w26-list-wrap">
             <p className="wrapped-slide-kicker w26-heading">Tus top álbumes</p>
-            <div className="w26-collage w26-collage--scatter" aria-hidden="true">
+            <div className="w26-pile" aria-hidden="true">
               {rankedAlbums.map((album, index) => (
                 <span key={album.id} style={{ "--tile-i": index } as CSSProperties}>
                   <Cover src={album.image} alt="" className="h-full w-full" rounded="rounded-none" />
@@ -2310,6 +2347,8 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     partyBusy,
     partyLink,
     selfCard,
+    albumCrateStep,
+    albumCrateDirection,
   ]);
 
   const last = slides.length - 1;
@@ -2382,7 +2421,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       const name = topArtistItem.name.toLocaleLowerCase("es");
       return { title: topArtistItem.name, build: () => listeningReceipt(periodEntries, (track) => track.artists.some((artist) => artist.name.toLocaleLowerCase("es") === name), topArtistItem.name, "Tu artista n.º 1", topArtistItem.plays) };
     }
-    if ((id === "albums" || id.startsWith("top-album")) && topAlbumItem) {
+    if ((id === "albums" || id === "album-crate") && topAlbumItem) {
       const albumName = topAlbumItem.name;
       return { title: albumName, build: () => listeningReceipt(periodEntries, (track) => track.album?.name === albumName, albumName, topAlbumItem.artist, topAlbumItem.plays) };
     }
@@ -2533,7 +2572,6 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     const moved = press.moved || Math.abs(deltaX) > 14 || Math.abs(deltaY) > 14;
     if (!moved) return;
     const horizontalSwipe = Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15;
-    const horizontalAlbumSwipe = active.id.startsWith("top-album-") && horizontalSwipe;
     const horizontalPlaylistSwipe = active.id === "playlists" && horizontalSwipe;
     if (horizontalPlaylistSwipe) {
       suppressNextClick();
@@ -2541,7 +2579,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       setPlaylistPickerIndex((current) => Math.max(-1, Math.min(playlistCount - 1, current + (deltaX < 0 ? 1 : -1))));
       return;
     }
-    if (horizontalAlbumSwipe || horizontalSwipe) return;
+    if (horizontalSwipe) return;
     if (Math.abs(deltaY) > 48) {
       suppressNextClick();
       // Match the requested story navigation: up advances; down returns.
