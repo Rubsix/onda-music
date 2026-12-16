@@ -1,5 +1,7 @@
 package app.onda.music;
 
+import androidx.media3.common.util.UnstableApi;
+
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -10,6 +12,7 @@ import android.os.Build;
 import java.util.Calendar;
 
 /** Laboratorio · despertador con una canción y el saludo de DJ Livi. */
+@UnstableApi
 final class LabAlarm {
     static final String ACTION_FIRE = "app.onda.music.action.LAB_ALARM_FIRE";
     static final String ACTION_STOP = "app.onda.music.action.LAB_ALARM_STOP";

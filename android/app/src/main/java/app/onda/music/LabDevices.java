@@ -1,5 +1,7 @@
 package app.onda.music;
 
+import androidx.media3.common.util.UnstableApi;
+
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -26,6 +28,7 @@ import java.util.Locale;
  * Bluetooth: AudioManager informa los dispositivos de salida), ONDA ofrece seguir
  * donde ibas o, si es un dispositivo marcado como carro, un mix para manejar.
  */
+@UnstableApi
 final class LabDevices {
     static final String CHANNEL = "onda_lab";
     static final String ACTION_RESUME = "app.onda.music.action.LAB_DEVICE_RESUME";

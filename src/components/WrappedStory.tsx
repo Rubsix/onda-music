@@ -11,6 +11,7 @@ import { publicWebUrl } from "@/lib/public-web";
 import { buildPartyQuestions } from "@/lib/wrapped-party";
 import { ArrowDown, ArrowLeft, AudioLines, Binoculars, Headphones, Cherry, ChevronDown, ChevronLeft, ChevronRight, Clover, Dices, FlaskRound, Gem, Hand, Heart, Loader2, ListMusic, LockKeyhole, Music2, PartyPopper, Play, Receipt, Share2, Sparkle, Volume2, VolumeX, X } from "lucide-react";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
+import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 import { sp, spAllFast } from "@/lib/api";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { isAnnualWrappedAvailable, type AnnualWrappedStats } from "@/lib/annual-wrapped";
@@ -1452,16 +1453,34 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
     if (tracks.length === 0 || wrappedPlaylistSaveInFlightRef.current || wrappedPlaylistSavedRef.current) return;
     wrappedPlaylistSaveInFlightRef.current = true;
     setSavingWrappedPlaylist(true);
+    const name = `ONDA Wrapped ${periodLabel} · TOP ${tracks.length}`;
+    const description = `Tus canciones más escuchadas en ${periodLabel}, guardadas desde ONDA Wrapped.`;
+    const cover = tracks.find((track) => track.image)?.image ?? null;
     try {
-      const playlistId = await createPlaylist(
-        `ONDA Wrapped ${periodLabel} · TOP ${tracks.length}`,
-        `Tus canciones más escuchadas en ${periodLabel}, guardadas desde ONDA Wrapped.`,
-        tracks.find((track) => track.image)?.image ?? null,
-      );
+      // Con canciones de YouTube la playlist no puede vivir en Spotify: antes se creaba
+      // allí, se rechazaban las canciones y quedaba vacía. Ahora va solo a ONDA.
+      const localOnly = tracksRequireLocalOnlyPlaylist(tracks);
+      let playlistId: string;
+      try {
+        playlistId = await createPlaylist(name, description, cover, localOnly ? { localOnly: true } : undefined);
+      } catch (error) {
+        if (localOnly) throw error;
+        playlistId = await createPlaylist(name, `${description} Guardada solo en ONDA.`, cover, { localOnly: true });
+      }
+      let syncWarning = "";
+      try {
+        await addTracksToPlaylist(playlistId, tracks);
+      } catch (error) {
+        const saved = getLocalPlaylistById(playlistId);
+        const allSaved = tracks.every((track) => saved?.tracks.some((item) => item.key === track.key));
+        if (!allSaved) throw error;
+        syncWarning = " (Spotify no terminó de sincronizarla; está completa en ONDA.)";
+      }
+      const saved = getLocalPlaylistById(playlistId);
+      if (!saved || saved.tracks.length === 0) throw new Error("La playlist quedó sin canciones. Inténtalo de nuevo.");
       wrappedPlaylistSavedRef.current = true;
       setSavedWrappedPlaylist(playlistId);
-      await addTracksToPlaylist(playlistId, tracks);
-      toast(`Tu TOP ${tracks.length} de Wrapped quedó guardado en «Mis playlists».`);
+      toast(`Tu TOP ${saved.tracks.length} de Wrapped quedó guardado en «Mis playlists».${syncWarning}`);
     } catch (error) {
       toast((error as Error).message || "No se pudo guardar la playlist de Wrapped.");
     } finally {

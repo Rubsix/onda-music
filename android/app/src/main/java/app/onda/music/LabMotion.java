@@ -1,5 +1,7 @@
 package app.onda.music;
 
+import androidx.media3.common.util.UnstableApi;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.hardware.Sensor;
@@ -19,6 +21,7 @@ import java.util.ArrayDeque;
  *  - modo correr: cuenta pasos por minuto y los avisa a la app.
  * Solo escucha el sensor mientras el servicio de música existe y hay algo activado.
  */
+@UnstableApi
 final class LabMotion implements SensorEventListener {
     interface Listener {
         void onCadence(int stepsPerMinute);

@@ -13,8 +13,10 @@ const { playerMock, useAndroidBackMock, playlistMock, spotifyApiMock, appMock, i
   cachedHighlightMock: vi.fn(),
   resolveHighlightMock: vi.fn(),
   playlistMock: {
-    createPlaylist: vi.fn(async () => "wrapped-playlist"),
-    addTracksToPlaylist: vi.fn(async () => undefined),
+    createPlaylist: vi.fn(async (..._args: unknown[]) => "wrapped-playlist"),
+    addTracksToPlaylist: vi.fn(async (_id: string, _tracks: { key: string }[]): Promise<void> => undefined),
+    /** Lo que quedó guardado de verdad (lo lee getLocalPlaylistById). */
+    saved: new Map<string, { tracks: { key: string }[] }>(),
   },
   playerMock: {
     play: vi.fn(),
@@ -57,7 +59,7 @@ vi.mock("@/lib/artist-genres", () => ({
 vi.mock("@/hooks/player", () => ({ usePlayerControls: () => playerMock }));
 vi.mock("@/lib/api", () => ({ sp: spotifyApiMock, spAllFast: vi.fn(async () => []) }));
 vi.mock("@/hooks/useLocalPlaylists", () => ({
-  getLocalPlaylistById: vi.fn(() => null),
+  getLocalPlaylistById: vi.fn((id: string) => playlistMock.saved.get(id) ?? null),
   useLocalPlaylists: () => playlistMock,
 }));
 
@@ -210,7 +212,10 @@ describe("WrappedStory interaction and global playback", () => {
     });
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     playlistMock.createPlaylist.mockReset().mockResolvedValue("wrapped-playlist");
-    playlistMock.addTracksToPlaylist.mockReset().mockResolvedValue(undefined);
+    playlistMock.saved.clear();
+    playlistMock.addTracksToPlaylist.mockReset().mockImplementation(async (id: string, tracks: { key: string }[]) => {
+      playlistMock.saved.set(id, { tracks: [...tracks] });
+    });
     spotifyApiMock.mockReset().mockResolvedValue({ artists: [] });
     cachedHighlightMock.mockReset().mockReturnValue(null);
     resolveHighlightMock.mockReset().mockResolvedValue(null);
@@ -841,9 +846,47 @@ describe("WrappedStory interaction and global playback", () => {
     });
 
     expect(playlistMock.createPlaylist).toHaveBeenCalledOnce();
-    expect(playlistMock.createPlaylist).toHaveBeenCalledWith(expect.stringContaining("TOP 30"), expect.any(String), null);
+    expect(playlistMock.createPlaylist).toHaveBeenCalledWith(expect.stringContaining("TOP 30"), expect.any(String), null, undefined);
     expect(playlistMock.addTracksToPlaylist).toHaveBeenCalledWith("wrapped-playlist", top30Tracks);
     expect(document.body.textContent).toContain("Guardado en Mis playlists");
+  });
+
+  it("with a YouTube song the Wrapped playlist is saved in ONDA with its songs instead of an empty Spotify copy", async () => {
+    const withYouTube = top30Tracks.map((item, index) => (index === 4 ? { ...item, uri: null, spotifyId: null, key: "yt:abc123" } as unknown as Track : item));
+    const youtubeStats = { ...top30Stats, queueTracks: withYouTube };
+    await act(async () => root.render(<WrappedStory stats={youtubeStats} onClose={vi.fn()} />));
+    const nextButton = () => [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Siguiente")) ?? null;
+    let guard = 0;
+    while (!document.body.querySelector('button[aria-label^="Escuchar mi TOP 30"]') && guard < 20) {
+      await act(async () => click(nextButton()));
+      guard += 1;
+    }
+    const saveButton = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Guardar playlist"));
+    await act(async () => {
+      click(saveButton ?? null);
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    });
+    expect(playlistMock.createPlaylist).toHaveBeenCalledWith(expect.stringContaining("TOP 30"), expect.any(String), null, { localOnly: true });
+    expect(playlistMock.saved.get("wrapped-playlist")?.tracks).toHaveLength(30);
+    expect(document.body.textContent).toContain("Guardado en Mis playlists");
+  });
+
+  it("an empty Wrapped playlist is reported instead of shown as saved", async () => {
+    playlistMock.addTracksToPlaylist.mockReset().mockResolvedValue(undefined);
+    await act(async () => root.render(<WrappedStory stats={top30Stats} onClose={vi.fn()} />));
+    const nextButton = () => [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Siguiente")) ?? null;
+    let guard = 0;
+    while (!document.body.querySelector('button[aria-label^="Escuchar mi TOP 30"]') && guard < 20) {
+      await act(async () => click(nextButton()));
+      guard += 1;
+    }
+    const saveButton = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Guardar playlist"));
+    await act(async () => {
+      click(saveButton ?? null);
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    });
+    expect(document.body.textContent).not.toContain("Guardado en Mis playlists");
+    expect(document.body.textContent).toContain("Guardar playlist");
   });
 
   it("keeps the slide soundtrack in the global player when X closes the story", async () => {

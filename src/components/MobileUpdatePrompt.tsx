@@ -2,26 +2,42 @@
 
 import { App } from "@capacitor/app";
 import { Network } from "@capacitor/network";
-import { Download, Loader2, PackageCheck, Sparkles, X } from "lucide-react";
+import { ChevronDown, Download, Loader2, PackageCheck, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { isAndroid, Onda } from "@/lib/native";
 import { parseReleaseNotes, rememberPendingReleaseNotes, takeReleaseNotesFor, type PendingReleaseNotes } from "@/lib/release-notes";
 
-/** Novedades en lista: resumen en negrita y cada cambio con su viñeta. */
+/** Cambios visibles antes de «Ver todas»: el aviso no debe llenar la pantalla. */
+export const RELEASE_NOTES_PREVIEW = 3;
+
+/**
+ * Novedades en lista: resumen en negrita y cada cambio con su viñeta. Muestra
+ * los primeros y se despliega el resto; la lista se desplaza dentro del aviso.
+ */
 function ReleaseNotesList({ notes }: { notes: string }) {
   const { title, items } = parseReleaseNotes(notes);
+  const [expanded, setExpanded] = useState(false);
   if (!title && items.length === 0) return null;
+  const hidden = Math.max(0, items.length - RELEASE_NOTES_PREVIEW);
+  const shown = expanded ? items : items.slice(0, RELEASE_NOTES_PREVIEW);
   return (
-    <div className="mt-4">
+    <div className="mt-3 flex min-h-0 flex-col">
       {title && <p className="text-sm font-bold text-white">{title}</p>}
       {items.length > 0 && (
-        <ul className="mt-2 space-y-2 text-sm leading-relaxed text-sub">
-          {items.map((item, index) => (
-            <li key={index} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-green" /><span>{item}</span></li>
+        <ul data-release-notes className="mt-2 min-h-0 space-y-1.5 overflow-y-auto overscroll-contain pr-1 text-[13px] leading-snug text-sub">
+          {shown.map((item, index) => (
+            <li key={index} className="flex gap-2"><span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-green" /><span>{item}</span></li>
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}
+          className="mt-2 inline-flex items-center gap-1 self-start rounded-full px-2 py-1 text-xs font-bold text-green hover:bg-white/5">
+          {expanded ? "Ver menos" : `Ver todas (${hidden} más)`}
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
+        </button>
       )}
     </div>
   );
@@ -241,17 +257,17 @@ export default function MobileUpdatePrompt() {
   };
 
   if (!update && whatsNew) {
-    return <div className="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-xl" onClick={() => setWhatsNew(null)}>
-      <section role="dialog" aria-modal="true" aria-labelledby="whats-new-title" className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 text-green"><Sparkles className="h-6 w-6" /></span>
+    return <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/85 px-4 py-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl" onClick={() => setWhatsNew(null)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="whats-new-title" className="flex max-h-[min(34rem,calc(100dvh-2rem))] w-full max-w-sm flex-col rounded-3xl border border-white/10 bg-panel p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex shrink-0 items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-green/15 text-green"><Sparkles className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA se actualizó</p>
-            <h2 id="whats-new-title" className="mt-1 text-xl font-extrabold">Novedades de la versión {whatsNew.versionName}</h2>
+            <h2 id="whats-new-title" className="mt-0.5 text-lg font-extrabold leading-tight">Novedades de la versión {whatsNew.versionName}</h2>
           </div>
         </div>
         <ReleaseNotesList notes={whatsNew.notes} />
-        <button type="button" onClick={() => setWhatsNew(null)} className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-green text-sm font-extrabold text-black">¡Entendido!</button>
+        <button type="button" onClick={() => setWhatsNew(null)} className="mt-4 inline-flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-green text-sm font-extrabold text-black">¡Entendido!</button>
       </section>
     </div>;
   }
@@ -271,19 +287,20 @@ export default function MobileUpdatePrompt() {
     ? `${progress.progress}%`
     : `${Math.max(0, Math.round(progress.downloadedBytes / 1024 / 1024))} MB descargados`;
 
-  return <div className="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto bg-black/85 px-4 py-8 backdrop-blur-xl">
-    <section role="dialog" aria-modal="true" aria-labelledby="android-update-title" className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl">
-      <div className="flex items-start gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-green/15 text-green"><PackageCheck className="h-6 w-6" /></span>
+  return <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/85 px-4 py-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
+    <section role="dialog" aria-modal="true" aria-labelledby="android-update-title" className="flex max-h-[min(36rem,calc(100dvh-2rem))] w-full max-w-sm flex-col rounded-3xl border border-white/10 bg-panel p-5 shadow-2xl">
+      <div className="flex shrink-0 items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-green/15 text-green"><PackageCheck className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA · Actualización</p>
-          <h2 id="android-update-title" className="mt-1 text-xl font-extrabold">Versión {update.versionName} disponible</h2>
+          <h2 id="android-update-title" className="mt-0.5 text-lg font-extrabold leading-tight">Versión {update.versionName} disponible</h2>
         </div>
         <button type="button" disabled={phase === "downloading"} onClick={dismiss} aria-label="Más tarde" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X className="h-5 w-5" /></button>
       </div>
 
       {update.notes && <ReleaseNotesList notes={update.notes} />}
-      {phase === "downloading" && <div className="mt-5" role="status" aria-live="polite">
+      <div className="shrink-0">
+      {phase === "downloading" && <div className="mt-4" role="status" aria-live="polite">
         <div className="mb-2 flex justify-between text-xs text-sub"><span>Descargando y verificando el APK</span><span>{progressLabel}</span></div>
         {progress.progress >= 0
           ? <progress className="h-2 w-full accent-green" max={100} value={progress.progress} aria-label="Progreso de descarga" />
@@ -293,14 +310,15 @@ export default function MobileUpdatePrompt() {
       {phase === "permission" && <p className="mt-4 rounded-xl bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-100" role="status">Android abrió el ajuste para permitir que ONDA solicite actualizaciones. Actívalo, vuelve a la app y pulsa «Instalar actualización» otra vez.</p>}
       {phase === "installing" && <p className="mt-4 rounded-xl bg-green/10 p-3 text-xs leading-relaxed text-green" role="status">Se abrió el instalador del sistema. Confirma allí si quieres actualizar ONDA.</p>}
       {error && <p className="mt-4 rounded-xl bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-100" role="alert">{error}</p>}
-      <p className="mt-4 text-[11px] leading-relaxed text-sub">La descarga permanece dentro de ONDA y se verifica (SHA-256 y firma) antes de instalar. Tras la primera actualización desde la app, Android 12+ permite que las siguientes se instalen solas.</p>
+      <p className="mt-3 text-[11px] leading-snug text-sub/80">Se descarga dentro de ONDA y se verifica su firma antes de instalar.</p>
 
-      {phase === "ready" || phase === "permission" || phase === "installing" ? <button type="button" disabled={phase === "installing"} onClick={() => { void install(); }} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black disabled:opacity-50">
+      {phase === "ready" || phase === "permission" || phase === "installing" ? <button type="button" disabled={phase === "installing"} onClick={() => { void install(); }} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black disabled:opacity-50">
         {phase === "installing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}{phase === "installing" ? "Abriendo instalador…" : "Instalar actualización"}
-      </button> : <button type="button" disabled={phase === "downloading"} onClick={() => { void download(); }} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black disabled:opacity-50">
+      </button> : <button type="button" disabled={phase === "downloading"} onClick={() => { void download(); }} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black disabled:opacity-50">
         {phase === "downloading" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{phase === "downloading" ? "Descargando actualización…" : "Descargar actualización"}
       </button>}
-      {phase !== "downloading" && <button type="button" onClick={dismiss} className="mt-2 w-full rounded-full px-3 py-2 text-xs font-bold text-sub hover:bg-white/5">Más tarde</button>}
+      {phase !== "downloading" && <button type="button" onClick={dismiss} className="mt-1 w-full rounded-full px-3 py-2 text-xs font-bold text-sub hover:bg-white/5">Más tarde</button>}
+      </div>
     </section>
   </div>;
 }
