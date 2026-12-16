@@ -255,6 +255,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        LabDevices.register(this);
+        handler.post(() -> LabMotion.get(this).refresh());
         DataSaver.init(this); // el ahorro de datos se lee de preferencias aunque la UI no esté abierta
         prefs = getSharedPreferences("onda-player", MODE_PRIVATE);
         // La cola (hasta 10.000 canciones en JSON) vive en su propio archivo: SharedPreferences
@@ -2547,6 +2549,10 @@ public final class OndaPlaybackService extends MediaLibraryService {
     /** Botones del widget de pantalla de inicio: anterior / reproducir-pausar / siguiente. */
     @Override public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        if (action != null && action.startsWith("app.onda.music.action.LAB_")) {
+            handleLabAction(action);
+            return START_NOT_STICKY;
+        }
         if (action != null && action.startsWith("app.onda.music.action.WIDGET_")) {
             if (player != null) {
                 if (OndaWidgetProvider.ACTION_PREV.equals(action)) player.seekToPrevious();
@@ -2561,6 +2567,108 @@ public final class OndaPlaybackService extends MediaLibraryService {
         }
         return super.onStartCommand(intent, flags, startId);
     }
+    /* ---------------- Laboratorio (ONDA Test) ---------------- */
+    boolean labIsPlaying() { return player != null && player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_IDLE && player.getPlaybackState() != Player.STATE_ENDED; }
+    boolean labHasQueue() { return player != null && !queue.isEmpty(); }
+    private int labAlarmGeneration;
+    private LiviNativeTts labTts;
+
+    private android.app.Notification labNotification(String title, String text, boolean alarm) {
+        LabDevices.ensureChannel(this);
+        android.app.PendingIntent open = android.app.PendingIntent.getActivity(this, 4_720,
+                new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        androidx.core.app.NotificationCompat.Builder builder = new androidx.core.app.NotificationCompat.Builder(this, LabDevices.CHANNEL)
+                .setSmallIcon(R.drawable.ic_onda_notification).setContentTitle(title).setContentText(text)
+                .setContentIntent(open).setOnlyAlertOnce(true)
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH);
+        if (alarm) {
+            builder.setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM).setOngoing(true)
+                    .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Apagar", LabAlarm.serviceAction(this, LabAlarm.ACTION_STOP, 4_721))
+                    .addAction(android.R.drawable.ic_popup_reminder, "9 min más", LabAlarm.serviceAction(this, LabAlarm.ACTION_SNOOZE, 4_722));
+        }
+        return builder.build();
+    }
+
+    /** Un servicio arrancado desde una alarma o un aviso debe mostrarse en primer plano enseguida. */
+    private void labForeground(int id, android.app.Notification notification) {
+        try {
+            androidx.core.app.ServiceCompat.startForeground(this, id, notification,
+                    android.os.Build.VERSION.SDK_INT >= 29 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0);
+        } catch (RuntimeException ignored) { /* ya estaba en primer plano */ }
+    }
+
+    private void handleLabAction(String action) {
+        androidx.core.app.NotificationManagerCompat notifications = androidx.core.app.NotificationManagerCompat.from(this);
+        switch (action) {
+            case LabAlarm.ACTION_FIRE: labAlarmFire(); break;
+            case LabAlarm.ACTION_STOP:
+            case LabAlarm.ACTION_SNOOZE: {
+                // Llegó por startForegroundService: hay que pasar a primer plano antes de soltarlo.
+                labForeground(LabAlarm.NOTIFICATION_ID, labNotification("ONDA", "Apagando el despertador…", false));
+                labAlarmGeneration++;
+                if (labTts != null) labTts.stop();
+                if (player != null) control("pause", 0);
+                setTransientGain(1.0);
+                if (LabAlarm.ACTION_SNOOZE.equals(action)) LabAlarm.snooze(this, 9);
+                androidx.core.app.ServiceCompat.stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);
+                notifications.cancel(LabAlarm.NOTIFICATION_ID);
+                break;
+            }
+            case LabDevices.ACTION_RESUME:
+            case LabDevices.ACTION_DRIVE: {
+                notifications.cancel(LabDevices.NOTIFICATION_ID);
+                labForeground(LabDevices.NOTIFICATION_ID + 1, labNotification("ONDA", "Preparando tu música…", false));
+                boolean started = false;
+                try {
+                    SharedPreferences devicePrefs = LabDevices.prefs(this);
+                    if (LabDevices.ACTION_DRIVE.equals(action)) {
+                        JSONArray tracks = new JSONArray(devicePrefs.getString("driveTracks", "[]"));
+                        if (tracks.length() > 0) { setQueue(tracks, 0, 0, true, devicePrefs.getString("backend", ""), "lab:drive"); started = true; }
+                    }
+                    if (!started && labHasQueue()) { control("play", 0); started = true; }
+                } catch (Exception ignored) { /* sin cola guardada */ }
+                if (!started) androidx.core.app.ServiceCompat.stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);
+                // Cuando Media3 ya muestra su notificación, quitar el aviso temporal.
+                handler.postDelayed(() -> notifications.cancel(LabDevices.NOTIFICATION_ID + 1), 8_000);
+                break;
+            }
+            default: break;
+        }
+    }
+
+    /** Despertador: arranca bajito y sube en 45 s; a los 25 s Livi saluda. */
+    private void labAlarmFire() {
+        SharedPreferences alarm = LabAlarm.prefs(this);
+        String time = new java.text.SimpleDateFormat("h:mm", new java.util.Locale("es")).format(new java.util.Date());
+        labForeground(LabAlarm.NOTIFICATION_ID, labNotification("Despertador ONDA · " + time, "Buenos días. Toca «Apagar» o «9 min más».", true));
+        final int generation = ++labAlarmGeneration;
+        setTransientGain(0.08);
+        try {
+            JSONArray tracks = new JSONArray(alarm.getString("tracks", "[]"));
+            if (tracks.length() > 0) setQueue(tracks, 0, 0, true, alarm.getString("backend", ""), "lab:alarm");
+            else if (labHasQueue()) control("play", 0);
+        } catch (Exception error) {
+            if (labHasQueue()) control("play", 0);
+        }
+        final int steps = 30;
+        for (int i = 1; i <= steps; i++) {
+            final float gain = 0.08f + 0.92f * i / steps;
+            handler.postDelayed(() -> { if (generation == labAlarmGeneration) setTransientGain(gain); }, i * 1_500L);
+        }
+        final String greeting = alarm.getString("greeting", "");
+        handler.postDelayed(() -> {
+            if (generation != labAlarmGeneration) return;
+            String day = new java.text.SimpleDateFormat("EEEE d 'de' MMMM", new java.util.Locale("es")).format(new java.util.Date());
+            String hour = new java.text.SimpleDateFormat("h:mm", new java.util.Locale("es")).format(new java.util.Date());
+            String text = "Buenos días. Son las " + hour + ", " + day + ". " + greeting;
+            if (labTts == null) labTts = new LiviNativeTts(this);
+            setTransientGain(0.3);
+            labTts.speak(text.trim(), "", ok -> handler.post(() -> { if (generation == labAlarmGeneration) setTransientGain(1.0); }));
+        }, 25_000);
+        LabAlarm.afterFire(this);
+    }
+
     @Override public void onUpdateNotification(@NonNull MediaSession mediaSession, boolean startInForegroundRequired) {
         // A Jam is an active, user-started media session even while its current track is paused.
         // Let Media3 keep the same ongoing media notification/service foreground in that state.
@@ -2581,6 +2689,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         if (player != null) player.release();
         if (secondary != null) secondary.release();
         player = null; secondary = null; instance = null;
+        LabMotion.get(this).refresh();
         super.onDestroy();
     }
 }

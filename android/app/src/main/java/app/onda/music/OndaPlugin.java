@@ -91,6 +91,10 @@ public final class OndaPlugin extends Plugin {
     private final java.util.concurrent.atomic.AtomicBoolean downloadEventPending = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicLong downloadEventVersion = new java.util.concurrent.atomic.AtomicLong();
     @Override public void load() {
+        LabMotion.listener = new LabMotion.Listener() {
+            @Override public void onCadence(int stepsPerMinute) { notifyListeners("labCadence", new JSObject().put("spm", stepsPerMinute)); }
+            @Override public void onGesture(String name) { notifyListeners("labGesture", new JSObject().put("name", name)); }
+        };
         secure = new SecureSessionStore(getContext());
         SpotifyLoginActivity.clearAuthData(null);
         downloadPrefs = DownloadStore.prefs(getContext());
@@ -459,6 +463,54 @@ public final class OndaPlugin extends Plugin {
             out.put("songs", AudioCache.completeSongs(getContext()));
             call.resolve(out);
         }, "onda-cache-info").start();
+    }
+    /* ---------------- Laboratorio (ONDA Test) ---------------- */
+    @PluginMethod public void labAmbient(PluginCall call) {
+        String action = call.getString("action", "start");
+        float volume = (float) (double) call.getDouble("volume", 0.5);
+        if ("stop".equals(action)) LabAmbient.stop(call.getInt("fadeOutMs", 3_000));
+        else if ("volume".equals(action)) LabAmbient.setVolume(volume, call.getInt("rampMs", 800));
+        else LabAmbient.start(call.getString("kind", "lluvia"), volume, call.getInt("fadeInMs", 4_000),
+                    Math.max(0, call.getInt("durationMin", 0)) * 60_000L, call.getInt("fadeOutMs", 5 * 60_000));
+        call.resolve(new JSObject().put("running", LabAmbient.isRunning()).put("kind", LabAmbient.kind()));
+    }
+    @PluginMethod public void labMotion(PluginCall call) {
+        LabMotion motion = LabMotion.get(getContext());
+        if (call.hasOption("shake") || call.hasOption("flip") || call.hasOption("running")) {
+            motion.configure(call.getBoolean("shake", motion.shake()), call.getBoolean("flip", motion.flip()), call.getBoolean("running", motion.running()));
+        }
+        call.resolve(new JSObject().put("shake", motion.shake()).put("flip", motion.flip()).put("running", motion.running()));
+    }
+    @PluginMethod public void labAlarm(PluginCall call) {
+        String action = call.getString("action", "get");
+        if ("set".equals(action)) {
+            JSArray tracks = call.getArray("tracks", new JSArray());
+            LabAlarm.set(getContext(), call.getInt("hour", 7), call.getInt("minute", 0), call.getBoolean("repeat", false),
+                    tracks.toString(), call.getString("backend", ""), call.getString("greeting", ""));
+        } else if ("cancel".equals(action)) LabAlarm.cancel(getContext());
+        else if ("test".equals(action)) {
+            Intent intent = new Intent(getContext(), LabAlarmReceiver.class).setAction(LabAlarm.ACTION_FIRE);
+            getContext().sendBroadcast(intent);
+        }
+        android.content.SharedPreferences prefs = LabAlarm.prefs(getContext());
+        call.resolve(new JSObject().put("enabled", prefs.getBoolean("enabled", false)).put("at", prefs.getLong("at", 0))
+                .put("hour", prefs.getInt("hour", 7)).put("minute", prefs.getInt("minute", 0)).put("repeat", prefs.getBoolean("repeat", false)));
+    }
+    @PluginMethod public void labDevices(PluginCall call) {
+        android.content.SharedPreferences prefs = LabDevices.prefs(getContext());
+        android.content.SharedPreferences.Editor edit = prefs.edit();
+        if (call.hasOption("enabled")) edit.putBoolean("enabled", Boolean.TRUE.equals(call.getBoolean("enabled", false)));
+        if (call.hasOption("cars")) edit.putString("cars", call.getArray("cars", new JSArray()).toString());
+        if (call.hasOption("driveTracks")) edit.putString("driveTracks", call.getArray("driveTracks", new JSArray()).toString());
+        if (call.hasOption("backend")) edit.putString("backend", call.getString("backend", ""));
+        edit.apply();
+        LabDevices.register(getContext());
+        JSArray cars;
+        try { cars = new JSArray(prefs.getString("cars", "[]")); } catch (Exception error) { cars = new JSArray(); }
+        JSArray connected;
+        try { connected = new JSArray(LabDevices.connected(getContext()).toString()); } catch (Exception error) { connected = new JSArray(); }
+        call.resolve(new JSObject().put("enabled", prefs.getBoolean("enabled", false)).put("cars", cars).put("connected", connected)
+                .put("hasDriveMix", prefs.getString("driveTracks", "").length() > 2));
     }
     @PluginMethod public void setAudioCacheLimit(PluginCall call) {
         int mb = call.getInt("mb", AudioCache.DEFAULT_LIMIT_MB);

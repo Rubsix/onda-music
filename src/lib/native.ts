@@ -175,6 +175,13 @@ export interface OndaPlugin {
   addListener(event: "playerState", listener: (state: Partial<NativePlayerState>) => void): Promise<PluginListenerHandle>;
   addListener(event: "downloadsChanged", listener: (data: { downloads: NativeDownload[] }) => void): Promise<PluginListenerHandle>;
   addListener(event: "notificationActionsChanged", listener: (data: { actions: NativeNotificationAction[] }) => void): Promise<PluginListenerHandle>;
+  /* Laboratorio (solo ONDA Test). */
+  labAmbient(options: { action: "start" | "volume" | "stop"; kind?: string; volume?: number; fadeInMs?: number; durationMin?: number; fadeOutMs?: number; rampMs?: number }): Promise<{ running: boolean; kind: string }>;
+  labMotion(options: { shake?: boolean; flip?: boolean; running?: boolean }): Promise<{ shake: boolean; flip: boolean; running: boolean }>;
+  labAlarm(options: { action: "get" | "set" | "cancel" | "test"; hour?: number; minute?: number; repeat?: boolean; tracks?: Track[]; backend?: string; greeting?: string }): Promise<{ enabled: boolean; at: number; hour: number; minute: number; repeat: boolean }>;
+  labDevices(options: { enabled?: boolean; cars?: string[]; driveTracks?: Track[]; backend?: string }): Promise<{ enabled: boolean; cars: string[]; connected: { name: string; bluetooth: boolean }[]; hasDriveMix: boolean }>;
+  addListener(event: "labCadence", listener: (data: { spm: number }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "labGesture", listener: (data: { name: string }) => void): Promise<PluginListenerHandle>;
 }
 
 // Implementación Android propia: Media3, WorkManager y Android Keystore.

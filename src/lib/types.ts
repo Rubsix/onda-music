@@ -189,7 +189,8 @@ export type View =
   | { type: "djmix" }
   | { type: "explore" }
   | { type: "trash" }
-  | { type: "buzon" };
+  | { type: "buzon" }
+  | { type: "lab" };
 
 export function viewKey(v: View): string {
   switch (v.type) {

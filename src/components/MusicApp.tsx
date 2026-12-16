@@ -8,7 +8,8 @@ import { toast } from "@/lib/toast";
 import { useWeeklyPlaylists } from "@/hooks/useWeeklyPlaylists";
 import PullToRefresh from "@/components/PullToRefresh";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Download, Gift, Home, Library, LogOut, Play, Search, Settings, Settings2, Sparkles, X } from "lucide-react";
+import { useLabEnabled } from "@/lib/lab/flags";
+import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Download, FlaskConical, Gift, Home, Library, LogOut, Play, Search, Settings, Settings2, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { SWRConfig } from "swr";
 import { PlayerProvider, usePlayer } from "@/hooks/player";
@@ -108,6 +109,10 @@ const TasteView = dynamic(() => import("@/components/views/TasteView"), {
 const SettingsView = dynamic(() => import("@/components/views/SettingsView"), {
   loading: () => <CardsSkeleton count={2} />,
 });
+const LabView = dynamic(() => import("@/components/views/LabView"), {
+  loading: () => <CardsSkeleton count={3} />,
+});
+const LabRuntime = dynamic(() => import("@/components/lab/LabRuntime"));
 const TrashView = dynamic(() => import("@/components/views/TrashView"), {
   loading: () => <CardsSkeleton />,
 });
@@ -284,6 +289,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
       <PlayerProvider>
         <LiviAnnouncer />
         <DjEndlessRadio />
+        <LabRuntime />
         <PickerHost />
         <DedicateHost />
         <MailHistoryHost />
@@ -351,7 +357,7 @@ function OfflineShell({ count, onExit }: { count: number; onExit: () => void }) 
 }
 
 /* ------------------------- Deep links (?p=?a=?ar=?liked=1) ------------------------- */
-const VIEW_TYPES = new Set(["home", "search", "history", "notifications", "liked", "dj", "djmix", "explore", "buzon", "playlist", "album", "artist", "mix", "offline", "queue", "taste", "trash", "settings"]);
+const VIEW_TYPES = new Set(["home", "search", "history", "notifications", "liked", "dj", "djmix", "explore", "buzon", "playlist", "album", "artist", "mix", "offline", "queue", "taste", "trash", "settings", "lab"]);
 
 function isView(v: unknown): v is View {
   if (!v || typeof v !== "object") return false;
@@ -1026,6 +1032,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                   {view.type === "taste" && <TasteView navigate={navigate} setQuery={submitSearch} />}
                   {view.type === "settings" && <SettingsView onStartTutorial={startGuidedTour} />}
                   {view.type === "trash" && <TrashView navigate={navigate} />}
+                  {view.type === "lab" && <LabView />}
                 </>
               )}
             </motion.div>
@@ -1136,6 +1143,7 @@ function UserMenu({
   onStartTutorial?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const labEnabled = useLabEnabled();
   const avatar = pickImage(me.images, "sm");
 
   const handleLogout = () => {
@@ -1235,6 +1243,19 @@ function UserMenu({
             <Settings2 className="h-4 w-4" />
             Configuraciones
           </button>
+          {labEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate({ type: "lab" });
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-sm hover:bg-white/10"
+            >
+              <FlaskConical className="h-4 w-4 text-green" />
+              Laboratorio
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}

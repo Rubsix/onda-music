@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePlayer } from "@/hooks/player";
 import { artistLine } from "@/lib/types";
 import { getDjHostMode, shouldAnnounce } from "@/lib/dj-live";
+import { isFocusSilent } from "@/lib/lab/focus";
 import {
   getSavedVoiceOn,
   registerLiviDuck,
@@ -102,7 +103,8 @@ export function LiviAnnouncer() {
     if (!key || key === lastKey.current) return;
 
     const idx = queueIndex;
-    if (!shouldAnnounce(getDjHostMode(), idx) || !getSavedVoiceOn()) {
+    // Modo enfoque (Laboratorio): sin cuñas habladas mientras trabajas.
+    if (!shouldAnnounce(getDjHostMode(), idx) || !getSavedVoiceOn() || isFocusSilent()) {
       lastKey.current = key;
       return;
     }

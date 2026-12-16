@@ -211,6 +211,25 @@ function applyPreampToGraph() {
   if (ctx && pre) pre.gain.setTargetAtTime(dbToGain(effectivePreamp()), ctx.currentTime, 0.03);
 }
 const sources = new Map<HTMLAudioElement, MediaElementAudioSourceNode>();
+/** Toma paralela para el visualizador (Laboratorio): no altera lo que suena. */
+let analyser: AnalyserNode | null = null;
+function tap(src: MediaElementAudioSourceNode) {
+  if (!analyser) return;
+  try { src.connect(analyser); } catch { /* noop */ }
+}
+/** Analizador del audio web (null en Android: allí suena en nativo). */
+export function getVisualizerAnalyser(): AnalyserNode | null {
+  const ac = ensureCtx();
+  if (!ac) return null;
+  if (!analyser) {
+    analyser = ac.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.78;
+    for (const src of sources.values()) tap(src);
+  }
+  void ac.resume().catch(() => {});
+  return analyser;
+}
 
 function ensureCtx(): AudioContext | null {
   if (ctx) return ctx;
@@ -270,6 +289,7 @@ function wireAll() {
       src.disconnect();
       if (state.enabled && pre) src.connect(pre);
       else if (!state.enabled) src.connect(toneIn ?? ctx.destination);
+      tap(src);
     } catch {
       /* noop */
     }
@@ -294,6 +314,7 @@ export function attachEQElement(el: HTMLAudioElement): void {
     try {
       if (state.enabled && pre) src.connect(pre);
       else if (!state.enabled) src.connect(toneIn ?? ac.destination);
+      tap(src);
     } catch {
       /* noop */
     }
