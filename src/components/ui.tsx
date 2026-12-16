@@ -1763,9 +1763,14 @@ export function TrackTable({
   // Así la llamada loadVideoById puede ocurrir síncronamente dentro del clic,
   // necesario para que Edge conserve la activación de audio.
   const prefetchTrack = player.prefetch;
+  // Por las CLAVES, no por la lista: la vista crea un arreglo nuevo en cada avance de la
+  // canción que suena y esto se repetía cada segundo con las mismas pistas.
+  const leadingKeys = tracks.slice(0, 5).map((track) => track.key).join("\n");
+  const leadingTracks = useRef(tracks);
+  leadingTracks.current = tracks;
   useEffect(() => {
-    tracks.slice(0, 5).forEach((track) => prefetchTrack(track));
-  }, [tracks, prefetchTrack]);
+    leadingTracks.current.slice(0, 5).forEach((track) => prefetchTrack(track));
+  }, [leadingKeys, prefetchTrack]);
 
   useEffect(() => {
     if (!menu) return;

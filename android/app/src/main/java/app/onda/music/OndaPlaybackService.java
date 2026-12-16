@@ -1158,16 +1158,20 @@ public final class OndaPlaybackService extends MediaLibraryService {
         if (index < 0 || index >= queue.size()) return null;
         try { return new JSONObject(queue.get(index).toString()); } catch (Exception ignored) { return null; }
     }
-    void prefetch(JSONArray tracks, String backend) throws Exception {
+    void prefetch(JSONArray tracks, String backend) throws Exception { prefetch(tracks, backend, false); }
+    void prefetch(JSONArray tracks, String backend, boolean visible) throws Exception {
         if (tracks.length() > 8) throw new IllegalArgumentException("Demasiadas precargas.");
         String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
+        java.util.List<JSONObject> batch = new java.util.ArrayList<>();
         for (int i = 0; i < tracks.length(); i++) {
             JSONObject track = tracks.getJSONObject(i);
             if (track.toString().length() > 8000 || track.optString("key").isEmpty() || track.optString("title").isEmpty()) continue;
             if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
             // Resolver la URL del lote visible (sin descargar bytes de audio); el TTL y WarmupQueue limitan trabajo y evitan barrer playlists.
-            SongResolver.prefetch(new JSONObject(track.toString()), origin);
+            if (visible) batch.add(new JSONObject(track.toString()));
+            else SongResolver.prefetch(new JSONObject(track.toString()), origin);
         }
+        if (!batch.isEmpty()) SongResolver.prefetchVisible(batch, origin);
     }
     /**
      * Solo la búsqueda/coincidencia (sin extraer ni tocar audio) para resultados más abajo en

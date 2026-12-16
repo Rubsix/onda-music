@@ -62,7 +62,7 @@ function flush() {
   if (!batch.length) return;
   for (const track of batch) sentAt.set(track.key, now);
   if (sentAt.size > 600) for (const [key, at] of sentAt) if (now - at > REPEAT_MS) sentAt.delete(key);
-  void Onda.prefetch({ tracks: batch, backend: getBackendUrl() }).catch(() => undefined);
+  void Onda.prefetch({ tracks: batch, backend: getBackendUrl(), visible: true }).catch(() => undefined);
 }
 
 function schedule() {

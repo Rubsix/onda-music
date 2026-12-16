@@ -62,6 +62,17 @@ public class WarmupQueueTest {
         assertEquals(3, dispatch.size()); // al quedar libres, un worker nuevo toma lo siguiente
     }
 
+    @Test public void rowsSeenNowJumpAheadOfOlderListsAndPushOutTheOldest() {
+        List<Runnable> dispatch = new ArrayList<>(); List<String> ran = new ArrayList<>();
+        WarmupQueue queue = new WarmupQueue(4, 1, dispatch::add);
+        for (String key : Arrays.asList("old1", "old2", "old3")) queue.offer(key, () -> ran.add(key));
+        java.util.LinkedHashMap<String, Runnable> visible = new java.util.LinkedHashMap<>();
+        for (String key : Arrays.asList("new1", "new2", "old2")) visible.put(key, () -> ran.add(key));
+        queue.offerFirst(visible);
+        dispatch.get(0).run();
+        assertEquals(Arrays.asList("new1", "new2", "old2", "old1"), ran); // «old3» quedó fuera
+    }
+
     @Test public void aFullQueueKeepsTheRowsSeenMostRecently() {
         List<Runnable> dispatch = new ArrayList<>(); List<String> ran = new ArrayList<>();
         WarmupQueue queue = new WarmupQueue(3, 1, dispatch::add);

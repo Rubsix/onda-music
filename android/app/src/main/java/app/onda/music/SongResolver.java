@@ -116,6 +116,15 @@ final class SongResolver {
         String key = sourceKey(track, backend);
         warmups.offer(key, () -> { try { resolveNetwork(track, backend); } catch (IOException ignored) { /* la acción play hará un reintento normal */ } });
     }
+    /** Filas visibles en pantalla: van al frente de la cola, por delante de listas que ya no se ven. */
+    static void prefetchVisible(List<JSONObject> tracks, String backend) {
+        java.util.LinkedHashMap<String, Runnable> batch = new java.util.LinkedHashMap<>();
+        for (JSONObject track : tracks) {
+            if (track == null || track.optString("key").isEmpty() || isCached(track, backend)) continue;
+            batch.put(sourceKey(track, backend), () -> { try { resolveNetwork(track, backend); } catch (IOException ignored) { /* la acción play hará un reintento normal */ } });
+        }
+        if (!batch.isEmpty()) warmups.offerFirst(batch);
+    }
     static void prefetchMatch(JSONObject track, String backend) {
         if (track == null || track.optString("key").isEmpty() || track.optString("videoId").matches("[A-Za-z0-9_-]{11}")) return;
         VideoMatchStore store = matches;

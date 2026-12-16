@@ -28,6 +28,26 @@ final class WarmupQueue {
         if (active.contains(key) || pending.containsKey(key)) return;
         while (pending.size() >= capacity) pending.remove(pending.keySet().iterator().next());
         pending.put(key, job);
+        startWorkers();
+    }
+    /**
+     * Las filas que el usuario ve AHORA pasan al frente (en orden de pantalla) y, si la cola
+     * se llena, se descarta lo más viejo del final: al desplazarse, lo que ya no se ve espera.
+     */
+    synchronized void offerFirst(LinkedHashMap<String, Runnable> batch) {
+        LinkedHashMap<String, Runnable> next = new LinkedHashMap<>();
+        for (java.util.Map.Entry<String, Runnable> entry : batch.entrySet()) {
+            if (next.size() >= capacity) break;
+            if (!active.contains(entry.getKey())) next.put(entry.getKey(), entry.getValue());
+        }
+        for (java.util.Map.Entry<String, Runnable> entry : pending.entrySet()) {
+            if (next.size() >= capacity) break;
+            if (!next.containsKey(entry.getKey())) next.put(entry.getKey(), entry.getValue());
+        }
+        pending.clear(); pending.putAll(next);
+        startWorkers();
+    }
+    private void startWorkers() {
         while (running < workers && running < pending.size()) {
             running++;
             try { executor.execute(this::drain); }
