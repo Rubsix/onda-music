@@ -257,4 +257,36 @@ public class SongScorerTest {
     public void normalizationHandlesAccentsAndPunctuation() {
         assertEquals("mas alla de la luna 3 30am", SongScorer.normalize(" Más Allá, de la Lúna 3:30AM "));
     }
+
+    @Test
+    public void anotherSongOfTheSameArtistIsRejected() {
+        // «Tengo Ganas» no puede sonar como «Tengo Ganas De Ti» del mismo artista.
+        double other = SongScorer.score("Tengo Ganas", "Andrés Cepeda", 215_000,
+                "Andrés Cepeda - Tengo Ganas De Ti (Video Oficial)", "Andrés Cepeda", 222_000);
+        assertFalse("otra canción del mismo artista", SongScorer.accepts(other));
+        double talk = SongScorer.score("Talk", "Coldplay", 311_000,
+                "Talk Is Cheap", "Coldplay - Topic", 300_000, true);
+        assertFalse(SongScorer.accepts(talk));
+    }
+
+    @Test
+    public void officialTitlesWithArtistFeatAndNoiseStillMatch() {
+        assertTrue(SongScorer.accepts(SongScorer.score("Despacito", "Luis Fonsi, Daddy Yankee", 229_000,
+                "Luis Fonsi - Despacito ft. Daddy Yankee (Official Music Video)", "LuisFonsiVEVO", 282_000)));
+        assertTrue(SongScorer.accepts(SongScorer.score("Talk", "Coldplay", 311_000,
+                "Talk", "Coldplay - Topic", 311_000, true)));
+        assertTrue(SongScorer.accepts(SongScorer.score("Hello", "Adele", 295_000,
+                "Adele - Hello [Official Video] | HD", "Adele", 367_000)));
+        assertTrue(SongScorer.accepts(SongScorer.score("Tengo Ganas", "Andrés Cepeda", 215_000,
+                "Tengo Ganas (Audio Oficial)", "Andrés Cepeda", 216_000)));
+    }
+
+    @Test
+    public void exactTitleBeatsLongerTitleWhenBothPass() {
+        double exact = SongScorer.score("Me Gusta Mucho", "Artista", 200_000, "Me Gusta Mucho", "Artista - Topic", 200_000, true);
+        double longer = SongScorer.score("Me Gusta Mucho", "Artista", 200_000, "Me Gusta Mucho Bailar", "Artista - Topic", 200_000, true);
+        assertTrue(exact > longer);
+        assertEquals(1, SongScorer.extraSongWords("Me Gusta Mucho", "Me Gusta Mucho Bailar",
+                new java.util.HashSet<>(java.util.Arrays.asList("me", "gusta", "mucho", "artista")), new java.util.HashSet<>(java.util.Arrays.asList("artista"))));
+    }
 }

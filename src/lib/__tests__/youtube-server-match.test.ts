@@ -89,3 +89,18 @@ describe("emparejamiento de versiones de canciones", () => {
     expect(scoreYoutubeCandidate(candidate("RUN", 140), "Run", "BTS", 207_000)).toBe(Number.NEGATIVE_INFINITY);
   });
 });
+
+describe("otra canción del mismo artista", () => {
+  const video = (title: string, byline: string, seconds: number, fromMusic = false): YoutubeCandidate => ({ videoId: "abcdefghijk", title, byline, seconds, fromMusic });
+
+  it("«Tengo Ganas» no acepta «Tengo Ganas De Ti» ni «Talk» acepta «Talk Is Cheap»", () => {
+    expect(scoreYoutubeCandidate(video("Andrés Cepeda - Tengo Ganas De Ti (Video Oficial)", "Andrés Cepeda", 222), "Tengo Ganas", "Andrés Cepeda", 215_000)).toBe(Number.NEGATIVE_INFINITY);
+    expect(scoreYoutubeCandidate(video("Talk Is Cheap", "Coldplay - Topic", 300, true), "Talk", "Coldplay", 311_000)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it("los títulos oficiales con artista, feat. y relleno siguen valiendo", () => {
+    expect(scoreYoutubeCandidate(video("Luis Fonsi - Despacito ft. Daddy Yankee (Official Music Video)", "LuisFonsiVEVO", 282), "Despacito", "Luis Fonsi, Daddy Yankee", 229_000)).toBeGreaterThanOrEqual(60);
+    expect(scoreYoutubeCandidate(video("Adele - Hello [Official Video] | HD", "Adele", 367), "Hello", "Adele", 295_000)).toBeGreaterThanOrEqual(60);
+    expect(scoreYoutubeCandidate(video("Talk", "Coldplay - Topic", 311, true), "Talk", "Coldplay", 311_000)).toBeGreaterThanOrEqual(60);
+  });
+});

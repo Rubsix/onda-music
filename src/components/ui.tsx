@@ -1,5 +1,6 @@
 "use client";
 
+import { useVisiblePrefetch } from "@/lib/visible-prefetch";
 import { isBlocked, useListeningControls } from "@/lib/listening-controls";
 import {
   ArrowUpDown,
@@ -1166,6 +1167,7 @@ function TrackTableRow({
   const rowId = `${t.key}:${index}`;
   const pcSelected = useSyncExternalStore(subscribePcSelection, () => pcSelectedRow === rowId, () => false);
   const lastPointer = useRef<string | null>(null);
+  const visibleRef = useVisiblePrefetch(t, index);
   const showThemeDivider = Boolean(t.themeTag && t.themeTag !== prevThemeTag);
   const cancelPress = () => {
     if (pressTimer.current !== null) {
@@ -1300,6 +1302,7 @@ function TrackTableRow({
             );
   const rowDiv = (
             <div
+              ref={visibleRef}
               role="button"
               tabIndex={0}
               onClick={guardedPlay}

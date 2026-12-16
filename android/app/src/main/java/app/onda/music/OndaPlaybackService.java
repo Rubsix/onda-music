@@ -478,7 +478,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // Wi-Fi↔datos sin cortes, y el back buffer hace instantáneo retroceder unos segundos
         // sin volver a pedir bytes (y sin re-resolver una URL que quizá ya venció).
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMsForStreaming(30_000, 120_000, 500, 3000)
+                .setBufferDurationsMsForStreaming(30_000, 120_000, 250, 3000) // arranque: 250 ms de audio bastan (antes 500); tras un corte sigue pidiendo 3 s
                 .setBackBuffer(30_000, true)
                 .setPrioritizeTimeOverSizeThresholdsForStreaming(true).build();
         RenderersFactory renderers = new DefaultRenderersFactory(this) {
@@ -1159,7 +1159,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         try { return new JSONObject(queue.get(index).toString()); } catch (Exception ignored) { return null; }
     }
     void prefetch(JSONArray tracks, String backend) throws Exception {
-        if (tracks.length() > 3) throw new IllegalArgumentException("Demasiadas precargas.");
+        if (tracks.length() > 8) throw new IllegalArgumentException("Demasiadas precargas.");
         String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
         for (int i = 0; i < tracks.length(); i++) {
             JSONObject track = tracks.getJSONObject(i);

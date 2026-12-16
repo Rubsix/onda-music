@@ -50,4 +50,23 @@ public class WarmupQueueTest {
         queue.offer("bad", () -> { throw new IllegalStateException("test only"); }); queue.offer("good", () -> ran.add("good")); dispatch.get(0).run();
         assertEquals(Arrays.asList("good"), ran);
     }
+
+    @Test public void severalWorkersDrainVisibleRowsInParallelWithoutDuplicates() {
+        List<Runnable> dispatch = new ArrayList<>(); List<String> ran = new ArrayList<>();
+        WarmupQueue queue = new WarmupQueue(8, 2, dispatch::add);
+        for (String key : Arrays.asList("a", "b", "c", "a")) queue.offer(key, () -> ran.add(key));
+        assertEquals(2, dispatch.size()); // dos resoluciones a la vez, no tres
+        dispatch.get(0).run(); dispatch.get(1).run();
+        assertEquals(Arrays.asList("a", "b", "c"), ran);
+        queue.offer("d", () -> ran.add("d"));
+        assertEquals(3, dispatch.size()); // al quedar libres, un worker nuevo toma lo siguiente
+    }
+
+    @Test public void aFullQueueKeepsTheRowsSeenMostRecently() {
+        List<Runnable> dispatch = new ArrayList<>(); List<String> ran = new ArrayList<>();
+        WarmupQueue queue = new WarmupQueue(3, 1, dispatch::add);
+        for (String key : Arrays.asList("1", "2", "3", "4", "5")) queue.offer(key, () -> ran.add(key));
+        dispatch.get(0).run();
+        assertEquals(Arrays.asList("3", "4", "5"), ran);
+    }
 }

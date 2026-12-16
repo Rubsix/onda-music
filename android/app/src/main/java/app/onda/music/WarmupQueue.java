@@ -1,28 +1,48 @@
 package app.onda.music;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
-/** Una precarga en ejecución y una cola muy pequeña; nunca cargar una playlist entera. */
+/**
+ * Precargas de canciones con una cola pequeña: nunca carga una playlist entera.
+ * Con varios «workers» resuelve en paralelo las filas que se ven en pantalla
+ * (cada resolución tarda ~2 s y casi todo es espera de red). Si la cola se llena,
+ * se descarta la petición más vieja: al desplazarte, mandan las filas que ves ahora.
+ */
 final class WarmupQueue {
     private final Executor executor;
     private final int capacity;
+    private final int workers;
     private final LinkedHashMap<String, Runnable> pending = new LinkedHashMap<>();
-    private String active;
-    private boolean draining;
-    WarmupQueue(int capacity, Executor executor) { if (capacity < 1) throw new IllegalArgumentException(); this.capacity = capacity; this.executor = executor; }
+    private final Set<String> active = new HashSet<>();
+    private int running;
+
+    WarmupQueue(int capacity, Executor executor) { this(capacity, 1, executor); }
+    WarmupQueue(int capacity, int workers, Executor executor) {
+        if (capacity < 1 || workers < 1) throw new IllegalArgumentException();
+        this.capacity = capacity; this.workers = workers; this.executor = executor;
+    }
     synchronized void offer(String key, Runnable job) {
-        if (key.equals(active) || pending.containsKey(key)) return;
+        if (active.contains(key) || pending.containsKey(key)) return;
         while (pending.size() >= capacity) pending.remove(pending.keySet().iterator().next());
         pending.put(key, job);
-        if (!draining) { draining = true; executor.execute(this::drain); }
+        while (running < workers && running < pending.size()) {
+            running++;
+            try { executor.execute(this::drain); }
+            catch (RuntimeException rejected) { running--; return; } // sin hilos libres: el que ya corre seguirá con la cola
+        }
     }
     private void drain() {
+        String key = null;
         for (;;) {
             Runnable job;
             synchronized (this) {
-                if (pending.isEmpty()) { active = null; draining = false; return; }
-                active = pending.keySet().iterator().next(); job = pending.remove(active);
+                if (key != null) active.remove(key);
+                if (pending.isEmpty()) { running--; return; }
+                key = pending.keySet().iterator().next(); job = pending.remove(key);
+                active.add(key);
             }
             try { job.run(); } catch (RuntimeException ignored) { /* una precarga nunca cambia el playbackError */ }
         }

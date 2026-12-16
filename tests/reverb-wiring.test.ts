@@ -37,7 +37,7 @@ describe("Reverb nativo", () => {
     expect(service).toContain("player.getPlayWhenReady() || recoveringSilentPlayback ? 100 : 1000");
     expect(service).toContain("MixCurves.peakNormalization(gainOut, gainIn)");
     expect(service).toContain("mixFadeStartPositionMs");
-    expect(service).toContain("setBufferDurationsMsForStreaming(30_000, 120_000, 500, 3000)");
+    expect(service).toContain("setBufferDurationsMsForStreaming(30_000, 120_000, 250, 3000)");
     expect(service).toContain("setBackBuffer(30_000, true)");
   });
 

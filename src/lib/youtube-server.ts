@@ -48,7 +48,7 @@ function toSeconds(txt: string | undefined): number {
   return txt.split(":").reduce((a, n) => a * 60 + parseInt(n, 10), 0);
 }
 
-const MATCHER_VERSION = 9;
+const MATCHER_VERSION = 10;
 const MIN_MATCH_SCORE = 60;
 const VERSION_MARKERS = new Set([
   "live", "vivo", "viva", "concierto", "directo", "concert", "tour",
@@ -114,6 +114,40 @@ type Candidate = YoutubeCandidate;
 const LIVE_ALBUM = /(^| )en (vivo|directo|concierto)( |$)|(^| )in concert( |$)| live$|(^| )live (at|in|from|desde|en|on)( |$)|(^| )(concierto|concert) en vivo( |$)/;
 const ACOUSTIC_ALBUM = /(^| )unplugged( |$)|(^| )(acustico|acustica)( |$)| acoustic$|(^| )acoustic (sessions?|version)( |$)/;
 
+/** Relleno típico de títulos de YouTube que no cambia la canción (igual que SongScorer.TITLE_NOISE). */
+const TITLE_NOISE = new Set([
+  "official", "oficial", "video", "videoclip", "clip", "audio", "music", "musical", "musica",
+  "lyric", "lyrics", "letra", "visualizer", "visualiser", "hd", "hq", "4k", "1080p", "720p",
+  "mv", "m", "v", "topic", "vevo", "full", "song", "cancion", "remaster", "remastered", "remasterizado",
+  "feat", "ft", "featuring", "prod", "by", "the", "el", "la", "los", "las", "a", "y", "and", "x",
+  "explicit", "clean", "version", "original", "single", "new", "nuevo", "estreno", "premiere",
+  "reverb", "boosted", "mix", "dj", "set", "remixes", "instrumentales", "gameplay", "tutorial",
+  "reaction", "reaccion", "review", "asmr",
+]);
+
+/**
+ * Palabras del NOMBRE de la canción del video que nadie pidió («Tengo Ganas De Ti» cuando
+ * se pidió «Tengo Ganas»). Sin «(...)»/«[...]», sin lo que sigue a «feat.», y de las partes
+ * separadas por « - » / « | » se queda la que más se parece al título pedido.
+ */
+export function extraSongWords(wantedTitle: string, foundTitle: string, wantedWords: Set<string>): number {
+  const text = foundTitle.replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+  const wantedCore = norm(coreTitle(wantedTitle)).split(" ").filter(Boolean);
+  let best = ""; let bestCoverage = -1;
+  for (const part of text.split(/\s+[-–—|]\s+|\s*[|｜]\s*/)) {
+    const partWords = new Set(norm(part).split(" ").filter(Boolean));
+    const coverage = wantedCore.length ? wantedCore.filter((word) => partWords.has(word)).length / wantedCore.length : 0;
+    if (coverage > bestCoverage) { bestCoverage = coverage; best = norm(part); }
+  }
+  let extra = 0;
+  for (const word of best.split(" ").filter(Boolean)) {
+    if (word === "feat" || word === "ft" || word === "featuring" || word === "prod") break;
+    if (/^\d+$/.test(word) || TITLE_NOISE.has(word) || VERSION_MARKERS.has(word) || wantedWords.has(word)) continue;
+    extra++;
+  }
+  return extra;
+}
+
 /** «live» / «acoustic» si el álbum declara la variante sin ambigüedad (Spotify suele ponerla solo ahí). */
 export function albumVariant(album: string): "live" | "acoustic" | "" {
   const normalized = norm(album ?? "");
@@ -177,6 +211,10 @@ export function scoreYoutubeCandidate(c: YoutubeCandidate, title: string, artist
   const coreCoverage = ratio(norm(coreTitle(title)).split(" ").filter(Boolean));
   const artistCoverage = ratio(wantedArtist);
   if (coreCoverage < 0.6 || (wantedArtist.length > 0 && artistCoverage < 0.5)) return Number.NEGATIVE_INFINITY;
+  // Palabras de más en el nombre de la canción: es OTRA canción del mismo artista.
+  const extraWords = extraSongWords(title, c.title, new Set([...wantedWords, ...norm(album).split(" ").filter(Boolean)]));
+  const wantedCoreSize = Math.max(1, norm(coreTitle(title)).split(" ").filter(Boolean).length);
+  if (extraWords >= 2 && extraWords >= wantedCoreSize) return Number.NEGATIVE_INFINITY;
 
   // La edición (feat.) y la procedencia del álbum suelen venir en metadatos
   // de Spotify, pero no siempre aparecen en el título de YouTube. Puntuar el
@@ -193,6 +231,7 @@ export function scoreYoutubeCandidate(c: YoutubeCandidate, title: string, artist
     // En un en-vivo pedido, el año del concierto («El Campín 2025») no es otra grabación.
     && !(liveRequested && /^(19|20)\d{2}$/.test(word))).length;
   points -= Math.min(30, unexpectedNumbers * 15);
+  points -= Math.min(30, extraWords * 12);
   if (delta >= 0) points += Math.max(0, 6 - delta / 1000) - Math.min(24, delta / 3000);
   if (c.fromMusic) points += 5;
   const wantedAlbum = norm(album).split(" ").filter(Boolean);

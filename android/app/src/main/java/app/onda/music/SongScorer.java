@@ -38,13 +38,22 @@ import java.util.Set;
  *   rechazo duro, no solo resta (con Maluma en ambas, la 2.0 llegaba a superar el umbral).
  * - En una variante en vivo pedida, el año del concierto («El Campín 2025») no resta.
  *
+ * Reglas v13 («busqué una canción y sonó otra» del mismo artista):
+ * - Antes solo se exigía que el video CONTUVIERA las palabras pedidas; las palabras DE MÁS
+ *   no restaban. «Tengo Ganas» aceptaba «Tengo Ganas De Ti» y «Talk» aceptaba «Talk Is
+ *   Cheap» del mismo artista, con duración parecida. Ahora se toma el nombre de la canción
+ *   del video (sin artista, «(...)», «[...]», feat. ni ruido como «Official Video») y cada
+ *   palabra no pedida resta; si sobran 2 o más y son tantas como las del título pedido, es
+ *   OTRA canción y se rechaza.
+ * - Subir la versión borra los emparejamientos guardados con la regla vieja.
+ *
  * Reglas v11:
  * - El título base pesa 55 puntos y la cobertura del título completo 10; así los
  *   créditos de invitados y el sufijo de álbum no esconden la grabación correcta.
  */
 public final class SongScorer {
     /** Súbelo al cambiar las reglas: invalida coincidencias cacheadas con reglas viejas. */
-    static final int VERSION = 12;
+    static final int VERSION = 13;
     /** Puntaje mínimo para aceptar un video como equivalente. */
     static final double ACCEPT_THRESHOLD = 60.0;
 
@@ -145,6 +154,12 @@ public final class SongScorer {
         // «Inevitable» aparecen en muchos artistas y no identifican una versión.
         // El mínimo se exige sobre el título base: el sufijo de sala/gira es opcional.
         if (coreCoverage < 0.6 || (!wantedArtistWords.isEmpty() && artistCoverage < 0.5)) return 0;
+        // Palabras de más en el NOMBRE de la canción encontrada: otra canción del mismo artista.
+        Set<String> wantedAll = new HashSet<>(wantedWords);
+        wantedAll.addAll(words(normalize(wantedAlbum)));
+        int extraWords = extraSongWords(title, foundTitle, wantedAll, wantedArtistWords);
+        int wantedCoreSize = Math.max(1, words(normalize(coreTitle(title))).size());
+        if (extraWords >= 2 && extraWords >= wantedCoreSize) return 0;
 
         // Spotify puede añadir feat. y procedencia del álbum al título; no todos
         // los resultados de YouTube repiten ese sufijo aunque sea la misma pista.
@@ -171,6 +186,7 @@ public final class SongScorer {
             unexpectedNumbers++;
         }
         points -= Math.min(30, unexpectedNumbers * 15L);
+        points -= Math.min(30, extraWords * 12L);
 
         // La duración cercana afina el empate entre dos buenas opciones.
         if (delta >= 0) points += Math.max(0, 6.0 - delta / 1000.0) - Math.min(24, delta / 3000.0);
@@ -212,6 +228,40 @@ public final class SongScorer {
                     + "|(^| )live (at|in|from|desde|en|on)( |$)|(^| )(concierto|concert) en vivo( |$)");
     private static final java.util.regex.Pattern ACOUSTIC_ALBUM = java.util.regex.Pattern.compile(
             "(^| )unplugged( |$)|(^| )(acustico|acustica)( |$)| acoustic$|(^| )acoustic (sessions?|version)( |$)");
+
+    /** Relleno típico de títulos de YouTube que no cambia la canción. */
+    private static final Set<String> TITLE_NOISE = new HashSet<>(Arrays.asList(
+            "official", "oficial", "video", "videoclip", "clip", "audio", "music", "musical", "musica",
+            "lyric", "lyrics", "letra", "visualizer", "visualiser", "hd", "hq", "4k", "1080p", "720p",
+            "mv", "m", "v", "topic", "vevo", "full", "song", "cancion", "remaster", "remastered", "remasterizado",
+            "feat", "ft", "featuring", "prod", "by", "the", "el", "la", "los", "las", "a", "y", "and", "x",
+            "explicit", "clean", "version", "original", "single", "new", "nuevo", "estreno", "premiere"));
+
+    /**
+     * Palabras del nombre de la canción del video que nadie pidió. Se quita lo que va entre
+     * «(...)» y «[...]» (variantes, ya evaluadas aparte), lo que sigue a «feat.»/«ft.», y de
+     * las partes separadas por « - », « | » o « – » se queda la que más se parece al título
+     * pedido (las otras suelen ser el artista o el sello). Los números no cuentan aquí.
+     */
+    static int extraSongWords(String wantedTitle, String foundTitle, Set<String> wantedWords, Set<String> wantedArtistWords) {
+        String text = foundTitle == null ? "" : foundTitle.replaceAll("\\([^)]*\\)|\\[[^\\]]*\\]", " ");
+        Set<String> wantedCore = words(normalize(coreTitle(wantedTitle)));
+        String best = ""; double bestCoverage = -1;
+        for (String part : text.split("\\s+[-–—|]\\s+|\\s*[|｜]\\s*")) {
+            String normalizedPart = normalize(part);
+            double partCoverage = ratio(wantedCore, words(normalizedPart));
+            if (partCoverage > bestCoverage) { bestCoverage = partCoverage; best = normalizedPart; }
+        }
+        int extra = 0;
+        for (String word : best.split(" +")) {
+            if (word.isEmpty()) continue;
+            if (word.equals("feat") || word.equals("ft") || word.equals("featuring") || word.equals("prod")) break;
+            if (word.matches("\\d+") || TITLE_NOISE.contains(word) || VERSION_WORDS.contains(word)
+                    || wantedWords.contains(word) || wantedArtistWords.contains(word)) continue;
+            extra++;
+        }
+        return extra;
+    }
 
     /** ¿El candidato pega un número no pedido justo tras el título base? («Tengo Ganas 2.0»). */
     static boolean hasUnrequestedNumberAfterCore(String wantedTitle, String foundTitle, Set<String> wantedWords) {

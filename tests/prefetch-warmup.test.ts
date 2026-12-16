@@ -28,9 +28,9 @@ describe("menos espera al cargar", () => {
     expect(service).toContain("queue.get(index - 1)");
   });
 
-  it("la cola de precargas creció a 8 huecos con 2 obreros", () => {
-    expect(resolver).toContain("new WarmupQueue(8");
-    expect(resolver).toContain("0, 2, 30");
+  it("la cola de precargas tiene 10 huecos y resuelve 2 filas a la vez", () => {
+    expect(resolver).toContain("new WarmupQueue(10, 2, warmExecutor)");
+    expect(resolver).toContain("ThreadPoolExecutor(0, 3, 30");
   });
 
   it("la lógica del salto de probe tiene pruebas JVM", () => {

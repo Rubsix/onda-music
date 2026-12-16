@@ -22,7 +22,7 @@ describe("SongScorer: emparejamiento sin latencia extra", () => {
     expect(scorer).toContain("DURATION_HARD_RATIO");
     expect(scorer).toContain("VERSION_WORDS");
     expect(scorer).toContain("ACCEPT_THRESHOLD");
-    expect(scorer).toContain("VERSION = 12");
+    expect(scorer).toContain("VERSION = 13");
     expect(scorer).toContain("LIVE_WORDS");
     expect(scorer).toContain("artistCoverage < 0.5");
     expect(scorer).toContain("HARD_VERSION_WORDS");
@@ -69,7 +69,7 @@ describe("SongScorer: emparejamiento sin latencia extra", () => {
 
   it("el resolver web conserva etiquetas de versión, valida score mínimo e invalida la caché anterior", () => {
     const server = read("src/lib/youtube-server.ts");
-    expect(server).toContain("MATCHER_VERSION = 9");
+    expect(server).toContain("MATCHER_VERSION = 10");
     expect(server).toContain("LIVE_MARKERS");
     expect(server).toContain("MIN_MATCH_SCORE = 60");
     expect(server).toContain("VERSION_MARKERS");

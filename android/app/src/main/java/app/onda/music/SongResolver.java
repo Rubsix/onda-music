@@ -81,11 +81,12 @@ final class SongResolver {
     private static final HedgedResolver<SearchCandidate> searchRace = new HedgedResolver<>(resolutionWorkers);
     private static final HedgedResolver<Source> sourceRace = new HedgedResolver<>(resolutionWorkers);
     volatile Source lastSource;
-    private static final java.util.concurrent.ThreadPoolExecutor warmExecutor = new java.util.concurrent.ThreadPoolExecutor(0, 2, 30, java.util.concurrent.TimeUnit.SECONDS,
+    private static final java.util.concurrent.ThreadPoolExecutor warmExecutor = new java.util.concurrent.ThreadPoolExecutor(0, 3, 30, java.util.concurrent.TimeUnit.SECONDS,
             new java.util.concurrent.SynchronousQueue<>(), runnable -> {
         Thread thread = new Thread(runnable, "onda-audio-warmup"); thread.setPriority(Thread.MIN_PRIORITY); thread.setDaemon(true); return thread;
     });
-    private static final WarmupQueue warmups = new WarmupQueue(8, warmExecutor);
+    /** Hasta 10 filas visibles pendientes, 2 resolviéndose a la vez (el 3.er hilo queda libre para la siguiente de la cola). */
+    private static final WarmupQueue warmups = new WarmupQueue(10, 2, warmExecutor);
     /**
      * ¿La fuente cacheada puede sonar sin otro viaje de red? Solo si llegó de la caché
      * (o de una precarga en vuelo), no es offline, ya se verificó y el sello tiene
