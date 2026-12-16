@@ -575,18 +575,20 @@ public final class OndaPlugin extends Plugin {
                 JSONObject record = new JSONObject().put("key", key).put("track", track).put("backend", backend).put("quality", quality)
                         .put("origin", requestedOrigin).put("priority", requestedPriority).put("generation", generation)
                         .put("playlists", playlists).put("status", "queued").put("bytes", 0).put("totalBytes", 0).put("progress", 0).put("at", System.currentTimeMillis())
-                        .put("wifiOnly", call.getBoolean("wifiOnly", false));
+                        .put("wifiOnly", call.getBoolean("wifiOnly", false))
+                        .put("chargingOnly", call.getBoolean("chargingOnly", false));
                 mergePlaylist(record, playlist);
                 DownloadStore.put(getContext(), record);
-                scheduleDownloadWork(key, generation, record.optBoolean("wifiOnly", false), ExistingWorkPolicy.REPLACE, requestedPriority);
+                scheduleDownloadWork(key, generation, record.optBoolean("wifiOnly", false), record.optBoolean("chargingOnly", false), ExistingWorkPolicy.REPLACE, requestedPriority);
                 call.resolve(); handler.post(this::emitDownloads);
             } catch (Exception error) { call.reject("No se pudo añadir la descarga. Revisa el servidor HTTPS y el espacio disponible."); }
         });
     }
     /** Programa (o reprograma) una descarga con su misma generación y preferencias. */
-    private void scheduleDownloadWork(String key, String generation, boolean wifiOnly, ExistingWorkPolicy policy, String priority) throws Exception {
+    private void scheduleDownloadWork(String key, String generation, boolean wifiOnly, boolean chargingOnly, ExistingWorkPolicy policy, String priority) throws Exception {
         Constraints constraints = new Constraints.Builder()
                 .setRequiredNetworkType(wifiOnly ? NetworkType.UNMETERED : NetworkType.CONNECTED)
+                .setRequiresCharging(chargingOnly)
                 .setRequiresStorageNotLow(true).build();
         // Las colecciones manuales tienen prioridad expedited; canciones sueltas y
         // la renovación automática no compiten con un álbum/playlist elegido.
@@ -817,7 +819,7 @@ public final class OndaPlugin extends Plugin {
                     boolean requeued = DownloadStore.update(getContext(), key, generation, new JSONObject()
                             .put("status", "queued").put("autoRetries", autoRetries + 1).put("progress", 0)
                             .put("error", "Se reintentará automáticamente en cuanto haya conexión."));
-                    if (requeued) scheduleDownloadWork(key, generation, record.optBoolean("wifiOnly", false), ExistingWorkPolicy.KEEP, record.optString("priority", "normal"));
+                    if (requeued) scheduleDownloadWork(key, generation, record.optBoolean("wifiOnly", false), record.optBoolean("chargingOnly", false), ExistingWorkPolicy.KEEP, record.optString("priority", "normal"));
                 } else {
                     DownloadStore.update(getContext(), key, generation, new JSONObject().put("status", "failed").put("error", "La descarga se interrumpió. Puedes reintentar."));
                 }

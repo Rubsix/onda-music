@@ -32,6 +32,8 @@ vi.mock("@/lib/downloads", () => ({
   cancelDownload: vi.fn(async () => {}),
   dismissDownload: vi.fn(async () => {}),
   getWifiOnly: () => false,
+  getChargingOnly: () => false,
+  setChargingOnly: vi.fn(),
   queueDownloads: vi.fn(async () => {}),
   removeDownloadFromPlaylist: vi.fn(async () => {}),
   setWifiOnly: vi.fn(),

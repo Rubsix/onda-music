@@ -1079,6 +1079,25 @@ type QueueSwipe = {
 const QUEUE_SWIPE_ACTION_WIDTH = 112;
 const QUEUE_SWIPE_THRESHOLD = 76;
 
+/* Fila seleccionada con el mouse en PC (como Spotify de escritorio: un clic
+   selecciona, doble clic reproduce). Una sola a la vez en toda la app. */
+let pcSelectedRow: string | null = null;
+const pcSelectionListeners = new Set<() => void>();
+function setPcSelectedRow(id: string | null): void {
+  if (pcSelectedRow === id) return;
+  pcSelectedRow = id;
+  pcSelectionListeners.forEach((listener) => listener());
+}
+function subscribePcSelection(listener: () => void): () => void {
+  pcSelectionListeners.add(listener);
+  return () => pcSelectionListeners.delete(listener);
+}
+/** Mouse en pantalla de PC: el clic simple selecciona en vez de reproducir. */
+export function isDesktopMouseClick(pointerType: string | null): boolean {
+  return pointerType === "mouse" && typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(min-width: 768px) and (pointer: fine)").matches);
+}
+
 /* Fila de TrackTable: identica con y sin arrastre; el asa solo existe si `drag`. */
 function TrackTableRow({
   t,
@@ -1144,6 +1163,9 @@ function TrackTableRow({
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [swipeTracking, setSwipeTracking] = useState(false);
   const active = player.current?.key === t.key;
+  const rowId = `${t.key}:${index}`;
+  const pcSelected = useSyncExternalStore(subscribePcSelection, () => pcSelectedRow === rowId, () => false);
+  const lastPointer = useRef<string | null>(null);
   const showThemeDivider = Boolean(t.themeTag && t.themeTag !== prevThemeTag);
   const cancelPress = () => {
     if (pressTimer.current !== null) {
@@ -1152,7 +1174,7 @@ function TrackTableRow({
     }
     pressPos.current = null;
   };
-  const guardedPlay = () => {
+  const guardedPlay = (e?: ReactMouseEvent) => {
     // Soltar tras arrastrar (o tras una pulsación larga) no reproduce la fila.
     if (suppressClick.current) {
       suppressClick.current = false;
@@ -1162,6 +1184,12 @@ function TrackTableRow({
       onToggleSelect?.(t, index);
       return;
     }
+    // PC con mouse: un clic selecciona la fila; el ▶ de la fila o el doble clic reproducen.
+    if (e && isDesktopMouseClick(lastPointer.current) && !(e.target as HTMLElement).closest("[data-row-play]")) {
+      setPcSelectedRow(rowId);
+      return;
+    }
+    setPcSelectedRow(null);
     onPlayRow(index);
   };
   const startPress = (e: ReactPointerEvent) => {
@@ -1275,7 +1303,12 @@ function TrackTableRow({
               role="button"
               tabIndex={0}
               onClick={guardedPlay}
-              onPointerDown={(e) => { startPress(e); startQueueSwipe(e); }}
+              onDoubleClick={(e) => {
+                if (selectMode || !isDesktopMouseClick(lastPointer.current) || (e.target as HTMLElement).closest("button, a, [data-row-play]")) return;
+                setPcSelectedRow(null);
+                onPlayRow(index);
+              }}
+              onPointerDown={(e) => { lastPointer.current = e.pointerType; startPress(e); startQueueSwipe(e); }}
               onPointerMove={(e) => { movePress(e); moveQueueSwipe(e); }}
               onPointerUp={(e) => { finishQueueSwipe(e); cancelPress(); }}
               onPointerLeave={() => {
@@ -1288,10 +1321,11 @@ function TrackTableRow({
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
+                  lastPointer.current = null;
                   guardedPlay();
                 }
               }}
-              onContextMenu={(e) => onMenu(e, t, index)}
+              onContextMenu={(e) => { setPcSelectedRow(rowId); onMenu(e, t, index); }}
               draggable={!drag && !onLongPress}
               onDragStart={(e) => {
                 if (drag) return;
@@ -1305,7 +1339,9 @@ function TrackTableRow({
               className={`group grid ${cols} h-14 cursor-pointer items-center gap-4 rounded-md transition-colors ${drag ? "pl-9 pr-4" : "px-4"} hover:bg-white/10 ${muted ? "opacity-40 " : ""}${
                 selectMode && selected
                   ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-400/45"
-                  : active
+                  : pcSelected
+                    ? "bg-white/[0.18] hover:bg-white/[0.18]"
+                    : active
                     ? "bg-white/[0.08]"
                     : t.isRecommended
                       ? "bg-gradient-to-r from-emerald-500/[0.06] via-cyan-500/[0.04] to-transparent"
@@ -1333,6 +1369,7 @@ function TrackTableRow({
                 </span>
               )}
               <span
+                data-row-play
                 className="grid place-items-center text-sm text-sub"
                 {...(selectMode
                   ? { role: "checkbox", "aria-checked": selected, "aria-label": selected ? "Desmarcar esta canción" : "Seleccionar esta canción" }
@@ -1722,9 +1759,10 @@ export function TrackTable({
   // Precarga audio de las primeras pistas mientras el usuario ve la lista.
   // Así la llamada loadVideoById puede ocurrir síncronamente dentro del clic,
   // necesario para que Edge conserve la activación de audio.
+  const prefetchTrack = player.prefetch;
   useEffect(() => {
-    tracks.slice(0, 5).forEach((track) => player.prefetch(track));
-  }, [tracks, player.prefetch]);
+    tracks.slice(0, 5).forEach((track) => prefetchTrack(track));
+  }, [tracks, prefetchTrack]);
 
   useEffect(() => {
     if (!menu) return;

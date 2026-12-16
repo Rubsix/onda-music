@@ -52,6 +52,13 @@ export function useDownloads(): DownloadJob[] {
 export function getWifiOnly(): boolean {
   try { return localStorage.getItem("onda.downloadWifiOnly") === "1"; } catch { return false; }
 }
+/** Android: las descargas nuevas esperan a que el teléfono esté cargando. */
+export function getChargingOnly(): boolean {
+  try { return localStorage.getItem("onda.downloadChargingOnly") === "1"; } catch { return false; }
+}
+export function setChargingOnly(value: boolean): void {
+  try { localStorage.setItem("onda.downloadChargingOnly", value ? "1" : "0"); } catch { /* almacenamiento lleno o bloqueado */ }
+}
 export function setWifiOnly(value: boolean): void {
   localStorage.setItem("onda.downloadWifiOnly", value ? "1" : "0");
 }
@@ -126,6 +133,7 @@ export async function queueDownloads(
           track,
           backend: getBackendUrl(),
           wifiOnly: getWifiOnly(),
+          chargingOnly: getChargingOnly(),
           quality,
           origin,
           priority: mergedPriority,

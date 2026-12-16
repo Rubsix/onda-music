@@ -14,6 +14,19 @@ describe("gestos del teléfono no se activan con el mouse en PC", () => {
     expect(read("src/components/PlayerBar.tsx")).toContain('matchMedia?.("(min-width: 768px) and (pointer: fine)").matches) return;');
   });
 
+  it("en PC un clic selecciona la canción y el doble clic la reproduce", () => {
+    const ui = read("src/components/ui.tsx");
+    expect(ui).toContain("onDoubleClick={(e) => {");
+    expect(ui).toContain("setPcSelectedRow(rowId);");
+    expect(ui).toContain("data-row-play");
+  });
+
+  it("la web de PC no descarga «Sin conexión» al abrir ni espera animaciones para cambiar de pantalla", () => {
+    const app = read("src/components/MusicApp.tsx");
+    expect(app).toContain("if (!isAndroid() || !online || !offlineRecommendationsReady) return;");
+    expect(app).not.toContain('<AnimatePresence mode="wait">');
+  });
+
   it("mantener pulsada una canción es solo táctil (en PC se usa el clic derecho)", () => {
     expect(read("src/components/ui.tsx")).toContain('if (!onLongPress || e.pointerType === "mouse") return;');
   });

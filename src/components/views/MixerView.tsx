@@ -111,9 +111,10 @@ export default function MixerView({ navigate }: { navigate: (v: View) => void })
 
   /* Defaults en vivo: A = sonando, B = siguiente de la cola (sin pisar elecciones manuales). */
   const nextInQueue = player.queue[player.queueIndex + 1] ?? null;
+  const playingNow = player.current;
   useEffect(() => {
-    if (!manualA.current && player.current) setTrackA(player.current);
-  }, [player.current]);
+    if (!manualA.current && playingNow) setTrackA(playingNow);
+  }, [playingNow]);
   useEffect(() => {
     if (!manualB.current && nextInQueue) setTrackB(nextInQueue);
   }, [nextInQueue]);

@@ -7,7 +7,7 @@ import { usePlayer } from "@/hooks/player";
 import { seedTasteDiscoveriesFromHistory, useTasteProfile, type ArtistAffinity, type TasteArtistDiscovery } from "@/lib/taste-profile";
 import { useListeningHistory, useStatsListeningHistory } from "@/lib/listening-history";
 import { LISTENING_LOG_LIMIT } from "@/lib/listening-log";
-import { buildListeningActivityStats, buildListeningStats, buildSmartPlaylistIdeas, type SmartPlaylistIdea } from "@/lib/listening-stats";
+import { buildListeningActivityStats, buildListeningMinutes, buildListeningStats, buildSmartPlaylistIdeas, type SmartPlaylistIdea } from "@/lib/listening-stats";
 import { buildTasteRadar, type TasteRadarPeriod, type TasteRadarSummary } from "@/lib/taste-radar";
 import { sharePngImage } from "@/lib/share-image";
 import { useListeningArchive, type ListeningArchiveSnapshot } from "@/lib/listening-archive";
@@ -288,6 +288,32 @@ function TasteRadarPanel({
  * lo que escuchas, completas, saltas, das like y le pides a DJ Livi.
  * Se siembra con la cuenta de Spotify del usuario al entrar.
  */
+/** Minutos de hoy, esta semana y este mes; se actualiza solo cada minuto. */
+function LiveListeningMinutes({ entries }: { entries: ListeningEntry[] }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const minutes = useMemo(() => buildListeningMinutes(entries, now), [entries, now]);
+  const format = (value: number) => value >= 120 ? `${(value / 60).toLocaleString("es-CO", { maximumFractionDigits: 1 })} h` : `${value} min`;
+  const items = [
+    { label: "Hoy", value: minutes.today },
+    { label: "Esta semana", value: minutes.week },
+    { label: "Este mes", value: minutes.month },
+  ];
+  return (
+    <div className="mb-5 grid grid-cols-3 gap-2" aria-label="Tiempo escuchado">
+      {items.map((item) => (
+        <div key={item.label} className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3 text-center">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-sub">{item.label}</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-white sm:text-2xl">{format(item.value)}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
   const stats = useMemo(() => buildListeningStats(entries), [entries]);
   const maxWeekday = Math.max(1, ...stats.weekdayCounts);
@@ -303,6 +329,8 @@ function ListeningStatsPanel({ entries }: { entries: ListeningEntry[] }) {
         </div>
         <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-[11px] font-bold text-sub">Hasta {LISTENING_LOG_LIMIT.toLocaleString("es-CO")} escuchas recientes</span>
       </div>
+
+      <LiveListeningMinutes entries={entries} />
 
       {entries.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-sub">

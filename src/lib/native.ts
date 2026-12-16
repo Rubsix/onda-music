@@ -143,7 +143,7 @@ export interface OndaPlugin {
   setListeningControls(options: { controls: ListeningControls }): Promise<void>;
   setMixConfig(options: { config: MixConfig }): Promise<void>;
   analyzeTrack(options: { track: Track; region: "start" | "end"; backend: string }): Promise<TrackAnalysis>;
-  enqueueDownload(options: { track: Track; backend: string; wifiOnly: boolean; quality: DownloadQuality; origin?: "manual" | "automatic"; priority?: "normal" | "collection" | "automatic"; playlist?: DownloadPlaylistRef }): Promise<void>;
+  enqueueDownload(options: { track: Track; backend: string; wifiOnly: boolean; chargingOnly?: boolean; quality: DownloadQuality; origin?: "manual" | "automatic"; priority?: "normal" | "collection" | "automatic"; playlist?: DownloadPlaylistRef }): Promise<void>;
   listDownloads(): Promise<{ downloads: NativeDownload[] }>;
   getDownloadStorage(): Promise<{ availableBytes: number; totalBytes: number; low: boolean }>;
   cancelDownload(options: { key: string }): Promise<void>;

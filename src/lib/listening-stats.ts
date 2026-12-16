@@ -206,3 +206,30 @@ export function buildListeningActivityStats(
     longestStreak,
   };
 }
+
+export interface ListeningMinutes {
+  today: number;
+  week: number;
+  month: number;
+}
+
+/** Minutos estimados con la duración de cada canción (3,5 min si no se conoce). La semana empieza el lunes. */
+export function buildListeningMinutes(
+  entries: readonly { playedAt: number; track: { durationMs?: number } }[],
+  now = new Date(),
+): ListeningMinutes {
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekday = (now.getDay() + 6) % 7;
+  const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday).getTime();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const end = now.getTime();
+  let today = 0, week = 0, month = 0;
+  for (const entry of entries) {
+    if (entry.playedAt > end) continue;
+    const minutes = (entry.track.durationMs ?? 0) > 0 ? entry.track.durationMs! / 60_000 : 3.5;
+    if (entry.playedAt >= startOfMonth) month += minutes;
+    if (entry.playedAt >= startOfWeek) week += minutes;
+    if (entry.playedAt >= startOfDay) today += minutes;
+  }
+  return { today: Math.round(today), week: Math.round(week), month: Math.round(month) };
+}

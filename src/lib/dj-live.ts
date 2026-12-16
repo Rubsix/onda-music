@@ -81,3 +81,21 @@ export function insertAfterCurrent(queue: readonly Track[], index: number, track
   }
   return { queue: [...queue.slice(0, index + 1), ...added, ...queue.slice(index + 1)], added };
 }
+
+/** Radio infinita: recargar cuando a la sesión de DJ le quedan pocas canciones. */
+export const DJ_REFILL_WHEN_LEFT = 2;
+export function needsDjRefill(contextId: string | null | undefined, queueLength: number, index: number): boolean {
+  return isDjContext(contextId) && index >= 0 && queueLength - index - 1 <= DJ_REFILL_WHEN_LEFT;
+}
+/** Canciones nuevas para seguir la sesión: sin repetir lo que ya está en la cola. */
+export function djRefillTracks(queue: readonly Track[], recommendations: readonly Track[], max = 8): Track[] {
+  const seen = new Set(queue.map((track) => track.key));
+  const out: Track[] = [];
+  for (const track of recommendations) {
+    if (seen.has(track.key)) continue;
+    seen.add(track.key);
+    out.push(track);
+    if (out.length >= max) break;
+  }
+  return out;
+}

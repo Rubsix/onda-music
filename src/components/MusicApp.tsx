@@ -14,6 +14,7 @@ import useSWR, { SWRConfig } from "swr";
 import { PlayerProvider, usePlayer } from "@/hooks/player";
 import { useDailyDiscoveries } from "@/hooks/useDailyDiscoveries";
 import { LiviAnnouncer } from "@/components/LiviAnnouncer";
+import DjEndlessRadio from "@/components/DjEndlessRadio";
 import { setLiviSpeechIssueNotifier } from "@/components/DjLivi";
 import SearchAutocomplete from "@/components/SearchAutocomplete";
 import Toaster from "@/components/Toaster";
@@ -113,6 +114,18 @@ const TrashView = dynamic(() => import("@/components/views/TrashView"), {
 const BuzonView = dynamic(() => import("@/components/views/BuzonView"), {
   loading: () => <CardsSkeleton />,
 });
+
+/** Precarga en segundo plano el código de las pantallas más usadas para que
+    abrir una playlist, un álbum o un artista no espere a descargarlo. */
+function preloadCommonViews(): void {
+  void import("@/components/views/PlaylistView");
+  void import("@/components/views/AlbumView");
+  void import("@/components/views/ArtistView");
+  void import("@/components/views/LikedView");
+  void import("@/components/views/SearchView");
+  void import("@/components/views/LibraryView");
+  void import("@/components/NowPlayingPanel");
+}
 
 export default function MusicApp({ onSwitchAccount, startOffline = false }: { onSwitchAccount?: () => void; startOffline?: boolean }) {
   return (
@@ -270,6 +283,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
     <MotionConfig reducedMotion={reducedMotion}>
       <PlayerProvider>
         <LiviAnnouncer />
+        <DjEndlessRadio />
         <PickerHost />
         <DedicateHost />
         <MailHistoryHost />
@@ -572,9 +586,16 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   const offlineRecommendationsReady = topArtists !== undefined && topTracks !== undefined &&
     (!clientSession?.userId || clientSession.userId === me.id);
   // Pregunta antes de descargar «Sin conexión» si la descarga automática está apagada.
+  useEffect(() => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) idle(preloadCommonViews, { timeout: 4000 });
+    else window.setTimeout(preloadCommonViews, 2500);
+  }, []);
   const [offlineConfirm, setOfflineConfirm] = useState<{ count: number; resolve: (ok: boolean) => void } | null>(null);
   useEffect(() => {
-    if (!online || !offlineRecommendationsReady) return;
+    // «Sin conexión» es del teléfono: en la web (PC) no se descargan 30 canciones al
+    // abrir la página, porque ocupaba la conexión justo al navegar y reproducir.
+    if (!isAndroid() || !online || !offlineRecommendationsReady) return;
     let active = true;
     void refreshWeeklyOfflinePlaylist({
       userId: accountScope,
@@ -948,13 +969,13 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
           </div>
           )}
 
-          <AnimatePresence mode="wait">
-            <motion.div
+          {/* Sin esperar la animación de salida: la pantalla nueva se monta (y empieza
+              a cargar) en el mismo clic, como Spotify; solo entra con un fundido corto. */}
+          <motion.div
               key={mobileLib ? "mobile-lib" : viewKey(view)}
-              initial={{ opacity: 0, y: 14, scale: 0.992 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.994 }}
-              transition={{ duration: 0.26, ease: "easeOut" }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
               className="pb-10"
             >
               {mobileLib ? (
@@ -1008,7 +1029,6 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                 </>
               )}
             </motion.div>
-          </AnimatePresence>
         </main>
 
         {showNp && <NowPlayingPanel onClose={() => setShowNp(false)} navigate={navigate} />}

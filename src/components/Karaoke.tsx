@@ -45,6 +45,42 @@ export function LyricsLangToggle({
   );
 }
 
+/** Reparte el tiempo de la línea entre sus palabras según su largo (como un karaoke). */
+export function karaokeWordProgress(words: string, ratio: number): { word: string; fill: number }[] {
+  const parts = words.split(/(\s+)/).filter((part) => part.length > 0);
+  const total = parts.reduce((sum, part) => sum + (part.trim() ? part.length : 0), 0) || 1;
+  let done = 0;
+  return parts.map((part) => {
+    if (!part.trim()) return { word: part, fill: -1 };
+    const start = done / total;
+    done += part.length;
+    const end = done / total;
+    const fill = ratio >= end ? 1 : ratio <= start ? 0 : (ratio - start) / (end - start);
+    return { word: part, fill };
+  });
+}
+
+/** Línea activa: cada palabra se ilumina al cantarse. */
+function KaraokeWords({ words, ratio }: { words: string; ratio: number }) {
+  return (
+    <span>
+      {karaokeWordProgress(words, ratio).map((part, index) => part.fill < 0 ? part.word : (
+        <span
+          key={index}
+          className="bg-clip-text text-transparent transition-[background-position] duration-200 ease-linear"
+          style={{
+            backgroundImage: "linear-gradient(90deg, #1ed760 0%, #ffffff 50%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0.4) 100%)",
+            backgroundSize: "200% 100%",
+            backgroundPosition: `${100 - Math.round(part.fill * 100)}% 0`,
+          }}
+        >
+          {part.word}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Letra a pantalla completa con seguimiento de la línea activa. */
 export function KaraokeOverlay({
   lines,
@@ -185,15 +221,9 @@ export function KaraokeOverlay({
                       : `text-white/45 ${synced ? "cursor-pointer hover:text-white/90" : ""}`
                 }`}
               >
-                {line.words || "♪"}
-                {isActive && lineRatio !== null && (
-                  <span className="mx-auto mt-3 block h-1 w-2/3 overflow-hidden rounded-full bg-white/10">
-                    <span
-                      className="block h-full rounded-full bg-green transition-[width] duration-300 ease-linear"
-                      style={{ width: `${Math.round(lineRatio * 100)}%` }}
-                    />
-                  </span>
-                )}
+                {isActive && lineRatio !== null && line.words
+                  ? <KaraokeWords words={line.words} ratio={lineRatio} />
+                  : line.words || "♪"}
               </button>
             );
           })}

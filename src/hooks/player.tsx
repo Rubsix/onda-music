@@ -1092,7 +1092,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
         /* el monitor y ENDED gestionan el avance */
       }
     }
-  }, [clearFadeTimer, setActive]);
+  }, [clearFadeTimer, publishPositionMs, setActive]);
 
   /* Temporizador de apagado: pausa al llegar la hora (persiste entre pistas). */
   useEffect(() => {
@@ -1121,6 +1121,22 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const id = window.setTimeout(fire, ms);
+    // Como en Android: los últimos 8 s baja el volumen poco a poco (sin corte
+    // seco) y, al pausar, lo deja como estaba para la próxima vez.
+    const SLEEP_FADE_MS = 8_000;
+    const fullVolume = () => Math.round(effectiveOutputVolume(volumeRef.current, transientGainRef.current) * 100);
+    const activeDeck = () => (activeRef.current === 0 ? ytRef.current : cfRef.current);
+    let fadeTick: number | null = null;
+    let faded = false;
+    const fadeStart = window.setTimeout(() => {
+      if (S.current.paused) return;
+      faded = true;
+      const started = Date.now();
+      fadeTick = window.setInterval(() => {
+        const left = Math.max(0, 1 - (Date.now() - started) / SLEEP_FADE_MS);
+        try { activeDeck()?.setVolume?.(Math.round(fullVolume() * left)); } catch { /* noop */ }
+      }, 400);
+    }, Math.max(0, ms - SLEEP_FADE_MS));
     // Respaldo: el WebView puede atrasar setTimeout largos con la pantalla
     // apagada; un intervalo corto revisa la hora y dispara aunque el
     // timeout principal llegue tarde.
@@ -1128,7 +1144,16 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       const at = S.current.sleepAt;
       if (at && at > 0 && Date.now() >= at) fire();
     }, 5_000);
-    return () => { window.clearTimeout(id); window.clearInterval(guard); };
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(fadeStart);
+      window.clearInterval(guard);
+      if (fadeTick !== null) window.clearInterval(fadeTick);
+      // Al pausar o cancelar el temporizador, el volumen vuelve a su nivel.
+      if (faded) {
+        try { activeDeck()?.setVolume?.(fullVolume()); } catch { /* noop */ }
+      }
+    };
   }, [sleepAt, flash, completeFadeNow]);
 
   const prefetch = useCallback((track: Track) => {
@@ -1437,7 +1462,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       const nxt = s.queue[s.queueIndex + 1];
       if (nxt) void resolveVideo(nxt);
     },
-    [completeFadeNow, escalateIfStillBuffering, flash, pickPlayer, prefetchAhead],
+    [completeFadeNow, escalateIfStillBuffering, flash, pickPlayer, prefetchAhead, publishPositionMs],
   );
 
   const retryCurrent = useCallback(async () => {
@@ -1807,7 +1832,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
         setPaused(true);
       }
     },
-    [completeFadeNow, continueYouTubeSearchWithRadio, fetchRadio, loadTrack],
+    [completeFadeNow, continueYouTubeSearchWithRadio, fetchRadio, loadTrack, publishPositionMs],
   );
   stepRef.current = step;
 
@@ -2592,7 +2617,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       }, 100);
       fadeTimerRef.current = wait;
     },
-    [loadTrack, pickPlayer, prefetchAhead, revertFade, setActive],
+    [loadTrack, pickPlayer, prefetchAhead, publishPositionMs, revertFade, setActive],
   );
 
   /**
@@ -2817,7 +2842,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       }
     }, 250);
     return () => clearInterval(id);
-  }, [handleActivePlaying, maybeCueCrossfade, maybeStartCrossfade]);
+  }, [handleActivePlaying, maybeCueCrossfade, maybeStartCrossfade, publishPositionMs]);
 
   /* pantalla de bloqueo / teclas multimedia */
   useEffect(() => {
@@ -2960,7 +2985,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       // la pista. No saltar automáticamente; Edge puede necesitar un segundo clic.
       void loadTrack(track);
     },
-    [completeFadeNow, escalateIfStillBuffering, flash, loadTrack, pickPlayer],
+    [completeFadeNow, escalateIfStillBuffering, flash, loadTrack, pickPlayer, publishPositionMs],
   );
 
   /* Retoma la sesión restaurada: reproduce la cola guardada tal cual (sin

@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCheck, ChevronDown, ChevronLeft, Download, FolderOu
 import { useEffect, useMemo, useState } from "react";
 import { primeOfflineCors, primeOfflineStream, usePlayer } from "@/hooks/player";
 import { exportTrackOffline, humanBytes, removeTrackOffline, useOfflineIndex, type OfflineEntry } from "@/lib/offline";
-import { cancelDownload, dismissDownload, getWifiOnly, queueDownloads, removeDownloadFromPlaylist, setWifiOnly, useDownloads } from "@/lib/downloads";
+import { cancelDownload, dismissDownload, getChargingOnly, getWifiOnly, queueDownloads, removeDownloadFromPlaylist, setChargingOnly, setWifiOnly, useDownloads } from "@/lib/downloads";
 import { getDownloadBackgroundIgnored } from "@/lib/download-background";
 import { getDownloadStorageStatus, type DownloadStorageStatus } from "@/lib/download-storage";
 import { downloadPlaylistFor, isDownloadedAlbumCollection, type DownloadPlaylistRef } from "@/lib/download-collections";
@@ -32,6 +32,7 @@ export default function OfflineView() {
   const entries = useOfflineIndex();
   const jobs = useDownloads();
   const [wifiOnly, setWifi] = useState(getWifiOnly);
+  const [chargingOnly, setCharging] = useState(getChargingOnly);
   const [section, setSection] = useState<DownloadSection>("all");
   const [failedOpen, setFailedOpen] = useState(true);
   const [showAllFailed, setShowAllFailed] = useState(false);
@@ -358,6 +359,10 @@ export default function OfflineView() {
             <input type="checkbox" checked={wifiOnly} onChange={(event) => { setWifi(event.target.checked); setWifiOnly(event.target.checked); }} className="accent-green" />
             Nuevas descargas solo en redes sin coste medido
           </label>}
+          {isAndroid() && <label className="inline-flex items-center gap-2 text-xs font-semibold text-sub">
+            <input type="checkbox" checked={chargingOnly} onChange={(event) => { setCharging(event.target.checked); setChargingOnly(event.target.checked); }} className="accent-green" />
+            Descargar solo mientras el teléfono carga
+          </label>}
             </>
           )}
         </div>
@@ -474,6 +479,11 @@ export default function OfflineView() {
                     {group.playlist.id === WEEKLY_OFFLINE_PLAYLIST.id
                       ? `${group.entries.length}/${WEEKLY_OFFLINE_TRACK_COUNT} canciones guardadas${group.pendingCount ? ` · ${group.pendingCount} en cola` : ""}`
                       : `${group.entries.length} ${group.entries.length === 1 ? "canción guardada" : "canciones guardadas"}${group.pendingCount ? ` · ${group.pendingCount} en cola` : ""}`}
+                    {(() => {
+                      // Espacio que ocupa esta playlist en el teléfono.
+                      const bytes = group.entries.reduce((sum, entry) => sum + (entry.bytes || 0), 0);
+                      return bytes > 0 ? ` · ${humanBytes(bytes)}` : "";
+                    })()}
                   </span>
                 </span>
                 <Play className="h-4 w-4 shrink-0 fill-current text-green" />
