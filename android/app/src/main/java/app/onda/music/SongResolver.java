@@ -81,12 +81,16 @@ final class SongResolver {
     private static final HedgedResolver<SearchCandidate> searchRace = new HedgedResolver<>(resolutionWorkers);
     private static final HedgedResolver<Source> sourceRace = new HedgedResolver<>(resolutionWorkers);
     volatile Source lastSource;
-    private static final java.util.concurrent.ThreadPoolExecutor warmExecutor = new java.util.concurrent.ThreadPoolExecutor(0, 3, 30, java.util.concurrent.TimeUnit.SECONDS,
+    private static final java.util.concurrent.ThreadPoolExecutor warmExecutor = new java.util.concurrent.ThreadPoolExecutor(0, 5, 30, java.util.concurrent.TimeUnit.SECONDS,
             new java.util.concurrent.SynchronousQueue<>(), runnable -> {
         Thread thread = new Thread(runnable, "onda-audio-warmup"); thread.setPriority(Thread.MIN_PRIORITY); thread.setDaemon(true); return thread;
     });
-    /** Hasta 10 filas visibles pendientes, 2 resolviéndose a la vez (el 3.er hilo queda libre para la siguiente de la cola). */
-    private static final WarmupQueue warmups = new WarmupQueue(10, 2, warmExecutor);
+    /**
+     * Hasta 12 filas pendientes y 4 resolviéndose a la vez: una pantalla trae ~8 canciones y cada
+     * una tarda ~2 s (casi todo espera de red). Medido en el teléfono: con 2 a la vez la última fila
+     * seguía sin preparar a los 4 s de quedarse quieta; con 4 la pantalla queda lista en ~4 s.
+     */
+    private static final WarmupQueue warmups = new WarmupQueue(12, 4, warmExecutor);
     /**
      * ¿La fuente cacheada puede sonar sin otro viaje de red? Solo si llegó de la caché
      * (o de una precarga en vuelo), no es offline, ya se verificó y el sello tiene
