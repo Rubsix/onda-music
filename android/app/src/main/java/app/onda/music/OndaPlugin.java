@@ -350,7 +350,8 @@ public final class OndaPlugin extends Plugin {
                             .put("message", "Se abrió y verificó audio desde el teléfono. Esta prueba no comprueba el altavoz ni descarga la canción completa.");
                 } catch (Exception error) {
                     AudioFailure failure = AudioFailure.from(error, "extract");
-                    result.put("ok", false).put("stage", failure.stage).put("code", failure.code).put("httpStatus", failure.httpStatus).put("message", failure.getMessage());
+                    result.put("ok", false).put("stage", failure.stage).put("code", failure.code).put("httpStatus", failure.httpStatus).put("message", failure.getMessage())
+                            .put("detail", failure.detail);
                 }
                 result.put("elapsedMs", android.os.SystemClock.elapsedRealtime() - started);
                 result.put("lastPlayback", playback);

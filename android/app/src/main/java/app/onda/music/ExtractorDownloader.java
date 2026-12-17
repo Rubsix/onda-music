@@ -33,6 +33,9 @@ final class ExtractorDownloader extends Downloader {
         CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
     }
     static void forgetVisitors() { visitors.clear(); }
+    static boolean rejectsVisitor(String body) {
+        return body != null && body.contains("\"playabilityStatus\"") && body.contains("\"LOGIN_REQUIRED\"");
+    }
     /** Clave de caché para una petición «visitor_id» (cliente + versión), o null si no lo es. */
     static String visitorKey(String url, byte[] body) {
         if (url == null || !url.matches("https://(www|music)\\.youtube\\.com/youtubei/v1/visitor_id([?].*)?")) return null;
@@ -51,6 +54,9 @@ final class ExtractorDownloader extends Downloader {
         Response response = fetch(request);
         if (visitor != null && response.responseCode() == 200 && response.responseBody().contains("\"visitorData\""))
             visitors.put(visitor, new CachedVisitor(response, System.currentTimeMillis() + VISITOR_TTL_MS));
+        // Si YouTube pide verificar la identidad, no se reutiliza: la siguiente petición pide una
+        // nueva, como hace NewPipe por defecto (una identidad rechazada no debe quedarse una hora).
+        else if (visitor == null && rejectsVisitor(response.responseBody())) forgetVisitors();
         return response;
     }
     private Response fetch(Request request) throws IOException {

@@ -73,9 +73,11 @@ final class YoutubeExtractor {
             String cpn = YoutubeParsingHelper.generateContentPlaybackNonce();
             JsonObject response = YoutubeStreamHelper.getVisionOsPlayerResponse(NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn);
             JsonObject status = response.getObject("playabilityStatus");
-            if (!"OK".equals(status.getString("status", ""))) {
+            String playability = status.getString("status", "");
+            if (!"OK".equals(playability)) {
                 // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
                 ExtractorDownloader.forgetVisitors();
+                if ("LOGIN_REQUIRED".equals(playability)) throw AudioFailure.providerBlocked("extract");
                 throw new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
             }
             List<SongResolver.Source> candidates = quickCandidates(id, response, cpn,

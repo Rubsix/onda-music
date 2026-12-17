@@ -46,4 +46,32 @@ public class FirstPlayLatencyTest {
         assertTrue(SongResolver.knownMissing(song, NOW + 29 * 60_000L));
         assertFalse(SongResolver.knownMissing(song, NOW + 31 * 60_000L));
     }
+
+    @Test public void whenYoutubeBlocksTheNetworkThatIsTheReasonReported() {
+        AudioFailure blocked = AudioFailure.providerBlocked("extract");
+        AudioFailure generic = AudioFailure.from(new java.io.IOException("x"), "extract");
+        assertTrue(AudioFailure.rank(blocked) > AudioFailure.rank(generic));
+        assertTrue(blocked.getMessage().contains("datos móviles"));
+    }
+
+    @Test public void prefetchesPauseForAFewMinutesWhileYoutubeBlocksTheNetwork() {
+        SongResolver.clearProviderBlocked();
+        assertFalse(SongResolver.providerBlockedNow(NOW));
+        SongResolver.noteProviderBlocked(NOW);
+        assertTrue(SongResolver.providerBlockedNow(NOW + 60_000L));
+        assertFalse(SongResolver.providerBlockedNow(NOW + SongResolver.BLOCKED_BACKOFF_MS + 1));
+        SongResolver.noteProviderBlocked(NOW);
+        SongResolver.clearProviderBlocked();
+        assertFalse("un audio conseguido o un cambio de red lo levanta", SongResolver.providerBlockedNow(NOW + 1));
+    }
+
+    @Test public void theRaceReportsTheBlockEvenIfTheOtherRouteFailedDifferently() throws Exception {
+        java.util.concurrent.ExecutorService workers = java.util.concurrent.Executors.newCachedThreadPool();
+        try {
+            new HedgedResolver<String>(workers).resolve(() -> { throw new java.io.IOException("sin enlace"); },
+                    () -> { throw AudioFailure.providerBlocked("extract"); }, 10, 2000);
+            fail();
+        } catch (AudioFailure expected) { assertEquals("AUDIO_PROVIDER_BLOCKED", expected.code); }
+        finally { workers.shutdownNow(); }
+    }
 }

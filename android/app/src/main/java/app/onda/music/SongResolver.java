@@ -81,7 +81,7 @@ final class SongResolver {
     }
     static final long SIGNED_URL_KEEP_MS = 3L * 3600_000L;
     /** Wi-Fi ↔ datos: los enlaces firmados suelen ir atados a la conexión que los pidió. */
-    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); ExtractorDownloader.forgetVisitors(); }
+    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); ExtractorDownloader.forgetVisitors(); clearProviderBlocked(); }
     final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
     private static final ResolutionCache<Source> cache = new ResolutionCache<>(600, source -> source.expiresAt);
     private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(300, source -> source.expiresAt);
@@ -367,25 +367,60 @@ final class SongResolver {
         });
         return new SourceResolution(lookup.value, lookup.cacheHit || reusedOtherCache.get(), lookup.joinedFlight);
     }
+    /** Fallos de cada ruta: se informa el que explica la causa y, en diagnóstico, todos. */
+    private static final class Failures {
+        AudioFailure best; final StringBuilder detail = new StringBuilder();
+        void add(String route, IOException error) {
+            AudioFailure failure = AudioFailure.from(error, "extract");
+            if (detail.length() > 0) detail.append(' ');
+            detail.append(route).append('=').append(failure.code);
+            if (best == null || AudioFailure.rank(failure) > AudioFailure.rank(best)) best = failure;
+        }
+        AudioFailure result() {
+            AudioFailure failure = best != null ? best : new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio directa disponible.");
+            return failure.withDetail(detail.toString());
+        }
+    }
+    /**
+     * Cuando YouTube rechaza esta red («confirma que no eres un bot»), las precargas esperan unos
+     * minutos: insistir con cada fila visible y cada siguiente canción solo suma peticiones. Lo que
+     * el usuario toca sigue intentándose. Un cambio de red o cualquier audio conseguido lo levanta.
+     */
+    static final long BLOCKED_BACKOFF_MS = 2L * 60_000L;
+    private static volatile long providerBlockedUntil;
+    static boolean providerBlockedNow(long now) { return now < providerBlockedUntil; }
+    static void noteProviderBlocked(long now) { providerBlockedUntil = now + BLOCKED_BACKOFF_MS; }
+    static void clearProviderBlocked() { providerBlockedUntil = 0; }
     private static Source resolveUncached(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
+        if (!optimistic && !requireVerified && providerBlockedNow(System.currentTimeMillis())) throw AudioFailure.providerBlocked("extract");
+        try {
+            Source source = resolveRoutes(track, backend, requireVerified, optimistic);
+            clearProviderBlocked();
+            return source;
+        } catch (AudioFailure failure) {
+            if ("AUDIO_PROVIDER_BLOCKED".equals(failure.code)) noteProviderBlocked(System.currentTimeMillis());
+            throw failure;
+        }
+    }
+    private static Source resolveRoutes(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
         String origin = backend == null || backend.isEmpty() ? "" : validateBackend(backend);
         long start = System.nanoTime();
         String videoId = resolveVideo(track, origin);
         String searchPath = takeLastSearchPath();
         long searched = elapsed(start);
-        AudioFailure failed = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio directa disponible.");
+        Failures failed = new Failures();
         // Ahorro de datos: primero el stream de menor bitrate; si falla, la ruta normal.
         if (DataSaver.active()) {
             try { return timed(maintainedAudio(videoId, DownloadQuality.LOW), start, searched, "data-saver", searchPath); }
-            catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            catch (IOException error) { failed.add("data-saver", error); }
             try { return timed(NativeYoutube.audio(videoId, DownloadQuality.LOW), start, searched, "data-saver-fallback", searchPath); }
-            catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            catch (IOException error) { failed.add("data-saver-fallback", error); }
         }
         if (optimistic) {
             try {
                 Source result = sourceRace.resolve(() -> firstQuickAudio(videoId), () -> firstMaintainedAudio(videoId), QUICK_HEDGE_MS, 60000);
                 return timed(result, start, searched, isQuick(result) ? "quick-unprobed" : "optimistic-unprobed", searchPath);
-            } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            } catch (IOException error) { failed.add("optimistic", error); }
         }
         // También en el reintento (requireVerified) y en las precargas: ambos candidatos salen
         // verificados, así un enlace rápido que no abre nunca gana la carrera.
@@ -393,7 +428,7 @@ final class SongResolver {
             Source result = null;
             try {
                 result = sourceRace.resolve(() -> verifiedQuickAudio(videoId), () -> maintainedAudio(videoId), QUICK_HEDGE_MS, 60000);
-            } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+            } catch (IOException error) { failed.add("verified", error); }
             if (result != null && result.verified) {
                 java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>(result.timing);
                 timings.put("searchMs", searched); timings.put("sourceMs", Math.max(0, elapsed(start) - searched)); timings.put("totalMs", elapsed(start));
@@ -402,9 +437,9 @@ final class SongResolver {
         }
         // A failed optimistic Media3 open (or an explicit download) returns to the verified route.
         try { return timed(maintainedAudio(videoId), start, searched, "maintained-verified", searchPath); }
-        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        catch (IOException error) { failed.add("maintained", error); }
         try { return timed(NativeYoutube.audio(videoId), start, searched, "legacy-verified-fallback", searchPath); }
-        catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        catch (IOException error) { failed.add("legacy", error); }
         if (!origin.isEmpty()) for (String route : new String[] { "audio", "stream" }) {
             try {
                 JSONObject result = json(origin + "/api/yt/" + route + "?videoId=" + videoId + "&fresh=1");
@@ -412,9 +447,9 @@ final class SongResolver {
                 if (!isAudioMime(mime)) continue;
                 Source candidate = new Source(videoId, url, mime.split(";")[0], "backend-" + route, AudioHttp.youtubeHeaders());
                 return timed(AudioHttp.verify(candidate), start, searched, "backend-verified-fallback", searchPath);
-            } catch (IOException ignored) { /* nunca guardar un enlace inválido */ }
+            } catch (IOException error) { failed.add("backend-" + route, error); /* nunca guardar un enlace inválido */ }
         }
-        throw failed;
+        throw failed.result();
     }
     /**
      * Cuánto se le da a la ruta corta (una petición, ~0,2 s) antes de lanzar también el extractor

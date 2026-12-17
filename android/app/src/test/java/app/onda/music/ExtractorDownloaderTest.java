@@ -91,4 +91,22 @@ public class ExtractorDownloaderTest {
         assertNull(ExtractorDownloader.visitorKey("https://evil.example/youtubei/v1/visitor_id", body));
         assertNull(ExtractorDownloader.visitorKey("https://www.youtube.com/youtubei/v1/visitor_id", new byte[0]));
     }
+    @Test public void anIdentityThatYoutubeRejectsIsNotReused() throws Exception {
+        ExtractorDownloader.forgetVisitors();
+        int[] opened = {0};
+        ExtractorDownloader downloader = new ExtractorDownloader(url -> {
+            opened[0]++;
+            String body = url.toString().contains("visitor_id") ? "{\"responseContext\":{\"visitorData\":\"Cgt2\"}}"
+                    : "{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"bot\"}}";
+            try { return new Connection(url.toString(), body.getBytes(StandardCharsets.UTF_8)); }
+            catch (Exception error) { throw new java.io.IOException(error); }
+        });
+        byte[] vision = "{\"context\":{\"client\":{\"clientName\":\"VISIONOS\",\"clientVersion\":\"0.1\"}}}".getBytes(StandardCharsets.UTF_8);
+        String visitorUrl = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false";
+        downloader.execute(Request.newBuilder().post(visitorUrl, vision).build());
+        downloader.execute(Request.newBuilder().post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", vision).build());
+        downloader.execute(Request.newBuilder().post(visitorUrl, vision).build());
+        assertEquals("tras el rechazo se pide una identidad nueva", 3, opened[0]);
+        ExtractorDownloader.forgetVisitors();
+    }
 }

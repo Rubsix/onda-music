@@ -39,6 +39,9 @@ final class HedgedResolver<T> {
                 }
             }
             if (pending > 0) throw new AudioFailure("extract", "AUDIO_TIMEOUT", "La fuente tardó demasiado. Reintenta o prueba otra red.");
+            // Si ambas fallan, cuenta la que explica la causa (p. ej. YouTube bloqueando la red).
+            if (primaryFailure != null && alternateFailure != null
+                    && AudioFailure.rank(AudioFailure.from(alternateFailure, "extract")) > AudioFailure.rank(AudioFailure.from(primaryFailure, "extract"))) throw alternateFailure;
             if (primaryFailure != null) throw primaryFailure;
             if (alternateFailure != null) throw alternateFailure;
             throw new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio válida disponible.");
