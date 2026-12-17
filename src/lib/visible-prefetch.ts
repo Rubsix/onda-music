@@ -42,6 +42,29 @@ export function pickBatch(candidates: readonly Track[], sentAt: ReadonlyMap<stri
   return out;
 }
 
+/**
+ * Al apoyar el dedo sobre una fila, el teléfono empieza a preparar esa canción (buscarla y sacar
+ * el enlace) sin esperar a que se suelte: el toque llega ~100–150 ms después y se une a ese
+ * trabajo. La misma canción se pide como mucho una vez cada TOUCH_REPEAT_MS.
+ */
+export const TOUCH_REPEAT_MS = 20_000;
+const touchedAt = new Map<string, number>();
+
+export function shouldPrefetchTouch(key: string, last: ReadonlyMap<string, number>, now: number): boolean {
+  const previous = last.get(key);
+  return Boolean(key) && (previous === undefined || now - previous >= TOUCH_REPEAT_MS);
+}
+
+export function prefetchOnTouch(track: Track | null | undefined): void {
+  if (!track?.key || !track.title) return;
+  if (!shouldPrefetchVisible({ android: isAndroid(), online: isOnline(), backend: getBackendUrl(), dataSaver: getDataSaver() })) return;
+  const now = Date.now();
+  if (!shouldPrefetchTouch(track.key, touchedAt, now)) return;
+  touchedAt.set(track.key, now);
+  if (touchedAt.size > 200) for (const [key, at] of touchedAt) if (now - at > TOUCH_REPEAT_MS) touchedAt.delete(key);
+  void Onda.prefetch({ tracks: [track], backend: getBackendUrl(), touch: true }).catch(() => undefined);
+}
+
 const tracksByElement = new WeakMap<Element, { track: Track; order: number }>();
 const visibleSince = new Map<Element, number>();
 const sentAt = new Map<string, number>();

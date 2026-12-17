@@ -34,6 +34,13 @@ final class AudioHeadPrefetch {
     static final long UPCOMING_BYTES = 512L * 1024L;
     /** Filas visibles en Wi-Fi: lo justo para arrancar (el arranque medido necesitó 160 KB). */
     static final long VISIBLE_BYTES = 192L * 1024L;
+    /**
+     * Filas visibles con datos móviles: poco (~3 s de audio), pero basta para que el servidor de
+     * YouTube tenga la canción a mano y el enlace quede verificado. Medido desde el teléfono: la
+     * 1.ª petición a una canción poco escuchada tardó 470–600 ms y la 2.ª, 40–80 ms.
+     */
+    static final long VISIBLE_METERED_BYTES = 64L * 1024L;
+    static final int VISIBLE_ROWS = 6, VISIBLE_METERED_ROWS = 4;
 
     private static final Set<String> inFlight = ConcurrentHashMap.newKeySet();
     /**
@@ -66,12 +73,16 @@ final class AudioHeadPrefetch {
 
     /**
      * Cuántos bytes adelantar (0 = nada). Con ahorro de datos o caché apagada, nada; las filas
-     * visibles solo en redes que no se cobran por uso.
+     * visibles bajan menos con datos móviles.
      */
     static long bytesFor(boolean upcoming, boolean cacheEnabled, boolean dataSaver, boolean metered) {
         if (!cacheEnabled || dataSaver) return 0;
         if (upcoming) return UPCOMING_BYTES;
-        return metered ? 0 : VISIBLE_BYTES;
+        return metered ? VISIBLE_METERED_BYTES : VISIBLE_BYTES;
+    }
+    /** Cuántas filas visibles adelantan su principio. */
+    static int visibleRows(Context context) {
+        return metered(context.getApplicationContext()) ? VISIBLE_METERED_ROWS : VISIBLE_ROWS;
     }
 
     static void upcoming(Context context, JSONObject track, String backend) { prefetch(context, track, backend, true); }
@@ -119,7 +130,9 @@ final class AudioHeadPrefetch {
         if (cache.isCached(cacheKey, 0, bytes)) return;
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(AudioHttp.USER_AGENT)
                 .setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setAllowCrossProtocolRedirects(false)
-                .setDefaultRequestProperties(source.headers);
+                .setDefaultRequestProperties(source.headers)
+                // Si abre bien, el enlace queda verificado: al tocar la fila no hace falta probarlo.
+                .setTransferListener(WorkingLinkListener.INSTANCE);
         CacheDataSource data = new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http)
                 .setCacheKeyFactory(spec -> cacheKey).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR).createDataSource();
         DataSpec spec = new DataSpec.Builder().setUri(Uri.parse(source.url)).setPosition(0).setLength(bytes).setKey(cacheKey).build();

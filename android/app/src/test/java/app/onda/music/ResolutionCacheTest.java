@@ -66,4 +66,19 @@ public class ResolutionCacheTest {
         cache.get("a", () -> new Value(100)); cache.get("b", () -> new Value(100)); cache.peek("a"); cache.get("c", () -> new Value(100));
         assertEquals(2, cache.size()); assertNull(cache.peek("b")); assertNotNull(cache.peek("a"));
     }
+    @Test public void updatingAnEntryChangesItsValueButNotItsPlaceInTheQueue() throws Exception {
+        ResolutionCache<String> values = new ResolutionCache<>(5, value -> Long.MAX_VALUE);
+        values.get("a", () -> "enlace-a");
+        assertEquals(1, values.update(value -> value.equals("enlace-a") ? "enlace-a verificado" : value));
+        assertEquals("enlace-a verificado", values.peek("a"));
+        assertEquals("sin cambios no cuenta nada", 0, values.update(value -> value));
+
+        ResolutionCache<String> order = new ResolutionCache<>(2, value -> Long.MAX_VALUE);
+        order.get("a", () -> "enlace-a");
+        order.get("b", () -> "enlace-b");
+        order.update(value -> value + "!");
+        order.get("c", () -> "enlace-c");
+        assertNull("actualizar «a» no la vuelve reciente: sale primero al llenarse", order.peek("a"));
+        assertEquals("enlace-b!", order.peek("b"));
+    }
 }

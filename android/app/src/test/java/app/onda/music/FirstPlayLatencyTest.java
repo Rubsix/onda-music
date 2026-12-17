@@ -105,6 +105,20 @@ public class FirstPlayLatencyTest {
         assertFalse(SongResolver.freshLinkSkipsProbe(true, false, true, 0, NOW));
     }
 
+    @Test public void aLinkThatOpenedFineCountsAsVerifiedAndSkipsTheNextProbe() {
+        String url = "https://rr1---sn-a.googlevideo.com/videoplayback?expire=9999999999&itag=251";
+        SongResolver.Source played = new SongResolver.Source(new SongResolver.Source("abcdefghijk", url, "audio/webm"), java.util.Collections.emptyMap(), "quick-unprobed");
+        assertFalse(played.verified);
+        SongResolver.Source confirmed = SongResolver.confirmedIfSame(played, url);
+        assertTrue(confirmed.verified);
+        assertTrue(confirmed.verifiedAtMs > 0);
+        assertEquals(played.extractedAtMs, confirmed.extractedAtMs);
+        assertTrue("al volver a esa canción no hace falta la conexión de prueba",
+                SongResolver.probeSkippable(true, false, confirmed.verified, confirmed.verifiedAtMs, System.currentTimeMillis()));
+        assertSame("otro enlace no se toca", played, SongResolver.confirmedIfSame(played, url + "&otro=1"));
+        assertSame("lo ya verificado no cambia su sello", confirmed, SongResolver.confirmedIfSame(confirmed, url));
+    }
+
     @Test public void copiesOfASourceKeepWhenItWasExtracted() {
         SongResolver.Source source = new SongResolver.Source("abcdefghijk", "https://rr1---sn-a.googlevideo.com/videoplayback?expire=9999999999", "audio/mp4");
         SongResolver.Source copy = new SongResolver.Source(source, java.util.Collections.emptyMap(), "quick-unprobed");

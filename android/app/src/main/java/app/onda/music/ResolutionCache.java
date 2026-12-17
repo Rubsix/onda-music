@@ -71,6 +71,18 @@ final class ResolutionCache<T> {
         values.remove(key); flights.remove(key); // una tarea antigua no puede volver a guardar un enlace invalidado
     }
     synchronized int size() { return values.size(); }
+    /**
+     * Reemplaza en su sitio las entradas que `change` devuelva distintas (sin tocar el orden LRU
+     * ni las búsquedas en vuelo). Devuelve cuántas cambiaron.
+     */
+    synchronized int update(java.util.function.UnaryOperator<T> change) {
+        int changed = 0;
+        for (Map.Entry<String, T> entry : values.entrySet()) {
+            T next = change.apply(entry.getValue());
+            if (next != null && next != entry.getValue()) { entry.setValue(next); changed++; }
+        }
+        return changed;
+    }
     /** Vacía lo guardado (las búsquedas en curso terminan y se descartan solas si vencieron). */
     synchronized void clear() { values.clear(); }
 }

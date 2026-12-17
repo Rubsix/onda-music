@@ -392,8 +392,10 @@ public final class OndaPlaybackService extends MediaLibraryService {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(AudioHttp.USER_AGENT)
                 .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000).setAllowCrossProtocolRedirects(false);
         // Cada instancia lleva su propio contador; el reproductor entrante también necesita telemetría antes del crossfade.
-        http.setTransferListener(context.metrics);
-        DefaultDataSource.Factory plain = new DefaultDataSource.Factory(this, http);
+        // Telemetría + «este enlace abrió bien» (queda verificado y la próxima vez no se prueba).
+        http.setTransferListener(new WorkingLinkListener.Fanout(context.metrics, WorkingLinkListener.INSTANCE));
+        // Plan B: si la conexión no responde en 1,2 s, se abre otra al mismo enlace.
+        DefaultDataSource.Factory plain = new DefaultDataSource.Factory(this, new HedgedDataSource.Factory(http));
         // Caché en disco: lo que ya sonó vuelve a sonar al instante y sin datos.
         CacheDataSource.Factory cached = new CacheDataSource.Factory()
                 .setCache(AudioCache.get(this))
@@ -747,15 +749,18 @@ public final class OndaPlaybackService extends MediaLibraryService {
         resolver.tracks.put(key, track);
         Bundle extras = new Bundle(); extras.putString("track", track.toString());
         if (track.optBoolean("explicit", false)) extras.putLong(androidx.media3.session.MediaConstants.EXTRAS_KEY_IS_EXPLICIT, 1L);
-        String title = track.optString("title");
-        MediaMetadata.Builder metadata = new MediaMetadata.Builder().setTitle(title).setDisplayTitle(title).setArtist(SongResolver.artist(track)).setExtras(extras);
+        // «Adivina la canción» (Laboratorio): ni la notificación ni el widget revelan cuál suena.
+        boolean blind = isBlindContext(contextId);
+        String title = blind ? "Canción misteriosa" : track.optString("title");
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder().setTitle(title).setDisplayTitle(title)
+                .setArtist(blind ? "Adivina la canción" : SongResolver.artist(track)).setExtras(extras);
         // Con la duración en los metadatos, Android Auto muestra la barra de progreso desde el primer segundo.
         long durationMs = track.optLong("durationMs", 0);
         if (durationMs > 0) metadata.setDurationMs(durationMs);
         JSONObject album = track.optJSONObject("album");
-        if (album != null && !album.optString("name").isEmpty()) metadata.setAlbumTitle(album.optString("name"));
+        if (!blind && album != null && !album.optString("name").isEmpty()) metadata.setAlbumTitle(album.optString("name"));
         String image = track.optString("image");
-        if (image.startsWith("https://")) metadata.setArtworkUri(Uri.parse(image));
+        if (!blind && image.startsWith("https://")) metadata.setArtworkUri(Uri.parse(image));
         return new MediaItem.Builder().setMediaId(key).setUri(new Uri.Builder().scheme("onda").authority("track").appendPath(key).build())
                 .setMediaMetadata(metadata.build()).build();
     }
@@ -928,8 +933,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
         }
         prefs.edit().putString("autoRecent", next.toString()).apply();
     }
+    static boolean isBlindContext(String context) {
+        return context != null && context.startsWith("lab:guess");
+    }
     private static boolean isUntrackedContext(String context) {
-        return context != null && (context.startsWith("home-blind-duel:") || context.startsWith("wrapped:")
+        return context != null && (context.startsWith("home-blind-duel:") || isBlindContext(context) || context.startsWith("wrapped:")
                 || "mix-preview".equals(context) || "explore".equals(context));
     }
     private static String normalizeForSearch(String value) {
@@ -1188,9 +1196,22 @@ public final class OndaPlaybackService extends MediaLibraryService {
             else SongResolver.prefetch(new JSONObject(track.toString()), origin);
         }
         if (!batch.isEmpty()) SongResolver.prefetchVisible(batch, origin);
-        // En Wi-Fi, las primeras filas visibles también bajan el principio del audio (192 KB):
-        // al tocarlas, el sonido sale del disco en vez de esperar la conexión.
-        for (int i = 0; i < Math.min(3, batch.size()); i++) AudioHeadPrefetch.visible(this, batch.get(i), origin);
+        // Las primeras filas visibles también bajan el principio del audio: en Wi-Fi 192 KB (6
+        // filas) y con datos 64 KB (4 filas). Al tocarlas suena desde el disco, el servidor ya
+        // tiene la canción a mano (la 1.ª petición a una canción poco escuchada tardaba ~0,5 s más)
+        // y el enlace queda verificado.
+        int rows = AudioHeadPrefetch.visibleRows(this);
+        for (int i = 0; i < Math.min(rows, batch.size()); i++) AudioHeadPrefetch.visible(this, batch.get(i), origin);
+    }
+    /** El dedo se apoyó sobre una fila: preparar esa canción ya, antes de que llegue el toque. */
+    void prefetchTouch(JSONArray tracks, String backend) throws Exception {
+        if (tracks.length() == 0) return;
+        String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
+        JSONObject track = tracks.getJSONObject(0);
+        String key = track.optString("key");
+        if (track.toString().length() > 8000 || key.isEmpty() || track.optString("title").isEmpty()) return;
+        if (DownloadStore.completedFile(this, key) != null || AudioCache.completeKey(this, key) != null) return;
+        SongResolver.prefetchNow(new JSONObject(track.toString()), origin);
     }
     /**
      * Solo la búsqueda/coincidencia (sin extraer ni tocar audio) para resultados más abajo en
@@ -2489,6 +2510,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // El Wrapped tiene una cola cerrada (por ejemplo, su TOP 30): no debe
         // añadir recomendaciones al final aunque Autoplay esté activado.
         if (context.startsWith("wrapped:")) return;
+        // Laboratorio: el juego y «Lista a la medida» terminan donde terminan (la lista dura lo pedido).
+        if (context.startsWith("lab:guess") || context.startsWith("lab:fit")) return;
         // Vistas previas de Explorar: cada deslizamiento cambia la cola; no pedir radio.
         if (context.equals("explore")) return;
         if (!autoplay || repeatMode != 0 || radioPending || queue.isEmpty() || resolver.backend.isEmpty() || player.getCurrentMediaItemIndex() < queue.size() - 3) return;

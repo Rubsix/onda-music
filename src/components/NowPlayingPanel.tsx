@@ -1,5 +1,6 @@
 "use client";
 
+import { blindPlaybackLabels, isBlindPlaybackContext } from "@/lib/playback-context";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
 import { AudioWaveform, ArrowDownToLine, BookmarkPlus, Check, ChevronDown, CircleHelp, Download, Gauge, GripVertical, Heart, Layers, ListMusic, Loader2, Maximize2, Mic2, MoreVertical, Pause, Play, Radio, Repeat, Repeat1, Share2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -218,8 +219,8 @@ export default function NowPlayingPanel({
   const { current, queue, queueIndex, durationMs } = p;
   const recommendationFeedback = current?.isRecommended ? getRecommendationFeedback(current) : null;
   const positionMs = usePlayerClock(); // letras y barra fluidas sin re-render global
-  const blindDuel = p.contextId?.startsWith("home-blind-duel:") ?? false;
-  const blindLabel = `Pista ${p.contextId?.split(":").at(-1) ?? "?"}`;
+  const blindDuel = isBlindPlaybackContext(p.contextId);
+  const blindLabel = blindPlaybackLabels(p.contextId).title;
   // Menú «⋮» de la canción (hoja estilo Spotify) y fuente de la cabecera.
   const [sheetOpen, setSheetOpen] = useState(false);
   const source = playbackSource(p.contextId);

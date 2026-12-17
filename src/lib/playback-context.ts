@@ -7,6 +7,8 @@ export type QueueEndPolicy = "youtube-radio" | "spotify-continuation" | "finite-
 /** Decide qué debe ocurrir cuando se agota la cola de cada contexto. */
 export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
   if (contextId?.startsWith("wrapped:")) return "finite-list";
+  // Laboratorio: el juego y «Lista a la medida» (dura justo lo pedido) no siguen con radio.
+  if (contextId?.startsWith("lab:guess") || contextId?.startsWith("lab:fit")) return "finite-list";
   if (contextId?.startsWith("youtube-search:")) return "youtube-radio";
   if (contextId?.startsWith("videoradio:")) return "youtube-radio";
   if (contextId?.startsWith("search:")) return "spotify-continuation";
@@ -19,12 +21,26 @@ export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
  * En esos contextos la radio debe encolar videos similares al que suena,
  * no la radio musical de YouTube Music.
  */
+/**
+ * Reproducción «a ciegas»: la canción no se muestra en ningún lado (duelo a ciegas del inicio y
+ * «Adivina la canción» del Laboratorio).
+ */
+export function isBlindPlaybackContext(contextId: string | null | undefined): boolean {
+  return Boolean(contextId && (contextId.startsWith("home-blind-duel:") || contextId.startsWith("lab:guess")));
+}
+
+/** Qué se muestra en lugar del título y del artista mientras suena a ciegas. */
+export function blindPlaybackLabels(contextId: string | null | undefined): { title: string; subtitle: string; error: string } {
+  if (contextId?.startsWith("lab:guess")) return { title: "Canción misteriosa", subtitle: "Adivina la canción", error: "No se pudo poner el fragmento" };
+  return { title: `Pista ${contextId?.split(":").at(-1) ?? "?"}`, subtitle: "Comparación a ciegas", error: "No se pudo iniciar la pista" };
+}
+
 /** Contextos efímeros (duelo a ciegas, banda sonora del Wrapped) cuya
  *  reproducción NO debe registrarse en historial ni perfil de gustos. */
 export function isUntrackedPlaybackContext(contextId: string | null | undefined): boolean {
   // Sesión privada: nada cuenta, sea cual sea el contexto.
   if (isPrivateSession()) return true;
-  return Boolean(contextId && (contextId.startsWith("home-blind-duel:") || contextId.startsWith("wrapped:") || contextId === "mix-preview"
+  return Boolean(contextId && (isBlindPlaybackContext(contextId) || contextId.startsWith("wrapped:") || contextId === "mix-preview"
     // Vistas previas de Explorar (deslizar no es escuchar; «Escuchar completa» sí cuenta).
     || contextId === "explore"
     // Playlists excluidas del perfil de gustos (como en Spotify): no cuentan para nada.

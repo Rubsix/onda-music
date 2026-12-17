@@ -1,5 +1,6 @@
 "use client";
 
+import { blindPlaybackLabels, isBlindPlaybackContext } from "@/lib/playback-context";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
 import {
   AudioWaveform,  Check,
@@ -130,7 +131,8 @@ export default function PlayerBar({
   const p = usePlayer();
   const { current, paused, durationMs } = p;
   const positionMs = usePlayerClock(); // fluido, solo re-renderiza esta barra
-  const blindDuel = p.contextId?.startsWith("home-blind-duel:") ?? false;
+  const blindDuel = isBlindPlaybackContext(p.contextId);
+  const blindLabels = blindPlaybackLabels(p.contextId);
   const { likedOf, toggle } = useLikes([current]);
   const seek = useDrag((r) => current && durationMs > 0 && p.seek(Math.round(r * durationMs)));
   const seekM = useDrag((r) => current && durationMs > 0 && p.seek(Math.round(r * durationMs)));
@@ -223,8 +225,8 @@ export default function PlayerBar({
             <>
               <button
                 type="button"
-                aria-label={blindDuel ? "Portada oculta durante el duelo a ciegas" : "Abrir panel de la canción"}
-                title={blindDuel ? "La identidad se revela al terminar el duelo" : "Abrir información y cola"}
+                aria-label={blindDuel ? "Portada oculta: la canción es secreta" : "Abrir panel de la canción"}
+                title={blindDuel ? "La canción se revela al final" : "Abrir información y cola"}
                 onClick={blindDuel ? undefined : onToggleNp}
                 className="shrink-0 rounded-[4px] transition-transform hover:scale-105"
               >
@@ -237,7 +239,7 @@ export default function PlayerBar({
                       current.isRecommended ? "track-glow" : "font-medium text-white"
                     }`}
                   >
-                    {blindDuel ? `Pista ${p.contextId?.split(":").at(-1) ?? "?"}` : current.title}
+                    {blindDuel ? blindLabels.title : current.title}
                   </p>
                   {current.isRecommended && (
                     /* En el teléfono solo el ícono: la etiqueta entera («Descubrimiento diario»)
@@ -254,11 +256,11 @@ export default function PlayerBar({
                 </div>
                 {p.playbackError ? (
                   <p className="truncate text-[11px] font-medium text-amber-200">
-                    {blindDuel ? "No se pudo iniciar la pista" : p.playbackError}
+                    {blindDuel ? blindLabels.error : p.playbackError}
                   </p>
                 ) : (
                   <p className="truncate text-xs text-sub">
-                    {blindDuel ? "Comparación a ciegas" : `${current.themeTag ? `${current.themeTag} · ` : ""}${artistLine(current)}`}
+                    {blindDuel ? blindLabels.subtitle : `${current.themeTag ? `${current.themeTag} · ` : ""}${artistLine(current)}`}
                   </p>
                 )}
                 {p.playbackError && (

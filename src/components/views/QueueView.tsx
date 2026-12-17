@@ -1,5 +1,6 @@
 "use client";
 
+import { isBlindPlaybackContext } from "@/lib/playback-context";
 import { Bookmark, Eraser, GripVertical, ListMusic, Play, Plus, Save, Sparkles, TimerReset, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
@@ -37,7 +38,7 @@ export default function QueueView() {
   const p = usePlayer();
   const { current, queue, queueIndex, contextId, durationMs } = p;
   const positionMs = usePlayerClock();
-  const blindDuel = contextId?.startsWith("home-blind-duel:") ?? false;
+  const blindDuel = isBlindPlaybackContext(contextId);
   const savedQueues = useSavedQueues();
   const { createPlaylist, addTracksToPlaylist } = useLocalPlaylists();
   const [playlistName, setPlaylistName] = useState("");

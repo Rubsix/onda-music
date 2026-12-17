@@ -31,6 +31,8 @@ import {
   isPlaybackCursorCurrent,
   isVideoRadioContext,
   isUntrackedPlaybackContext,
+  blindPlaybackLabels,
+  isBlindPlaybackContext,
 } from "@/lib/playback-context";
 import { fisherYatesShuffle, randomInt } from "@/lib/random";
 import { attachEQElement } from "@/lib/equalizer";
@@ -2847,10 +2849,11 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
   /* pantalla de bloqueo / teclas multimedia */
   useEffect(() => {
     if (!current || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
-    const blindDuel = contextId?.startsWith("home-blind-duel:") ?? false;
+    const blindDuel = isBlindPlaybackContext(contextId);
+    const blindLabels = blindPlaybackLabels(contextId);
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: blindDuel ? `Pista ${contextId?.split(":").at(-1) ?? "?"}` : current.title,
-      artist: blindDuel ? "Duelo a ciegas" : artistLine(current),
+      title: blindDuel ? blindLabels.title : current.title,
+      artist: blindDuel ? blindLabels.subtitle : artistLine(current),
       album: blindDuel ? "ONDA" : current.album?.name ?? "",
       artwork: !blindDuel && current.image ? [{ src: current.image, sizes: "300x300" }] : [],
     });

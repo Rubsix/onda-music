@@ -232,6 +232,7 @@ public final class OndaPlugin extends Plugin {
     @PluginMethod public void prefetch(PluginCall call) {
         service(call, current -> {
             if (Boolean.TRUE.equals(call.getBoolean("matchOnly", false))) current.prefetchMatches(call.getArray("tracks", new JSArray()), call.getString("backend", ""));
+            else if (Boolean.TRUE.equals(call.getBoolean("touch", false))) current.prefetchTouch(call.getArray("tracks", new JSArray()), call.getString("backend", ""));
             else current.prefetch(call.getArray("tracks", new JSArray()), call.getString("backend", ""), Boolean.TRUE.equals(call.getBoolean("visible", false)));
             call.resolve();
         });

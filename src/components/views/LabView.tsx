@@ -9,9 +9,7 @@ import { usePlayer } from "@/hooks/player";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { AMBIENT_KINDS, ambientStatus, setAmbientVolume, startAmbient, stopAmbient, type AmbientKind } from "@/lib/lab/ambient";
 import { FOCUS_QUERIES, formatRemaining, loadFocus, saveFocus, startFocus, stopFocus, type FocusState } from "@/lib/lab/focus";
-import useSWR from "swr";
-import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
-import { sp, spAllFast } from "@/lib/api";
+import { sp } from "@/lib/api";
 import { alarmMix, alarmMoment, describeAlarm } from "@/lib/lab/alarm-mix";
 import { moodTracks } from "@/lib/lab/mood-tracks";
 import {
@@ -22,118 +20,66 @@ import { buildSleepQueue, SLEEP_STAGES } from "@/lib/lab/sleep";
 import { runModeOn, setLabLive, setRunModeOn, useLabLive } from "@/lib/lab/store";
 import { buildTrivia, lyricQuestion, triviaShareText, type TriviaQuestion } from "@/lib/lab/trivia";
 import type { WeatherNow } from "@/lib/lab/weather";
-import { useListeningHistory } from "@/lib/listening-history";
+import { useListeningHistory, useStatsListeningHistory } from "@/lib/listening-history";
 import { fetchLyrics } from "@/lib/lyrics";
 import { isAndroid, Onda } from "@/lib/native";
 import { resolveModeSource } from "@/lib/mode-sources";
-import { toTrack, type SearchResults, type SpPlaylist, type Track } from "@/lib/types";
+import { toTrack, type SearchResults, type Track } from "@/lib/types";
+import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, Toggle, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
+import { BlendCard, ClockCard, FitListCard, GuessCard, RediscoverCard, TimeMachineCard } from "@/components/lab/LabMoreCards";
 
-/** Laboratorio: 10 funciones experimentales que solo aparecen en ONDA Test. */
+type LabCategory = "all" | "listen" | "play" | "phone";
+
+const CATEGORIES: { id: LabCategory; label: string }[] = [
+  { id: "all", label: "Todo" },
+  { id: "listen", label: "Para escuchar" },
+  { id: "play", label: "Juegos y datos" },
+  { id: "phone", label: "Con el teléfono" },
+];
+
+/** Laboratorio: funciones experimentales que solo aparecen en ONDA Test. */
 export default function LabView() {
   const android = isAndroid();
+  const history = useStatsListeningHistory();
+  const [category, setCategory] = useState<LabCategory>("all");
+  const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode }[] = [
+    { id: "guess", category: "play", node: <GuessCard history={history} /> },
+    { id: "visualizer", category: "listen", node: <VisualizerCard /> },
+    { id: "rediscover", category: "listen", node: <RediscoverCard history={history} /> },
+    { id: "fit", category: "listen", node: <FitListCard history={history} /> },
+    { id: "focus", category: "listen", node: <FocusCard /> },
+    { id: "sleep", category: "listen", node: <SleepCard /> },
+    { id: "time", category: "listen", node: <TimeMachineCard /> },
+    { id: "blend", category: "listen", node: <BlendCard /> },
+    { id: "weather", category: "listen", node: <WeatherCard /> },
+    { id: "clock", category: "play", node: <ClockCard history={history} /> },
+    { id: "trivia", category: "play", node: <TriviaCard /> },
+    { id: "places", category: "phone", node: <PlacesCard /> },
+    { id: "run", category: "phone", node: android ? <RunCard /> : <AndroidOnly icon={<Footprints className="h-6 w-6" />} title="Modo correr" text="Usa el sensor de pasos del teléfono: pruébalo en ONDA Test para Android." /> },
+    { id: "gestures", category: "phone", node: android ? <GesturesCard /> : <AndroidOnly icon={<Smartphone className="h-6 w-6" />} title="Gestos" text="Agitar para cambiar de canción y voltear para pausar: solo en el teléfono." /> },
+    { id: "alarm", category: "phone", node: android ? <AlarmCard /> : <AndroidOnly icon={<AlarmClock className="h-6 w-6" />} title="Despertador con DJ Livi" text="Necesita las alarmas del teléfono: solo en ONDA Test para Android." /> },
+    { id: "devices", category: "phone", node: android ? <DevicesCard /> : <AndroidOnly icon={<Car className="h-6 w-6" />} title="Audífonos y carro" text="Detecta lo que conectas al teléfono: solo en ONDA Test para Android." /> },
+  ];
+  const visible = cards.filter((card) => category === "all" || card.category === category);
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-10 pt-5 md:px-8 md:pt-8">
+    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-10 pt-5 md:px-8 md:pt-8">
       <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-green">
         <FlaskConical className="h-4 w-4" /> Solo en ONDA Test
       </p>
       <h1 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Laboratorio</h1>
-      <p className="mb-8 max-w-2xl text-sm leading-6 text-sub">
-        Funciones nuevas en prueba. Si algo falla o no te convence, se ajusta antes de pasarlo a la app oficial.
+      <p className="mb-5 max-w-2xl text-sm leading-6 text-sub">
+        {cards.length} funciones nuevas en prueba. Si algo falla o no te convence, se ajusta antes de pasarlo a la app oficial.
       </p>
-      <div className="grid gap-4">
-        <VisualizerCard />
-        <FocusCard />
-        <SleepCard />
-        <WeatherCard />
-        <TriviaCard />
-        <PlacesCard />
-        {android ? <RunCard /> : <AndroidOnly icon={<Footprints className="h-6 w-6" />} title="Modo correr" text="Usa el sensor de pasos del teléfono: pruébalo en ONDA Test para Android." />}
-        {android ? <GesturesCard /> : <AndroidOnly icon={<Smartphone className="h-6 w-6" />} title="Gestos" text="Agitar para cambiar de canción y voltear para pausar: solo en el teléfono." />}
-        {android ? <AlarmCard /> : <AndroidOnly icon={<AlarmClock className="h-6 w-6" />} title="Despertador con DJ Livi" text="Necesita las alarmas del teléfono: solo en ONDA Test para Android." />}
-        {android ? <DevicesCard /> : <AndroidOnly icon={<Car className="h-6 w-6" />} title="Audífonos y carro" text="Detecta lo que conectas al teléfono: solo en ONDA Test para Android." />}
+      <div className="mb-5"><Chips label="Categorías" value={category} onChange={setCategory} options={CATEGORIES} /></div>
+      {/* grid-cols-1 = minmax(0, 1fr): la columna nunca crece más que la pantalla. */}
+      <div className="grid grid-cols-1 gap-4">
+        {visible.map((card) => <div key={card.id} className="min-w-0">{card.node}</div>)}
       </div>
     </div>
   );
 }
 
-/* ------------------------------- piezas comunes ------------------------------- */
-
-function Card({ icon, title, tone, children, description }: { icon: ReactNode; title: string; tone: string; description: string; children?: ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-white/10 bg-card p-5 md:p-6">
-      <div className="flex items-start gap-4">
-        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <p className="mt-1 text-sm leading-6 text-sub">{description}</p>
-        </div>
-      </div>
-      {children && <div className="mt-4">{children}</div>}
-    </section>
-  );
-}
-
-function AndroidOnly({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  return <Card icon={icon} title={title} tone="bg-white/5 text-white/50" description={text} />;
-}
-
-function Primary({ onClick, children, busy, disabled }: { onClick: () => void; children: ReactNode; busy?: boolean; disabled?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={busy || disabled}
-      className="inline-flex items-center gap-2 rounded-full bg-green px-5 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.03] disabled:opacity-50">
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{children}
-    </button>
-  );
-}
-
-function Secondary({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-bold hover:border-white disabled:opacity-50">
-      {children}
-    </button>
-  );
-}
-
-function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (value: T) => void }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((option) => (
-        <button key={String(option.id)} type="button" onClick={() => onChange(option.id)} aria-pressed={option.id === value}
-          className={`rounded-full px-3 py-1.5 text-sm font-semibold ${option.id === value ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}>
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 py-1.5 text-sm font-semibold">
-      <span>{label}</span>
-      <input type="checkbox" className="h-5 w-5 accent-[#1ed760]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-    </label>
-  );
-}
-
-/** Busca canciones de ambiente y las pone a sonar. */
-function usePlayMood() {
-  const player = usePlayer();
-  const [busy, setBusy] = useState<string | null>(null);
-  const run = async (id: string, queries: readonly string[], contextId: string, limit = 40): Promise<Track[]> => {
-    setBusy(id);
-    try {
-      const tracks = await moodTracks(queries, limit);
-      if (!tracks.length) { player.flash("No encontré canciones ahora. Revisa la conexión."); return []; }
-      player.play(tracks, 0, contextId);
-      return tracks;
-    } finally {
-      setBusy(null);
-    }
-  };
-  return { busy, run, player };
-}
+/* Card, botones, chips y usePlayMood viven en components/lab/LabUi.tsx. */
 
 /* -------------------------------- 10 · visualizador -------------------------------- */
 
@@ -511,7 +457,6 @@ type AlarmInfo = { enabled: boolean; at: number; hour: number; minute: number; r
 function AlarmCard() {
   const player = usePlayer();
   const history = useListeningHistory();
-  const { playlists: localPlaylists } = useLocalPlaylists();
   const [info, setInfo] = useState<AlarmInfo | null>(null);
   const [time, setTime] = useState("07:00");
   /** null = la próxima vez que llegue esa hora; 0 hoy, 1 mañana, 2 pasado mañana. */
@@ -536,12 +481,7 @@ function AlarmCard() {
       setRepeat(value.repeat);
     }).catch(() => undefined);
   }, []);
-  const { data: spotifyPlaylists } = useSWR(music === "playlist" ? "lab:alarm-playlists" : null, () => spAllFast<SpPlaylist>("me/playlists?limit=100", 500));
-  const playlistOptions = useMemo(() => [
-    { id: "liked", name: "Tus me gusta" },
-    ...localPlaylists.filter((item) => item.tracks.length > 0).map((item) => ({ id: item.id, name: item.name })),
-    ...(spotifyPlaylists ?? []).filter((item) => item?.id).map((item) => ({ id: item.id, name: item.name })),
-  ], [localPlaylists, spotifyPlaylists]);
+  const playlistOptions = usePlaylistOptions(music === "playlist");
   useEffect(() => {
     if (music !== "song" || query.trim().length < 2) return;
     let alive = true;
@@ -625,10 +565,7 @@ function AlarmCard() {
           { id: "song", label: "Una canción" },
         ]} />
         {music === "playlist" && (
-          <select value={playlistId} onChange={(event) => setPlaylistId(event.target.value)} aria-label="Playlist del despertador"
-            className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none [color-scheme:dark]">
-            {playlistOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <PlaylistSelect label="Playlist del despertador" value={playlistId} onChange={setPlaylistId} options={playlistOptions} />
         )}
         {music === "song" && (
           <div className="space-y-2">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATCH_MAX, pickBatch, REPEAT_MS, shouldPrefetchVisible } from "@/lib/visible-prefetch";
+import { BATCH_MAX, pickBatch, REPEAT_MS, shouldPrefetchTouch, shouldPrefetchVisible, TOUCH_REPEAT_MS } from "@/lib/visible-prefetch";
 import type { Track } from "@/lib/types";
 
 const t = (key: string) => ({ key, title: key }) as unknown as Track;
@@ -25,5 +25,12 @@ describe("preparar las canciones visibles", () => {
     expect(shouldPrefetchVisible({ ...base, android: false })).toBe(false);
     expect(shouldPrefetchVisible({ ...base, online: false })).toBe(false);
     expect(shouldPrefetchVisible({ ...base, backend: "" })).toBe(false);
+  });
+  it("al apoyar el dedo pide la canción una vez y no la repite enseguida", () => {
+    const now = 1_000_000;
+    expect(shouldPrefetchTouch("k1", new Map(), now)).toBe(true);
+    expect(shouldPrefetchTouch("k1", new Map([["k1", now - 1_000]]), now)).toBe(false);
+    expect(shouldPrefetchTouch("k1", new Map([["k1", now - TOUCH_REPEAT_MS]]), now)).toBe(true);
+    expect(shouldPrefetchTouch("", new Map(), now)).toBe(false);
   });
 });

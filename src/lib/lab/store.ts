@@ -1,6 +1,32 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { GuessRound } from "@/lib/lab/guess";
+import type { Track } from "@/lib/types";
+
+/** Lo que sonaba antes de un juego, para devolverlo tal cual al terminar. */
+export interface SavedSession {
+  queue: Track[];
+  queueIndex: number;
+  contextId: string | null;
+  positionMs: number;
+  paused: boolean;
+}
+
+export interface GuessGameState {
+  id: number;
+  rounds: GuessRound[];
+  pool: Track[];
+  saved: SavedSession | null;
+}
+
+/** Restauración en curso: cuando vuelva a sonar `key`, ir a `positionMs` (y pausar si estaba en pausa). */
+export interface PendingRestore {
+  key: string;
+  positionMs: number;
+  paused: boolean;
+  since: number;
+}
 
 /** Estado en vivo del Laboratorio (compartido entre el motor y la pantalla). */
 export interface LabLive {
@@ -9,9 +35,11 @@ export interface LabLive {
   runLoading: boolean;
   placeName: string | null;
   visualizerOpen: boolean;
+  guessGame: GuessGameState | null;
+  pendingRestore: PendingRestore | null;
 }
 
-let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false };
+let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false, guessGame: null, pendingRestore: null };
 const listeners = new Set<() => void>();
 
 export function getLabLive(): LabLive { return state; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { isBlindPlaybackContext } from "@/lib/playback-context";
 import {
   Dices,
   Layers,
@@ -1385,7 +1386,7 @@ export default function DjLiviView({
           learnedTerms: vocabNow.terms.map((t) => t.intent),
           learnedAliases: vocabNow.aliases,
           ...(refinement ? { refinement: refinement.id, refinementArtist: refinement.artist } : {}),
-          currentTrack: player.current && !player.contextId?.startsWith("home-blind-duel:")
+          currentTrack: player.current && !isBlindPlaybackContext(player.contextId)
             ? {
                 spotifyId: player.current.spotifyId,
                 title: player.current.title,

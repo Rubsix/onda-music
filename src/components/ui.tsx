@@ -1,6 +1,6 @@
 "use client";
 
-import { useVisiblePrefetch } from "@/lib/visible-prefetch";
+import { prefetchOnTouch, useVisiblePrefetch } from "@/lib/visible-prefetch";
 import { isBlocked, useListeningControls } from "@/lib/listening-controls";
 import {
   ArrowUpDown,
@@ -1311,7 +1311,13 @@ function TrackTableRow({
                 setPcSelectedRow(null);
                 onPlayRow(index);
               }}
-              onPointerDown={(e) => { lastPointer.current = e.pointerType; startPress(e); startQueueSwipe(e); }}
+              onPointerDown={(e) => {
+                lastPointer.current = e.pointerType;
+                // Con el dedo (no con los botones de la fila): preparar la canción antes de soltar.
+                if (e.pointerType !== "mouse" && !selectMode && !(e.target as HTMLElement).closest("button, a, input")) prefetchOnTouch(t);
+                startPress(e);
+                startQueueSwipe(e);
+              }}
               onPointerMove={(e) => { movePress(e); moveQueueSwipe(e); }}
               onPointerUp={(e) => { finishQueueSwipe(e); cancelPress(); }}
               onPointerLeave={() => {

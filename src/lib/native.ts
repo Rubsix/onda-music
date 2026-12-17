@@ -100,7 +100,8 @@ export interface OndaPlugin {
   checkAudio(options: { backend: string }): Promise<AudioDiagnostic>;
   /** matchOnly: solo busca la coincidencia en YouTube (sin extraer audio), hasta 5 pistas. */
   /** visible: filas en pantalla ahora; pasan al frente de la cola del teléfono. */
-  prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean; visible?: boolean }): Promise<void>;
+  /** visible: filas en pantalla · touch: el dedo se apoyó en una fila (se prepara ya, como el play). */
+  prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean; visible?: boolean; touch?: boolean }): Promise<void>;
   getState(): Promise<NativePlayerState>;
   getPendingNotificationActions(): Promise<{ actions: NativeNotificationAction[] }>;
   ackNotificationAction(options: { id: number }): Promise<void>;

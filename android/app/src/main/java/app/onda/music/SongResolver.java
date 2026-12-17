@@ -132,6 +132,29 @@ final class SongResolver {
     static boolean freshLinkSkipsProbe(boolean fromCacheOrFlight, boolean offlineResolution, boolean optimisticStart, long extractedAtMs, long nowMs) {
         return fromCacheOrFlight && !offlineResolution && optimisticStart && extractedAtMs > 0 && nowMs >= extractedAtMs && nowMs - extractedAtMs < FRESH_LINK_MS;
     }
+    /**
+     * Un enlace que acaba de abrir bien (el reproductor o la precarga recibieron 200/206) queda
+     * verificado igual que tras la conexión de prueba. Antes, volver a una canción ya escuchada
+     * (o tocar una fila cuyo principio se precargó) pagaba esa prueba otra vez: medido en el
+     * teléfono, 246 de los 365 ms que tardó en sonar.
+     */
+    static int confirmWorking(String url) {
+        if (url == null || url.isEmpty()) return 0;
+        return cache.update(source -> confirmedIfSame(source, url));
+    }
+    static Source confirmedIfSame(Source source, String url) {
+        return url.equals(source.url) && !source.verified ? source.markVerified() : source;
+    }
+    /**
+     * Al apoyar el dedo sobre una fila: se busca y se saca el enlace YA, como si fuera el play
+     * (sin conexión de prueba). El toque llega ~100–150 ms después y se une a este trabajo.
+     */
+    static void prefetchNow(JSONObject track, String backend) {
+        if (track == null || track.optString("key").isEmpty() || isCached(track, backend)) return;
+        Runnable work = () -> { try { resolveNetworkWithStatus(track, backend, false, true); } catch (IOException ignored) { /* el play hará su propio intento */ } };
+        try { resolutionWorkers.execute(work); }
+        catch (java.util.concurrent.RejectedExecutionException busy) { prefetchVisible(java.util.Collections.singletonList(track), backend); }
+    }
     static synchronized void initialize(Context context) { if (matches == null) matches = new VideoMatchStore(context); }
     static String fingerprint(JSONObject track) {
         // La versión del scorer viaja en la huella: al mejorar las reglas, los emparejamientos

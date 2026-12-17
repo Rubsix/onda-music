@@ -6,10 +6,11 @@ import { useLabEnabled } from "@/lib/lab/flags";
 import { loadFocus, saveFocus, tickFocus } from "@/lib/lab/focus";
 import { currentPosition, loadPlaces, placeAt, placesEnabled, recordPlay, savePlaces } from "@/lib/lab/places";
 import { cadenceBucket, runQueries, shouldRetune } from "@/lib/lab/run";
-import { chime, getLabLive, runModeOn, setLabLive } from "@/lib/lab/store";
+import { chime, getLabLive, runModeOn, setLabLive, useLabLive } from "@/lib/lab/store";
 import { moodTracks } from "@/lib/lab/mood-tracks";
 import { isAndroid, Onda } from "@/lib/native";
 import LabVisualizer from "@/components/lab/LabVisualizer";
+import LabGuessGame from "@/components/lab/LabGuessGame";
 
 /**
  * Motor invisible del Laboratorio (solo ONDA Test): pasa los bloques de enfoque,
@@ -45,6 +46,34 @@ function LabEngine() {
     }, 1_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Al salir de un juego: cuando vuelve a sonar tu canción, al mismo segundo y en pausa si lo estaba.
+  const { pendingRestore } = useLabLive();
+  const restoreKey = player.current?.key;
+  const restoreReady = !player.buffering;
+  useEffect(() => {
+    if (!pendingRestore) return;
+    const p = live.current;
+    if (Date.now() - pendingRestore.since > 20_000) {
+      setLabLive({ pendingRestore: null });
+      p.setTransientGain(1);
+      return;
+    }
+    if (restoreKey !== pendingRestore.key || !restoreReady) return;
+    setLabLive({ pendingRestore: null });
+    if (pendingRestore.paused) p.setPlaybackPaused(true);
+    if (pendingRestore.positionMs > 3_000) p.seek(pendingRestore.positionMs);
+    window.setTimeout(() => live.current.setTransientGain(1), 400);
+  }, [pendingRestore, restoreKey, restoreReady]);
+  useEffect(() => {
+    if (!pendingRestore) return;
+    // Por si la canción nunca llega a sonar: el volumen vuelve igual.
+    const timer = window.setTimeout(() => {
+      setLabLive({ pendingRestore: null });
+      live.current.setTransientGain(1);
+    }, 21_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingRestore]);
 
   // Recuerdos por lugar: una vez por canción, si está activado (ubicación aproximada, solo local).
   const placedKey = useRef<string | null>(null);
@@ -100,5 +129,5 @@ function LabEngine() {
     return () => { handles.forEach((handle) => void handle.then((h) => h.remove())); };
   }, []);
 
-  return <LabVisualizer />;
+  return <><LabVisualizer /><LabGuessGame /></>;
 }
