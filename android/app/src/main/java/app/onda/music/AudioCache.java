@@ -146,46 +146,90 @@ final class AudioCache {
     }
 
     /** LRU como el de Media3, pero con límite ajustable sin recrear la caché. */
+    /**
+     * LRU con margen libre. Antes, hacer lugar (borrar canciones viejas, y cada borrado toca la base
+     * de datos de la caché) ocurría en el hilo que abre la canción, entre recibir la respuesta y leer
+     * el primer byte: con la caché llena eso sumaba cientos de ms a cada arranque. Ahora se recorta
+     * en segundo plano hasta dejar un margen libre, y abrir una canción solo borra si de verdad no
+     * cabe. Los borrados siempre toman primero la caché y después este objeto, como SimpleCache.
+     */
     static final class MutableLruEvictor implements CacheEvictor {
+        static final long MAX_HEADROOM_BYTES = 64L * 1024L * 1024L;
+        private static final java.util.concurrent.ThreadPoolExecutor TRIMMER = trimmer();
         private final NavigableSet<CacheSpan> spans = new TreeSet<>(MutableLruEvictor::compare);
+        private final java.util.concurrent.Executor executor;
         private long maxBytes;
         private long currentSize;
+        private boolean trimScheduled;
 
-        MutableLruEvictor(long maxBytes) { this.maxBytes = maxBytes; }
+        MutableLruEvictor(long maxBytes) { this(maxBytes, TRIMMER); }
+        MutableLruEvictor(long maxBytes, java.util.concurrent.Executor executor) { this.maxBytes = maxBytes; this.executor = executor; }
 
-        synchronized void setMaxBytes(Cache cache, long maxBytes) {
-            this.maxBytes = maxBytes;
-            evict(cache, 0);
+        private static java.util.concurrent.ThreadPoolExecutor trimmer() {
+            java.util.concurrent.ThreadPoolExecutor executor = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.LinkedBlockingQueue<>(), task -> {
+                        Thread thread = new Thread(task, "onda-audio-cache-trim");
+                        thread.setPriority(Thread.MIN_PRIORITY); thread.setDaemon(true); return thread;
+                    });
+            executor.allowCoreThreadTimeOut(true);
+            return executor;
         }
+
+        /** Margen que se deja libre: 1/8 del límite, como mucho 64 MB (varias canciones nuevas). */
+        static long headroom(long maxBytes) { return Math.max(0, Math.min(MAX_HEADROOM_BYTES, maxBytes / 8)); }
+
+        void setMaxBytes(Cache cache, long maxBytes) {
+            synchronized (this) { this.maxBytes = maxBytes; }
+            trimNow(cache);
+        }
+        synchronized long currentSize() { return currentSize; }
 
         @Override public boolean requiresCacheSpanTouches() { return true; }
         @Override public void onCacheInitialized() {}
         @Override public synchronized void onStartFile(Cache cache, String key, long position, long length) {
-            if (length != C.LENGTH_UNSET) evict(cache, length);
+            // SimpleCache llama con la caché tomada: solo si de verdad no cabe se borra aquí.
+            if (length != C.LENGTH_UNSET) removeAll(cache, pick(maxBytes, length));
+            scheduleTrim(cache);
         }
         @Override public synchronized void onSpanAdded(Cache cache, CacheSpan span) {
             spans.add(span);
             currentSize += span.length;
-            evict(cache, 0);
+            scheduleTrim(cache);
         }
         @Override public synchronized void onSpanRemoved(Cache cache, CacheSpan span) {
-            spans.remove(span);
-            currentSize -= span.length;
+            if (spans.remove(span)) currentSize -= span.length;
         }
         @Override public synchronized void onSpanTouched(Cache cache, CacheSpan oldSpan, CacheSpan newSpan) {
             onSpanRemoved(cache, oldSpan);
             onSpanAdded(cache, newSpan);
         }
 
-        private void evict(Cache cache, long requiredSpace) {
+        /** Recorta hasta el límite menos el margen (fuera del candado de este objeto). */
+        void trimNow(Cache cache) {
+            List<CacheSpan> doomed;
+            synchronized (this) { trimScheduled = false; doomed = pick(maxBytes - headroom(maxBytes), 0); }
+            removeAll(cache, doomed);
+        }
+        private void scheduleTrim(Cache cache) {
+            if (trimScheduled || currentSize <= maxBytes - headroom(maxBytes)) return;
+            trimScheduled = true;
+            try { executor.execute(() -> trimNow(cache)); }
+            catch (RuntimeException rejected) { trimScheduled = false; }
+        }
+        private List<CacheSpan> pick(long limit, long requiredSpace) {
             List<CacheSpan> doomed = new ArrayList<>();
             long size = currentSize;
             for (CacheSpan span : spans) {
-                if (size + requiredSpace <= maxBytes) break;
+                if (size + requiredSpace <= limit) break;
                 doomed.add(span);
                 size -= span.length;
             }
-            for (CacheSpan span : doomed) cache.removeSpan(span);
+            return doomed;
+        }
+        private static void removeAll(Cache cache, List<CacheSpan> doomed) {
+            for (CacheSpan span : doomed) {
+                try { cache.removeSpan(span); } catch (RuntimeException ignored) { /* ya no estaba */ }
+            }
         }
 
         private static int compare(CacheSpan a, CacheSpan b) {
