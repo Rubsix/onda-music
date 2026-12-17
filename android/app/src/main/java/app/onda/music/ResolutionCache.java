@@ -71,4 +71,6 @@ final class ResolutionCache<T> {
         values.remove(key); flights.remove(key); // una tarea antigua no puede volver a guardar un enlace invalidado
     }
     synchronized int size() { return values.size(); }
+    /** Vacía lo guardado (las búsquedas en curso terminan y se descartan solas si vencieron). */
+    synchronized void clear() { values.clear(); }
 }

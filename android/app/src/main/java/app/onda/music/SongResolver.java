@@ -42,12 +42,7 @@ final class SongResolver {
         Source(String videoId, String url, String mime, String provider, Map<String, String> headers) {
             this.timing = java.util.Collections.emptyMap(); this.resolutionPath = provider; this.searchPath = ""; this.verified = false; this.verifiedAtMs = 0;
             this.videoId = videoId; this.url = url; this.mime = mime; this.provider = provider; this.headers = Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
-            long expires = System.currentTimeMillis() + 10 * 60_000L;
-            try {
-                String raw = Uri.parse(url).getQueryParameter("expire");
-                if (raw != null) expires = Math.min(expires, Long.parseLong(raw) * 1000L - 60_000L);
-            } catch (Exception ignored) { /* TTL conservador */ }
-            this.expiresAt = expires;
+            this.expiresAt = expiryFor(url, System.currentTimeMillis());
         }
         Source(Source source, java.util.Map<String, Long> timing, String path) { this(source, timing, path, source.searchPath); }
         Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath) { this(source, timing, path, searchPath, source.verified); }
@@ -65,6 +60,28 @@ final class SongResolver {
             return confirmed;
         }
     }
+    /**
+     * Cuánto se guarda un enlace ya conseguido. YouTube los firma por ~6 h; guardarlos solo 10 min
+     * obligaba a repetir búsqueda + extracción (~2 s) al volver a una canción poco después. Ahora
+     * hasta 3 h (y 30 min antes de que venza). Los de más de 20 min pasan por una conexión de prueba
+     * antes de sonar (PROBE_SKIP_WINDOW_MS) y al cambiar de red se descartan (forgetAllSources).
+     */
+    static long expiryFor(String url, long now) {
+        Long expireSeconds = null;
+        try {
+            String raw = Uri.parse(url).getQueryParameter("expire");
+            if (raw != null) expireSeconds = Long.parseLong(raw);
+        } catch (Exception ignored) { /* TTL conservador */ }
+        return expiryAt(expireSeconds, now);
+    }
+    /** Pura: sin «expire» en la URL, 10 min; con él, hasta 3 h y siempre 30 min antes de que venza. */
+    static long expiryAt(Long expireSeconds, long now) {
+        if (expireSeconds == null) return now + 10 * 60_000L;
+        return Math.min(now + SIGNED_URL_KEEP_MS, expireSeconds * 1000L - 30 * 60_000L);
+    }
+    static final long SIGNED_URL_KEEP_MS = 3L * 3600_000L;
+    /** Wi-Fi ↔ datos: los enlaces firmados suelen ir atados a la conexión que los pidió. */
+    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); }
     final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
     private static final ResolutionCache<Source> cache = new ResolutionCache<>(600, source -> source.expiresAt);
     private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(300, source -> source.expiresAt);
@@ -350,7 +367,10 @@ final class SongResolver {
                 return timed(result, start, searched, "optimistic-unprobed", searchPath);
             } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
         }
-        if (!requireVerified) {
+        // También en el reintento (requireVerified): ambos candidatos salen verificados. Antes el
+        // reintento iba solo por el extractor mantenido y una primera canción con enlace fallido
+        // llegó a tardar 5,4 s.
+        {
             Source result = null;
             try {
                 // Race verified candidates, not just extracted URLs: a stale fast URL must not win and force a later Media3 retry.

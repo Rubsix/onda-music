@@ -258,6 +258,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         LabDevices.register(this);
         handler.post(() -> LabMotion.get(this).refresh());
         DataSaver.init(this); // el ahorro de datos se lee de preferencias aunque la UI no esté abierta
+        watchNetworkChanges();
         prefs = getSharedPreferences("onda-player", MODE_PRIVATE);
         // La cola (hasta 10.000 canciones en JSON) vive en su propio archivo: SharedPreferences
         // reescribe el archivo completo en cada apply(), y el guardado de posición cada 5 s
@@ -1199,8 +1200,31 @@ public final class OndaPlaybackService extends MediaLibraryService {
         int index = player.getCurrentMediaItemIndex();
         if (index < 0 || index >= queue.size()) return;
         JSONObject track = queue.get(index);
-        if (DownloadStore.completedFile(this, track.optString("key")) == null) SongResolver.prefetch(track, resolver.backend);
+        if (DownloadStore.completedFile(this, track.optString("key")) == null) {
+            SongResolver.prefetch(track, resolver.backend);
+            // La primera canción al abrir la app: también su principio a disco, para que el
+            // primer play suene desde el teléfono en vez de esperar la conexión.
+            AudioHeadPrefetch.upcoming(this, track, resolver.backend);
+        }
         warmNext();
+    }
+
+    private android.net.ConnectivityManager.NetworkCallback networkCallback;
+    /** Al pasar de Wi-Fi a datos (o al revés) los enlaces guardados se descartan: van atados a la red. */
+    private void watchNetworkChanges() {
+        try {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (manager == null) return;
+            networkCallback = new android.net.ConnectivityManager.NetworkCallback() {
+                private android.net.Network current;
+                @Override public void onAvailable(@NonNull android.net.Network network) {
+                    android.net.Network previous = current;
+                    current = network;
+                    if (previous != null && !previous.equals(network)) SongResolver.forgetAllSources();
+                }
+            };
+            manager.registerDefaultNetworkCallback(networkCallback);
+        } catch (RuntimeException ignored) { networkCallback = null; /* sin permiso: se queda el TTL normal */ }
     }
     private void warmNext() {
         int index = player.getCurrentMediaItemIndex();
@@ -2763,6 +2787,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
     @Override public void onDestroy() {
         labAlarmStopTone();
+        if (networkCallback != null) {
+            try { ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback); }
+            catch (RuntimeException ignored) { /* ya no estaba registrado */ }
+            networkCallback = null;
+        }
         save(false);
         updateJamWakeLock(false); jamWakeLock = null; jamWifiLock = null;
         handler.removeCallbacksAndMessages(null); radioExecutor.shutdownNow(); jamExecutor.shutdownNow(); lyricsExecutor.shutdownNow();
