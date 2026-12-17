@@ -1175,6 +1175,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
             else SongResolver.prefetch(new JSONObject(track.toString()), origin);
         }
         if (!batch.isEmpty()) SongResolver.prefetchVisible(batch, origin);
+        // En Wi-Fi, las primeras filas visibles también bajan el principio del audio (192 KB):
+        // al tocarlas, el sonido sale del disco en vez de esperar la conexión.
+        for (int i = 0; i < Math.min(3, batch.size()); i++) AudioHeadPrefetch.visible(this, batch.get(i), origin);
     }
     /**
      * Solo la búsqueda/coincidencia (sin extraer ni tocar audio) para resultados más abajo en
@@ -1207,11 +1210,17 @@ public final class OndaPlaybackService extends MediaLibraryService {
             JSONObject prev = queue.get(index - 1);
             if (DownloadStore.completedFile(this, prev.optString("key")) == null) SongResolver.prefetch(prev, resolver.backend);
         }
-        for (int i = index + 1; i < Math.min(queue.size(), index + 3); i++) {
+        // Las DOS siguientes que van a sonar de verdad (respeta repetir/aleatorio): se busca su
+        // enlace y además se baja el principio del audio a disco, así el cambio no espera a la red.
+        // Antes la segunda solo buscaba cuál era y la primera solo el enlace (~0,8 s al cambiar).
+        int next = player.getNextMediaItemIndex();
+        int afterNext = next < 0 ? -1 : player.getCurrentTimeline().getNextWindowIndex(next, player.getRepeatMode(), player.getShuffleModeEnabled());
+        for (int i : new int[] { next, afterNext }) {
+            if (i < 0 || i >= queue.size() || i == index) continue;
             JSONObject track = queue.get(i);
-            if (DownloadStore.completedFile(this, track.optString("key")) == null) {
-                if (i == index + 1) SongResolver.prefetch(track, resolver.backend); else SongResolver.prefetchMatch(track, resolver.backend);
-            }
+            if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
+            SongResolver.prefetch(track, resolver.backend);
+            AudioHeadPrefetch.upcoming(this, track, resolver.backend);
         }
     }
     JSObject playbackTiming() {
