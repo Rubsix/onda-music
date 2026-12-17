@@ -13,6 +13,13 @@ final class AudioFailure extends IOException {
         super(message + " [" + code + "]"); this.stage = stage; this.code = code; this.httpStatus = status;
     }
     static AudioFailure from(Throwable error, String stage) {
+        AudioFailure mapped = map(error, stage);
+        if (mapped != error && mapped.getCause() == null && error != null) {
+            try { mapped.initCause(error); } catch (IllegalStateException ignored) { }
+        }
+        return mapped;
+    }
+    private static AudioFailure map(Throwable error, String stage) {
         Throwable cause = error;
         while (cause != null) {
             if (cause instanceof AudioFailure) return (AudioFailure) cause;
@@ -27,6 +34,28 @@ final class AudioFailure extends IOException {
     }
     static AudioFailure providerBlocked(String stage) {
         return new AudioFailure(stage, "AUDIO_PROVIDER_BLOCKED", "YouTube está pidiendo verificar esta red y rechaza las peticiones por un rato. Prueba con datos móviles u otra Wi-Fi, o espera unos minutos; las canciones descargadas sí suenan.");
+    }
+    /**
+     * Resumen de la cadena de causas para el registro del teléfono: tipos y mensajes, sin URLs
+     * (los enlaces firmados y las direcciones no salen de la app).
+     */
+    static String describe(Throwable error) {
+        StringBuilder out = new StringBuilder();
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        describe(error, out, seen);
+        return out.length() > 600 ? out.substring(0, 600) + "…" : out.toString();
+    }
+    private static void describe(Throwable error, StringBuilder out, java.util.Set<Throwable> seen) {
+        for (Throwable cause = error; cause != null && seen.add(cause) && out.length() < 600; cause = cause.getCause()) {
+            if (out.length() > 0) out.append(" <- ");
+            out.append(cause.getClass().getSimpleName());
+            String message = cause.getMessage();
+            if (message != null && !message.isEmpty()) {
+                message = message.replaceAll("https?://\\S+", "<url>").replaceAll("\\s+", " ");
+                out.append(": ").append(message.length() > 140 ? message.substring(0, 140) + "…" : message);
+            }
+            for (Throwable other : cause.getSuppressed()) { out.append(" [también: "); describe(other, out, seen); out.append(']'); }
+        }
     }
     /** Rutas que fallaron y con qué código (solo diagnóstico: sin URLs ni textos del proveedor). */
     String detail = "";

@@ -49,14 +49,20 @@ final class ExtractorDownloader extends Downloader {
         String visitor = visitorKey(request.url(), request.dataToSend());
         if (visitor != null) {
             CachedVisitor cached = visitors.get(visitor);
-            if (cached != null && cached.expiresAt > System.currentTimeMillis()) return cached.response;
+            if (cached != null && cached.expiresAt > System.currentTimeMillis()) {
+                SongResolver.diag("identidad reutilizada " + visitor + ", guardada hace " + (VISITOR_TTL_MS - (cached.expiresAt - System.currentTimeMillis())) / 1000 + " s");
+                return cached.response;
+            }
         }
         Response response = fetch(request);
         if (visitor != null && response.responseCode() == 200 && response.responseBody().contains("\"visitorData\""))
             visitors.put(visitor, new CachedVisitor(response, System.currentTimeMillis() + VISITOR_TTL_MS));
         // Si YouTube pide verificar la identidad, no se reutiliza: la siguiente petición pide una
         // nueva, como hace NewPipe por defecto (una identidad rechazada no debe quedarse una hora).
-        else if (visitor == null && rejectsVisitor(response.responseBody())) forgetVisitors();
+        else if (visitor == null && rejectsVisitor(response.responseBody())) {
+            SongResolver.diag("YouTube pidió verificar (LOGIN_REQUIRED) en " + request.url().replaceAll("[?].*", "") + "; se descartan las identidades guardadas");
+            forgetVisitors();
+        }
         return response;
     }
     private Response fetch(Request request) throws IOException {

@@ -75,6 +75,7 @@ final class YoutubeExtractor {
             JsonObject status = response.getObject("playabilityStatus");
             String playability = status.getString("status", "");
             if (!"OK".equals(playability)) {
+                SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + status.getString("reason", "") + ")");
                 // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
                 ExtractorDownloader.forgetVisitors();
                 if ("LOGIN_REQUIRED".equals(playability)) throw AudioFailure.providerBlocked("extract");

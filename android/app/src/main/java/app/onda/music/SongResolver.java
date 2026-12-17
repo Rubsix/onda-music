@@ -372,6 +372,7 @@ final class SongResolver {
         AudioFailure best; final StringBuilder detail = new StringBuilder();
         void add(String route, IOException error) {
             AudioFailure failure = AudioFailure.from(error, "extract");
+            diag(route + " falló " + failure.code + ": " + AudioFailure.describe(error));
             if (detail.length() > 0) detail.append(' ');
             detail.append(route).append('=').append(failure.code);
             if (best == null || AudioFailure.rank(failure) > AudioFailure.rank(best)) best = failure;
@@ -391,10 +392,15 @@ final class SongResolver {
     static boolean providerBlockedNow(long now) { return now < providerBlockedUntil; }
     static void noteProviderBlocked(long now) { providerBlockedUntil = now + BLOCKED_BACKOFF_MS; }
     static void clearProviderBlocked() { providerBlockedUntil = 0; }
+    /** Registro del teléfono (adb logcat -s OndaAudio): qué ruta dio el audio o por qué falló. */
+    static void diag(String message) {
+        try { android.util.Log.w("OndaAudio", message); } catch (RuntimeException notOnAndroid) { /* pruebas en el PC */ }
+    }
     private static Source resolveUncached(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
         if (!optimistic && !requireVerified && providerBlockedNow(System.currentTimeMillis())) throw AudioFailure.providerBlocked("extract");
         try {
             Source source = resolveRoutes(track, backend, requireVerified, optimistic);
+            diag("audio por " + source.resolutionPath + " (" + source.provider + ") en " + source.timing.get("totalMs") + " ms");
             clearProviderBlocked();
             return source;
         } catch (AudioFailure failure) {

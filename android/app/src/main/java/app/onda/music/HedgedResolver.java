@@ -39,7 +39,11 @@ final class HedgedResolver<T> {
                 }
             }
             if (pending > 0) throw new AudioFailure("extract", "AUDIO_TIMEOUT", "La fuente tardó demasiado. Reintenta o prueba otra red.");
-            // Si ambas fallan, cuenta la que explica la causa (p. ej. YouTube bloqueando la red).
+            // Si ambas fallan, cuenta la que explica la causa (p. ej. YouTube bloqueando la red);
+            // la otra queda adjunta para el registro.
+            if (primaryFailure != null && alternateFailure != null && primaryFailure != alternateFailure) {
+                primaryFailure.addSuppressed(alternateFailure); alternateFailure.addSuppressed(primaryFailure);
+            }
             if (primaryFailure != null && alternateFailure != null
                     && AudioFailure.rank(AudioFailure.from(alternateFailure, "extract")) > AudioFailure.rank(AudioFailure.from(primaryFailure, "extract"))) throw alternateFailure;
             if (primaryFailure != null) throw primaryFailure;

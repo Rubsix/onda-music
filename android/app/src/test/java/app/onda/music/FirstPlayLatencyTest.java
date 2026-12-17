@@ -74,4 +74,25 @@ public class FirstPlayLatencyTest {
         } catch (AudioFailure expected) { assertEquals("AUDIO_PROVIDER_BLOCKED", expected.code); }
         finally { workers.shutdownNow(); }
     }
+
+    @Test public void theLogKeepsTheRealCauseWithoutLinks() {
+        Exception inner = new IllegalStateException("fallo en https://rr1---sn.googlevideo.com/videoplayback?sig=SECRETO&x=1 al leer");
+        AudioFailure mapped = AudioFailure.from(new RuntimeException("envoltorio", inner), "extract");
+        assertEquals("AUDIO_EXTRACTION", mapped.code);
+        String text = AudioFailure.describe(mapped);
+        assertTrue(text, text.contains("IllegalStateException"));
+        assertFalse("sin enlaces firmados en el registro", text.contains("SECRETO") || text.contains("googlevideo"));
+    }
+
+    @Test public void whenBothRoutesFailTheLogShowsBoth() throws Exception {
+        java.util.concurrent.ExecutorService workers = java.util.concurrent.Executors.newCachedThreadPool();
+        try {
+            new HedgedResolver<String>(workers).resolve(() -> { throw new java.io.IOException("ruta rapida"); },
+                    () -> { throw new java.io.IOException("ruta completa"); }, 10, 2000);
+            fail();
+        } catch (java.io.IOException expected) {
+            String text = AudioFailure.describe(expected);
+            assertTrue(text, text.contains("ruta rapida") && text.contains("ruta completa"));
+        } finally { workers.shutdownNow(); }
+    }
 }
