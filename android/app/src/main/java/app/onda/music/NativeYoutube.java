@@ -48,79 +48,6 @@ final class NativeYoutube {
         catch (Exception error) { throw new IOException("No se pudo resolver el audio desde el teléfono."); }
         finally { if (connection != null) { connection.disconnect(); AudioRequestScope.release(scope, connection); } }
     }
-    /** Hilos para pedir a los clientes a la vez (cada uno es casi todo espera de red). */
-    private static final java.util.concurrent.ExecutorService clientPool = java.util.concurrent.Executors.newCachedThreadPool(task -> {
-        Thread thread = new Thread(task, "onda-yt-client"); thread.setDaemon(true); return thread;
-    });
-    private static final String VISION_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
-    /** Mismos clientes de siempre; el orden solo decide qué error se informa si fallan todos. */
-    static final String[][] FAST_CLIENTS = {
-        { "VISIONOS", "101", "1.02", VISION_UA },
-        { "ANDROID", "3", "21.26.364", "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip" },
-        { "TVHTML5", "7", "7.20260707.07.00", "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown" },
-    };
-
-    /**
-     * Fast direct-player extraction only; SongResolver validates its candidate before caching or playback.
-     *
-     * Los clientes se piden A LA VEZ y gana el primero que entrega un enlace directo. Antes iban en
-     * fila y el primero (ANDROID) responde «OK» pero sin ningún enlace usable (~0,5 s perdidos), el
-     * segundo (TV) pide iniciar sesión, y solo el tercero servía: la primera canción esperaba de más.
-     */
-    static SongResolver.Source fastAudio(String videoId) throws IOException {
-        java.util.concurrent.ExecutorCompletionService<SongResolver.Source> race = new java.util.concurrent.ExecutorCompletionService<>(clientPool);
-        List<java.util.concurrent.Future<SongResolver.Source>> attempts = new ArrayList<>();
-        IOException failure = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay audio directo disponible desde el teléfono.");
-        try {
-            for (String[] client : FAST_CLIENTS) attempts.add(race.submit(() -> fastAudioFrom(videoId, client)));
-            for (int i = 0; i < attempts.size(); i++) {
-                java.util.concurrent.Future<SongResolver.Source> done = race.poll(14, java.util.concurrent.TimeUnit.SECONDS);
-                if (done == null) break;
-                try { return done.get(); }
-                catch (java.util.concurrent.ExecutionException error) {
-                    Throwable cause = error.getCause();
-                    failure = cause instanceof IOException ? (IOException) cause : AudioFailure.from(cause, "extract");
-                }
-            }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Búsqueda de audio cancelada.");
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            throw new IOException("No se pudo pedir el audio ahora.");
-        } finally {
-            for (java.util.concurrent.Future<SongResolver.Source> attempt : attempts) attempt.cancel(true);
-        }
-        throw failure;
-    }
-
-    private static SongResolver.Source fastAudioFrom(String videoId, String[] client) throws Exception {
-        long started = System.nanoTime();
-        JSONObject response = request("player", client[0], Integer.parseInt(client[1]), client[2], client[3],
-                new JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true));
-        JSONObject status = response.optJSONObject("playabilityStatus");
-        if (status == null || !"OK".equals(status.optString("status")))
-            throw new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La alternativa no ofrece audio público para esta canción.");
-        JSONObject streaming = response.optJSONObject("streamingData");
-        JSONArray formats = streaming == null ? null : streaming.optJSONArray("adaptiveFormats");
-        List<JSONObject> candidates = new ArrayList<>();
-        if (formats != null) for (int i = 0; i < formats.length(); i++) {
-            JSONObject format = formats.optJSONObject(i);
-            if (format != null && format.optString("mimeType").startsWith("audio/") && !format.has("drmFamilies")) candidates.add(format);
-        }
-        candidates.sort(Comparator.comparingLong(NativeYoutube::formatScore).reversed());
-        IOException failure = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay audio directo disponible desde el teléfono.");
-        for (int i = 0; i < Math.min(2, candidates.size()); i++) {
-            JSONObject format = candidates.get(i);
-            try {
-                String url = SongResolver.validateAudioUrl(StreamUrlDecoder.decode(videoId, format.optString("url"), format.optString("signatureCipher", format.optString("cipher"))));
-                SongResolver.Source source = new SongResolver.Source(videoId, url, format.optString("mimeType").split(";")[0], "innertube-fast", AudioHttp.youtubeHeaders());
-                java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>();
-                timings.put("extractMs", java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
-                return new SongResolver.Source(source, timings, "innertube-fast");
-            } catch (IOException error) { failure = error; }
-        }
-        throw failure;
-    }
     static SongResolver.Source audio(String videoId) throws IOException { return audioInternal(videoId, null); }
     static SongResolver.Source audio(String videoId, String requestedQuality) throws IOException { return audioInternal(videoId, DownloadQuality.normalize(requestedQuality)); }
     private static SongResolver.Source audioInternal(String videoId, String quality) throws IOException {
@@ -167,7 +94,8 @@ final class NativeYoutube {
         // Metrolist separa la búsqueda musical de la de videos. Conservamos esa
         // prioridad y ampliamos de metadatos completos a título/artista sin álbum.
         List<String> queries = SongResolver.searchQueries(track);
-        IOException last = new IOException("No encontramos un audio equivalente desde el teléfono.");
+        // Sin errores de red y sin coincidencias: la canción no está en YouTube (el reproductor la salta).
+        IOException last = new AudioFailure("search", "AUDIO_NOT_FOUND", "No encontramos un audio equivalente al título y artista de esta canción.");
         for (String query : queries) {
             try {
                 String musicHit = searchMusicSongs(track, query);

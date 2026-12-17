@@ -81,7 +81,7 @@ final class SongResolver {
     }
     static final long SIGNED_URL_KEEP_MS = 3L * 3600_000L;
     /** Wi-Fi ↔ datos: los enlaces firmados suelen ir atados a la conexión que los pidió. */
-    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); }
+    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); ExtractorDownloader.forgetVisitors(); }
     final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
     private static final ResolutionCache<Source> cache = new ResolutionCache<>(600, source -> source.expiresAt);
     private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(300, source -> source.expiresAt);
@@ -267,6 +267,23 @@ final class SongResolver {
         String path = lastSearchPath.get(); lastSearchPath.remove();
         return path == null || path.isEmpty() ? "unknown" : path;
     }
+    /**
+     * Canciones que no están en YouTube (búsquedas sin coincidencia), por 30 min: si la precarga de
+     * la siguiente ya lo descubrió, el reproductor la salta al instante en vez de buscar otros ~4 s.
+     */
+    static final long NOT_FOUND_TTL_MS = 30L * 60_000L;
+    private static final ConcurrentHashMap<String, Long> notFoundUntil = new ConcurrentHashMap<>();
+    static boolean knownMissing(String fingerprint, long now) {
+        Long until = notFoundUntil.get(fingerprint);
+        if (until == null) return false;
+        if (until > now) return true;
+        notFoundUntil.remove(fingerprint);
+        return false;
+    }
+    static void rememberMissing(String fingerprint, long now) {
+        if (notFoundUntil.size() > 500) notFoundUntil.clear();
+        notFoundUntil.put(fingerprint, now + NOT_FOUND_TTL_MS);
+    }
     private static MatchedVideo resolveVideoUncached(JSONObject track, String backend) throws IOException {
         String id = track.optString("videoId");
         if (id.matches("[A-Za-z0-9_-]{11}")) return new MatchedVideo(id, "track-provided");
@@ -276,6 +293,8 @@ final class SongResolver {
             String saved = store.get(key);
             if (!saved.isEmpty()) return new MatchedVideo(saved, "persistent-match-cache");
         }
+        if (knownMissing(key, System.currentTimeMillis()))
+            throw new AudioFailure("search", "AUDIO_NOT_FOUND", "No encontramos un audio equivalente al título y artista de esta canción.");
         AudioFailure failed;
         try {
             SearchCandidate match = searchRace.resolve(
@@ -296,6 +315,7 @@ final class SongResolver {
                 }
             } catch (IOException ignored) { /* mantener el diagnóstico del teléfono */ }
         }
+        if ("AUDIO_NOT_FOUND".equals(failed.code)) rememberMissing(key, System.currentTimeMillis());
         throw failed;
     }
     /** Resuelve cada descarga con la calidad elegida, sin reutilizar cachés de playback. */
@@ -363,24 +383,21 @@ final class SongResolver {
         }
         if (optimistic) {
             try {
-                Source result = sourceRace.resolve(() -> NativeYoutube.fastAudio(videoId), () -> firstMaintainedAudio(videoId), 150, 60000);
-                return timed(result, start, searched, "optimistic-unprobed", searchPath);
+                Source result = sourceRace.resolve(() -> firstQuickAudio(videoId), () -> firstMaintainedAudio(videoId), QUICK_HEDGE_MS, 60000);
+                return timed(result, start, searched, isQuick(result) ? "quick-unprobed" : "optimistic-unprobed", searchPath);
             } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
         }
-        // También en el reintento (requireVerified): ambos candidatos salen verificados. Antes el
-        // reintento iba solo por el extractor mantenido y una primera canción con enlace fallido
-        // llegó a tardar 5,4 s.
+        // También en el reintento (requireVerified) y en las precargas: ambos candidatos salen
+        // verificados, así un enlace rápido que no abre nunca gana la carrera.
         {
             Source result = null;
             try {
-                // Race verified candidates, not just extracted URLs: a stale fast URL must not win and force a later Media3 retry.
-                result = sourceRace.resolve(() -> verifiedFastAudio(videoId), () -> maintainedAudio(videoId), 150, 60000);
+                result = sourceRace.resolve(() -> verifiedQuickAudio(videoId), () -> maintainedAudio(videoId), QUICK_HEDGE_MS, 60000);
             } catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
             if (result != null && result.verified) {
                 java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>(result.timing);
                 timings.put("searchMs", searched); timings.put("sourceMs", Math.max(0, elapsed(start) - searched)); timings.put("totalMs", elapsed(start));
-                String path = result.provider.equals("innertube-fast") ? "parallel-fast-probed" : "maintained-probed";
-                return new Source(result, timings, path, searchPath);
+                return new Source(result, timings, isQuick(result) ? "quick-probed" : "maintained-probed", searchPath);
             }
         }
         // A failed optimistic Media3 open (or an explicit download) returns to the verified route.
@@ -399,13 +416,32 @@ final class SongResolver {
         }
         throw failed;
     }
-    private static Source verifiedFastAudio(String videoId) throws IOException {
-        Source extracted = NativeYoutube.fastAudio(videoId);
+    /**
+     * Cuánto se le da a la ruta corta (una petición, ~0,2 s) antes de lanzar también el extractor
+     * completo (~1,4 s). Si la corta falla antes, el completo arranca de inmediato.
+     */
+    static final long QUICK_HEDGE_MS = 900;
+    private static boolean isQuick(Source source) { return "newpipe-quick".equals(source.provider); }
+    private static Source firstQuickAudio(String videoId) throws IOException {
+        long extract = System.nanoTime();
+        java.util.List<Source> candidates = YoutubeExtractor.quickAudio(videoId);
+        java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(); times.put("extractMs", elapsed(extract));
+        return new Source(candidates.get(0), times, "quick-unprobed");
+    }
+    private static Source verifiedQuickAudio(String videoId) throws IOException {
+        long extract = System.nanoTime();
+        java.util.List<Source> candidates = YoutubeExtractor.quickAudio(videoId);
+        long extractionMs = elapsed(extract);
+        AudioFailure failed = new AudioFailure("probe", "AUDIO_NO_STREAM", "No se pudo abrir un audio de esta fuente.");
         long probe = System.nanoTime();
-        Source verified = AudioHttp.verify(extracted);
-        java.util.Map<String, Long> timings = new java.util.LinkedHashMap<>(verified.timing);
-        timings.put("verifyMs", elapsed(probe));
-        return new Source(verified, timings, verified.resolutionPath);
+        for (Source candidate : candidates) {
+            try {
+                Source result = AudioHttp.verify(candidate);
+                java.util.Map<String, Long> times = new java.util.LinkedHashMap<>(); times.put("extractMs", extractionMs); times.put("verifyMs", elapsed(probe));
+                return new Source(result, times, "quick");
+            } catch (IOException error) { failed = AudioFailure.from(error, "probe"); }
+        }
+        throw failed;
     }
     /** Mejor candidato del extractor mantenido, sin probe (camino optimista). */
     private static Source firstMaintainedAudio(String videoId) throws IOException {
@@ -484,6 +520,6 @@ final class SongResolver {
         JSONObject track = tracks.get(key);
         if (track == null) return;
         forgetNetwork(track, backend);
-        if (rematch) { videoCache.forget(fingerprint(track)); if (matches != null) matches.forget(fingerprint(track)); }
+        if (rematch) { videoCache.forget(fingerprint(track)); notFoundUntil.remove(fingerprint(track)); if (matches != null) matches.forget(fingerprint(track)); }
     }
 }

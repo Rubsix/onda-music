@@ -20,9 +20,8 @@ public class FirstPlayLatencyTest {
         assertEquals(NOW + 10 * 60_000L, SongResolver.expiryAt(null, NOW));
     }
 
-    @Test public void theClientThatDeliversDirectAudioIsAskedFirstAndAllAreKept() {
-        assertEquals("VISIONOS", NativeYoutube.FAST_CLIENTS[0][0]);
-        assertEquals(3, NativeYoutube.FAST_CLIENTS.length);
+    @Test public void theShortRouteGetsAHeadStartBeforeTheFullExtractorJoins() {
+        assertTrue(SongResolver.QUICK_HEDGE_MS >= 500 && SongResolver.QUICK_HEDGE_MS <= 1500);
     }
 
     @Test public void resolutionCacheCanBeEmptiedWhenTheNetworkChanges() {
@@ -31,5 +30,20 @@ public class FirstPlayLatencyTest {
         assertEquals(1, cache.size());
         cache.clear();
         assertEquals(0, cache.size());
+    }
+    @Test public void aSongThatIsNotOnYoutubeIsRecognisedThroughMedia3Wrapping() {
+        AudioFailure missing = new AudioFailure("search", "AUDIO_NOT_FOUND", "No está.");
+        Exception wrapped = new RuntimeException("Source error", new java.io.IOException("resolve", missing));
+        assertTrue(AudioFailure.isNotFound(wrapped));
+        assertFalse("un corte de red no salta canciones", AudioFailure.isNotFound(new RuntimeException(new AudioFailure("search", "AUDIO_TIMEOUT", "Lento."))));
+        assertFalse(AudioFailure.isNotFound(null));
+    }
+
+    @Test public void missingSongsAreRememberedForHalfAnHourOnly() {
+        String song = "fingerprint-missing-song";
+        assertFalse(SongResolver.knownMissing(song, NOW));
+        SongResolver.rememberMissing(song, NOW);
+        assertTrue(SongResolver.knownMissing(song, NOW + 29 * 60_000L));
+        assertFalse(SongResolver.knownMissing(song, NOW + 31 * 60_000L));
     }
 }

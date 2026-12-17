@@ -25,6 +25,12 @@ final class AudioFailure extends IOException {
         }
         return stage.equals("download") ? new AudioFailure(stage, "AUDIO_DOWNLOAD", "La descarga se interrumpió. Revisa la red y el almacenamiento.") : new AudioFailure(stage, "AUDIO_EXTRACTION", "No se pudo obtener audio de esta fuente. Reintenta o prueba otra canción.");
     }
+    /** ¿La canción no está en YouTube? (búsqueda sin coincidencias, aunque Media3 lo envuelva). */
+    static boolean isNotFound(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause())
+            if (cause instanceof AudioFailure && "AUDIO_NOT_FOUND".equals(((AudioFailure) cause).code)) return true;
+        return false;
+    }
     static AudioFailure http(int status, String stage) {
         if (status == 403 || status == 410) return new AudioFailure(stage, "AUDIO_HTTP_" + status, "La fuente rechazó el enlace de audio. Se necesita un enlace nuevo generado desde el teléfono.", status);
         if (status == 429) return new AudioFailure(stage, "AUDIO_RATE_LIMIT", "La fuente está limitando las peticiones. Espera antes de reintentar.", status);

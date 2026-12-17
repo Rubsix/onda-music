@@ -20,7 +20,40 @@ final class ExtractorDownloader extends Downloader {
     private final Connections connections;
     ExtractorDownloader() { this(url -> (HttpURLConnection) url.openConnection()); }
     ExtractorDownloader(Connections connections) { this.connections = connections; }
+    /**
+     * NewPipe pide una identidad de visitante («visitor_id») antes de CADA petición de player: 3
+     * de los 7 viajes por canción. Es la misma identidad anónima durante horas, así que se guarda
+     * por cliente (VISIONOS, ANDROID, WEB…) una hora y se descarta si YouTube deja de aceptarla
+     * o al cambiar de red.
+     */
+    static final long VISITOR_TTL_MS = 60L * 60_000L;
+    private static final java.util.concurrent.ConcurrentHashMap<String, CachedVisitor> visitors = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final class CachedVisitor {
+        final Response response; final long expiresAt;
+        CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
+    }
+    static void forgetVisitors() { visitors.clear(); }
+    /** Clave de caché para una petición «visitor_id» (cliente + versión), o null si no lo es. */
+    static String visitorKey(String url, byte[] body) {
+        if (url == null || !url.matches("https://(www|music)\\.youtube\\.com/youtubei/v1/visitor_id([?].*)?")) return null;
+        String text = body == null ? "" : new String(body, StandardCharsets.UTF_8);
+        java.util.regex.Matcher name = java.util.regex.Pattern.compile("\"clientName\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
+        java.util.regex.Matcher version = java.util.regex.Pattern.compile("\"clientVersion\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
+        if (!name.find()) return null;
+        return name.group(1) + "|" + (version.find() ? version.group(1) : "");
+    }
     @Override public Response execute(Request request) throws IOException {
+        String visitor = visitorKey(request.url(), request.dataToSend());
+        if (visitor != null) {
+            CachedVisitor cached = visitors.get(visitor);
+            if (cached != null && cached.expiresAt > System.currentTimeMillis()) return cached.response;
+        }
+        Response response = fetch(request);
+        if (visitor != null && response.responseCode() == 200 && response.responseBody().contains("\"visitorData\""))
+            visitors.put(visitor, new CachedVisitor(response, System.currentTimeMillis() + VISITOR_TTL_MS));
+        return response;
+    }
+    private Response fetch(Request request) throws IOException {
         String url = SongResolver.validateAudioUrl(request.url());
         String method = request.httpMethod();
         byte[] body = request.dataToSend();

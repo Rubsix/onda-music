@@ -110,6 +110,15 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setNotice(null), 4500);
   }, []);
+  // El servicio salta solo las canciones que no están en YouTube; aquí se avisa una vez.
+  // Un aviso viejo (de antes de abrir la app) no se repite.
+  const lastNoticeAt = useRef(0);
+  useEffect(() => {
+    const at = state.noticeAt ?? 0;
+    if (!state.notice || at <= lastNoticeAt.current) return;
+    lastNoticeAt.current = at;
+    if (Date.now() - at < 15_000) flash(state.notice);
+  }, [state.notice, state.noticeAt, flash]);
   const run = useCallback((command: () => Promise<unknown>): Promise<void> => {
     const next = commandChain.current.catch(() => undefined).then(command).then(() => undefined);
     commandChain.current = next;

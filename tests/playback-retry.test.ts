@@ -8,7 +8,10 @@ const resolver = readFileSync(join(__dirname, "..", "android/app/src/main/java/a
 
 describe("recuperación de reproducción nativa", () => {
   it("rehace una sola vez la resolución de una pista que falla antes de producir audio", () => {
-    expect(source).toContain("(expired || startupPending) && item != null && !item.mediaId.equals(retriedKey)");
+    expect(source).toContain("(expired || startupPending) && !notFound && item != null && !item.mediaId.equals(retriedKey)");
+    // Una canción que no está en YouTube no repite la búsqueda: se salta a la siguiente.
+    expect(source).toContain("boolean notFound = AudioFailure.isNotFound(error);");
+    expect(source).toContain("labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)");
     expect(source).toContain("resolver.forget(item.mediaId)");
     expect(source).toContain("retriedKey = item.mediaId");
     expect(source).toContain("player.prepare();");

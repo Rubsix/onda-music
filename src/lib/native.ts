@@ -65,6 +65,9 @@ export interface NativePlayerState {
   /** Sesión del Mezclador DJ en curso (A fundiendo hacia B). */
   mixing?: boolean;
   error: string | null;
+  /** Aviso breve del servicio (p. ej. «X no está en YouTube: sigue la siguiente») y cuándo ocurrió. */
+  notice?: string | null;
+  noticeAt?: number;
   contextId: string | null;
 }
 export interface NativeEqualizer {

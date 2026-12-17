@@ -31,4 +31,24 @@ public class YoutubeExtractorTest {
         assertFalse(AudioHttp.genericMime("text/html"));
         assertFalse(AudioHttp.genericMime("application/json"));
     }
+    @Test public void theShortRouteKeepsOnlyDirectOriginalAudioWithMp4First() throws Exception {
+        com.grack.nanojson.JsonObject response = com.grack.nanojson.JsonParser.object().from("{\"streamingData\":{\"adaptiveFormats\":["
+                + "{\"itag\":137,\"mimeType\":\"video/mp4; codecs=\\\"avc1\\\"\",\"url\":\"https://rr1.googlevideo.com/v\"},"
+                + "{\"itag\":251,\"mimeType\":\"audio/webm; codecs=\\\"opus\\\"\",\"bitrate\":160000,\"url\":\"https://rr1.googlevideo.com/a251?n=x\"},"
+                + "{\"itag\":140,\"mimeType\":\"audio/mp4; codecs=\\\"mp4a.40.2\\\"\",\"bitrate\":130000,\"averageBitrate\":129000,\"url\":\"https://rr1.googlevideo.com/a140?n=x\"},"
+                + "{\"itag\":141,\"mimeType\":\"audio/mp4\",\"bitrate\":256000,\"drmFamilies\":[\"WIDEVINE\"],\"url\":\"https://rr1.googlevideo.com/drm\"},"
+                + "{\"itag\":139,\"mimeType\":\"audio/mp4\",\"bitrate\":48000,\"signatureCipher\":\"s=abc&url=https%3A%2F%2Frr1.googlevideo.com%2Fc\"},"
+                + "{\"itag\":140,\"mimeType\":\"audio/mp4\",\"bitrate\":999000,\"audioTrack\":{\"audioIsDefault\":false},\"url\":\"https://rr1.googlevideo.com/dub\"}"
+                + "]}}");
+        java.util.List<SongResolver.Source> sources = YoutubeExtractor.quickCandidates("jNQXAC9IVRw", response, "CPN123", url -> url.replace("n=x", "n=fixed"));
+        assertEquals(2, sources.size());
+        assertEquals("https://rr1.googlevideo.com/a140?n=fixed&cpn=CPN123", sources.get(0).url);
+        assertEquals("audio/mp4", sources.get(0).mime);
+        assertEquals("newpipe-quick", sources.get(0).provider);
+        assertEquals("https://rr1.googlevideo.com/a251?n=fixed&cpn=CPN123", sources.get(1).url);
+    }
+    @Test public void aResponseWithoutDirectAudioGivesNoShortRouteCandidates() throws Exception {
+        com.grack.nanojson.JsonObject empty = com.grack.nanojson.JsonParser.object().from("{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\"}}");
+        assertTrue(YoutubeExtractor.quickCandidates("jNQXAC9IVRw", empty, "CPN", url -> url).isEmpty());
+    }
 }

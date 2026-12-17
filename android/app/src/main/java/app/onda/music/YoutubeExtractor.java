@@ -1,11 +1,16 @@
 package app.onda.music;
 
 import org.json.JSONObject;
+import com.grack.nanojson.JsonArray;
+import com.grack.nanojson.JsonObject;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.AudioTrackType;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
@@ -53,6 +58,61 @@ final class YoutubeExtractor {
             if (candidates.isEmpty()) throw new AudioFailure("extract", "AUDIO_NO_STREAM", "Esta fuente no ofrece un archivo de audio público descargable.");
             return candidates;
         } catch (Exception error) { throw AudioFailure.from(error, "extract"); }
+    }
+    /**
+     * Camino corto: de las 7 peticiones en fila de fetchPage() (ANDROID, VISIONOS y WEB con su
+     * «visitor_id» cada uno, más «next»), solo la de VISIONOS trae enlaces directos de audio; ANDROID
+     * llega sin enlaces y WEB/«next» son metadatos que la app no usa. Se pide solo esa, con las mismas
+     * cabeceras y la misma identidad de visitante que usa NewPipe, y el enlace se arma igual que en
+     * NewPipe (parámetro «n» y «cpn»). Medido en el PC: 0,15–0,23 s frente a 1,4 s del camino completo.
+     * Si no sirve, la carrera de SongResolver sigue con el extractor completo.
+     */
+    static List<SongResolver.Source> quickAudio(String id) throws IOException {
+        initialize();
+        try {
+            String cpn = YoutubeParsingHelper.generateContentPlaybackNonce();
+            JsonObject response = YoutubeStreamHelper.getVisionOsPlayerResponse(NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn);
+            JsonObject status = response.getObject("playabilityStatus");
+            if (!"OK".equals(status.getString("status", ""))) {
+                // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
+                ExtractorDownloader.forgetVisitors();
+                throw new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
+            }
+            List<SongResolver.Source> candidates = quickCandidates(id, response, cpn,
+                    url -> YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, url));
+            if (candidates.isEmpty()) throw new AudioFailure("extract", "AUDIO_NO_STREAM", "La ruta rápida no trajo un audio directo.");
+            return candidates;
+        } catch (IOException error) { throw error; }
+        catch (Exception error) { throw AudioFailure.from(error, "extract"); }
+    }
+    interface UrlFixer { String fix(String url) throws Exception; }
+    /** Audio directo (sin cifrado ni DRM), pista original, mp4 primero y luego mayor bitrate; hasta 4. */
+    static List<SongResolver.Source> quickCandidates(String id, JsonObject response, String cpn, UrlFixer fixer) throws Exception {
+        JsonObject streaming = response.getObject("streamingData");
+        JsonArray formats = streaming.getArray("adaptiveFormats");
+        List<JsonObject> audio = new ArrayList<>();
+        for (Object item : formats) {
+            if (!(item instanceof JsonObject)) continue;
+            JsonObject format = (JsonObject) item;
+            String mime = format.getString("mimeType", "");
+            if (!mime.startsWith("audio/") || !format.has("url") || format.has("drmFamilies")) continue;
+            JsonObject track = format.getObject("audioTrack");
+            if (track.has("audioIsDefault") && !track.getBoolean("audioIsDefault")) continue;
+            if (!SongResolver.isAudioMime(mime.split(";")[0])) continue;
+            audio.add(format);
+        }
+        audio.sort(Comparator.comparingLong(YoutubeExtractor::quickScore).reversed());
+        List<SongResolver.Source> candidates = new ArrayList<>();
+        for (JsonObject format : audio) {
+            String url = SongResolver.validateAudioUrl(fixer.fix(format.getString("url")) + "&cpn=" + cpn);
+            candidates.add(new SongResolver.Source(id, url, format.getString("mimeType").split(";")[0].trim(), "newpipe-quick", AudioHttp.youtubeHeaders()));
+            if (candidates.size() >= 4) break;
+        }
+        return candidates;
+    }
+    private static long quickScore(JsonObject format) {
+        long bitrate = format.getLong("averageBitrate", format.getLong("bitrate", 0));
+        return (format.getString("mimeType", "").contains("mp4") ? 10_000_000L : 0) + Math.max(0, bitrate);
     }
     static long score(AudioStream stream) { return legacyScore(stream); }
     private static long legacyScore(AudioStream stream) {

@@ -161,6 +161,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private int silentReadyRecoveries, silentRecoveryToken, liviSpeechActiveCount, liviSpeechResumeToken;
     private boolean recoveringSilentPlayback, resumeAfterLiviSpeech, liviAudioFocusHandlingDisabled;
     private String contextId, playbackError, lastRadioSeed;
+    /** Aviso breve para la app (p. ej. una canción saltada porque no está en YouTube). */
+    private String skipNotice; private long skipNoticeAt;
     private String retriedKey, blockedFadeKey, secondaryRetriedKey;
     private float userVolume = 0.8f;
     private float transientGain = 1.0f;
@@ -638,7 +640,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 }
                 PlaybackMetrics.Snapshot startupMetrics = item == null ? null : context.metrics.snapshotData(item.mediaId);
                 boolean startupPending = startupMetrics != null && startupMetrics.readyMs == null;
-                if ((expired || startupPending) && item != null && !item.mediaId.equals(retriedKey)) {
+                // «No está en YouTube» es definitivo: repetir la búsqueda eran otros ~4 s en silencio.
+                boolean notFound = AudioFailure.isNotFound(error);
+                if ((expired || startupPending) && !notFound && item != null && !item.mediaId.equals(retriedKey)) {
                     // Cualquier fallo antes del primer audio recibe una re-resolución limpia; cubre URL vencida y cortes breves de red.
                     retriedKey = item.mediaId;
                     context.metrics.retry(item.mediaId, failureCode(error, "playback"));
@@ -652,7 +656,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
                     nested = nested.getCause();
                 }
-                if (labAlarmSkipFailed()) return;
+                if (labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)) return;
                 playbackError = failure.getMessage();
                 player.pause();
             }
@@ -1340,6 +1344,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         state.put("spatial8dRoom", (double) spatial8dRoom);
         state.put("playbackSpeed", playbackSpeed); state.put("pitchSemitones", pitchSemitones);
         state.put("error", playbackError == null ? JSONObject.NULL : playbackError);
+        state.put("notice", skipNotice == null ? JSONObject.NULL : skipNotice); state.put("noticeAt", skipNoticeAt);
         state.put("contextId", contextId == null ? JSONObject.NULL : contextId);
         return state;
     }
@@ -2622,12 +2627,17 @@ public final class OndaPlaybackService extends MediaLibraryService {
      * Despertador: una canción que no se puede reproducir NO puede dejarlo en silencio
      * (pasó con «Buenos Días» de un mix de búsqueda). Salta a la siguiente de la cola.
      */
-    private boolean labAlarmSkipFailed() {
+    /**
+     * Salta la canción que falló en vez de parar la música: en el despertador y las listas del
+     * Laboratorio cualquier fallo, y en cualquier cola una canción que no está en YouTube (como hace
+     * Spotify con las no disponibles). Antes la música se detenía con un error tras ~7 s de silencio.
+     */
+    private boolean labAlarmSkipFailed(boolean notFound, String failedKey) {
         if (player == null) return false;
         boolean alarm = labAlarmRinging != 0 && labAlarmRinging == labAlarmGeneration;
         // Las listas del Laboratorio (enfoque, dormir, clima, manejar…) salen de búsquedas: una
         // canción sin audio no debe parar la música, se salta como en el despertador.
-        if (!alarm && !labSkipContext(contextId)) return false;
+        if (!alarm && !labSkipContext(contextId) && !notFound) return false;
         // Solo cuenta fallos SEGUIDOS: si la última sonó un rato, se empieza de cero.
         long now = SystemClock.elapsedRealtime();
         if (now - labLastSkipAt > 60_000L) labAlarmSkips = 0;
@@ -2635,6 +2645,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
         labAlarmSkips++;
         labLastSkipAt = now;
         playbackError = null;
+        if (notFound) {
+            JSONObject failed = failedKey == null ? null : resolver.tracks.get(failedKey);
+            String title = failed == null ? "" : failed.optString("title", "");
+            skipNotice = (title.isEmpty() ? "Una canción" : "«" + title + "»") + " no está en YouTube: sigue la siguiente.";
+            skipNoticeAt = System.currentTimeMillis();
+        }
         player.seekToNextMediaItem();
         player.prepare();
         player.setPlayWhenReady(true);

@@ -59,4 +59,36 @@ public class ExtractorDownloaderTest {
         try { new ExtractorDownloader(url -> connection).execute(Request.newBuilder().get(connection.getURL().toString()).build()); fail(); }
         catch (AudioFailure expected) { assertEquals("AUDIO_RATE_LIMIT", expected.code); assertFalse(expected.getMessage().contains("never-copy")); }
     }
+    @Test public void theVisitorIdentityIsFetchedOncePerClientInsteadOfBeforeEveryPlayerRequest() throws Exception {
+        ExtractorDownloader.forgetVisitors();
+        int[] opened = {0};
+        ExtractorDownloader downloader = new ExtractorDownloader(url -> {
+            opened[0]++;
+            try { return new Connection(url.toString(), "{\"responseContext\":{\"visitorData\":\"Cgt2aXNpdG9y\"}}".getBytes(StandardCharsets.UTF_8)); }
+            catch (Exception error) { throw new java.io.IOException(error); }
+        });
+        String visitorUrl = "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false";
+        byte[] vision = "{\"context\":{\"client\":{\"clientName\":\"VISIONOS\",\"clientVersion\":\"0.1\"}}}".getBytes(StandardCharsets.UTF_8);
+        byte[] android = "{\"context\":{\"client\":{\"clientName\":\"ANDROID\",\"clientVersion\":\"21\"}}}".getBytes(StandardCharsets.UTF_8);
+        Response first = downloader.execute(Request.newBuilder().post(visitorUrl, vision).build());
+        Response again = downloader.execute(Request.newBuilder().post(visitorUrl, vision).build());
+        assertEquals(1, opened[0]);
+        assertEquals(first.responseBody(), again.responseBody());
+        downloader.execute(Request.newBuilder().post(visitorUrl, android).build());
+        assertEquals("cada cliente tiene su propia identidad", 2, opened[0]);
+        downloader.execute(Request.newBuilder().post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", vision).build());
+        downloader.execute(Request.newBuilder().post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", vision).build());
+        assertEquals("el player nunca se guarda", 4, opened[0]);
+        ExtractorDownloader.forgetVisitors();
+        downloader.execute(Request.newBuilder().post(visitorUrl, vision).build());
+        assertEquals("al olvidar (cambio de red o rechazo) se pide de nuevo", 5, opened[0]);
+        ExtractorDownloader.forgetVisitors();
+    }
+    @Test public void onlyVisitorRequestsAreRecognised() {
+        byte[] body = "{\"clientName\":\"VISIONOS\",\"clientVersion\":\"0.1\"}".getBytes(StandardCharsets.UTF_8);
+        assertEquals("VISIONOS|0.1", ExtractorDownloader.visitorKey("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false", body));
+        assertNull(ExtractorDownloader.visitorKey("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", body));
+        assertNull(ExtractorDownloader.visitorKey("https://evil.example/youtubei/v1/visitor_id", body));
+        assertNull(ExtractorDownloader.visitorKey("https://www.youtube.com/youtubei/v1/visitor_id", new byte[0]));
+    }
 }
