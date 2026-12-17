@@ -231,18 +231,24 @@ export default function PlayerBar({
                 <Cover src={blindDuel ? null : current.image} alt={blindDuel ? "Pista de un duelo a ciegas" : current.title} className="h-12 w-12 md:h-14 md:w-14" rounded="rounded-[4px]" />
               </button>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
                   <p
-                    className={`truncate text-sm ${
+                    className={`min-w-0 truncate text-sm ${
                       current.isRecommended ? "track-glow" : "font-medium text-white"
                     }`}
                   >
                     {blindDuel ? `Pista ${p.contextId?.split(":").at(-1) ?? "?"}` : current.title}
                   </p>
                   {current.isRecommended && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-200">
+                    /* En el teléfono solo el ícono: la etiqueta entera («Descubrimiento diario»)
+                       tapaba el título y quedaba debajo del corazón. */
+                    <span
+                      title={current.recommendBadge || "IA"}
+                      aria-label={current.recommendBadge || "IA"}
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-1 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-200 md:px-1.5"
+                    >
                       <Sparkles className="h-2.5 w-2.5" />
-                      {current.recommendBadge || "IA"}
+                      <span className="hidden md:inline">{current.recommendBadge || "IA"}</span>
                     </span>
                   )}
                 </div>
@@ -413,7 +419,7 @@ export default function PlayerBar({
                 <VolIcon className="h-4 w-4" />
               </button>
               {mobileVolumeOpen && (
-                <div id="mobile-master-volume" role="group" aria-label="Volumen maestro" data-no-menu className="absolute bottom-full right-0 z-50 mb-3 flex w-[min(260px,calc(100vw-24px))] items-center gap-3 rounded-2xl border border-white/15 bg-[#1b1b1b] p-3 shadow-2xl">
+                <div id="mobile-master-volume" role="group" aria-label="Volumen maestro" data-no-menu data-no-swipe className="absolute bottom-full right-0 z-50 mb-3 flex w-[min(260px,calc(100vw-24px))] items-center gap-3 rounded-2xl border border-white/15 bg-[#1b1b1b] p-3 shadow-2xl">
                   <Volume1 className="h-4 w-4 shrink-0 text-sub" aria-hidden="true" />
                   <input
                     type="range"
@@ -528,7 +534,7 @@ export default function PlayerBar({
             </button>
 
             {fadeOpen && (
-              <div data-no-menu className="absolute bottom-full right-0 z-[95] mb-3 w-72 rounded-2xl border border-white/15 bg-[#1b1b1b] p-4 text-left shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+              <div data-no-menu data-no-swipe className="absolute bottom-full right-0 z-[95] mb-3 w-72 rounded-2xl border border-white/15 bg-[#1b1b1b] p-4 text-left shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
                 <p className="mb-1 text-xs font-extrabold uppercase tracking-wider text-sub">
                   Crossfade entre canciones
                 </p>

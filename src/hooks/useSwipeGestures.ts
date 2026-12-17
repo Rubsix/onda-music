@@ -14,6 +14,15 @@ export function classifySwipe(dx: number, dy: number, elapsedMs: number): "left"
   return null;
 }
 
+/**
+ * Controles que se arrastran solos (volumen, crossfade, velocidad…) o paneles que los contienen.
+ * Un arrastre que empieza ahí es del control: la barra no debe seguir al dedo ni cambiar de canción.
+ */
+const SWIPE_EXEMPT = 'input, textarea, select, [role="slider"], [data-no-swipe]';
+export function isSwipeExempt(target: EventTarget | null): boolean {
+  return typeof Element !== "undefined" && target instanceof Element && target.closest(SWIPE_EXEMPT) !== null;
+}
+
 export interface SwipeHandlers {
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
@@ -39,6 +48,7 @@ export function useSwipeGestures(handlers: SwipeHandlers) {
     // Gestos de dedo (app Android / pantallas táctiles). Con el mouse en PC no hay
     // arrastre: la barra y la portada se quedan quietas, como en Spotify de escritorio.
     if (e.pointerType === "mouse") return;
+    if (isSwipeExempt(e.target)) { start.current = null; return; }
     start.current = { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId };
     swiped.current = false;
   }, []);

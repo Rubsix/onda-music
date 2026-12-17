@@ -102,4 +102,34 @@ describe("PlayerBar master volume", () => {
     });
     expect(playerMock.setVolume).toHaveBeenCalledWith(0.42);
   });
+
+  it("dragging the volume does not move the bar or change the song", async () => {
+    playerMock.next.mockClear();
+    playerMock.previous.mockClear();
+    await act(async () => root.render(<PlayerBar showNp={false} onToggleNp={vi.fn()} />));
+    const mobileToggle = container.querySelector<HTMLButtonElement>('button[aria-label="Controlar volumen maestro"]');
+    await act(async () => mobileToggle?.click());
+    const slider = container.querySelector<HTMLInputElement>("#mobile-master-volume input[type='range']")!;
+    const bar = slider.closest<HTMLElement>(".touch-pan-y")!;
+    const pointer = (type: string, clientX: number) =>
+      new MouseEvent(type, { bubbles: true, clientX, clientY: 700 });
+    await act(async () => {
+      slider.dispatchEvent(pointer("pointerdown", 300));
+      slider.dispatchEvent(pointer("pointermove", 200));
+    });
+    expect(bar.style.transform).toBe("");
+    await act(async () => { slider.dispatchEvent(pointer("pointerup", 120)); });
+    expect(playerMock.next).not.toHaveBeenCalled();
+    expect(playerMock.previous).not.toHaveBeenCalled();
+  });
+
+  it("a drag that starts on the bar itself still follows the finger", async () => {
+    await act(async () => root.render(<PlayerBar showNp={false} onToggleNp={vi.fn()} />));
+    const bar = container.querySelector<HTMLElement>(".touch-pan-y")!;
+    await act(async () => {
+      bar.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 300, clientY: 700 }));
+      bar.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 200, clientY: 700 }));
+    });
+    expect(bar.style.transform).toContain("translateX(");
+  });
 });
