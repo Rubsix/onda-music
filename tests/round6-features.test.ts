@@ -43,7 +43,7 @@ describe("Caché de canciones", () => {
     const service = readFileSync("android/app/src/main/java/app/onda/music/OndaPlaybackService.java", "utf8");
     expect(service).toContain("AudioCache.completeKey(OndaPlaybackService.this, key)");
     expect(service).toContain("context.metrics.aliasRequest(cacheKey)");
-    expect(service).toContain("new SelectiveCacheDataSource(plain.createDataSource(), cached.createDataSource())");
+    expect(service).toContain("new SelectiveCacheDataSource(plain.createDataSource(), cached.createDataSource(), context.metrics::mark)");
   });
 });
 

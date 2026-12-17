@@ -29,6 +29,8 @@ final class PlaybackMetrics implements TransferListener {
     private long networkTransfers;
     private int sourceRetries;
     private long failedOpenMs = -1;
+    /** Hitos del arranque (ms desde el toque): dónde se va el tiempo entre el enlace y el sonido. */
+    private final Map<String, Long> timeline = new LinkedHashMap<>();
 
     interface Clock { long elapsedRealtime(); }
     private static final class SystemClockClock implements Clock {
@@ -47,6 +49,7 @@ final class PlaybackMetrics implements TransferListener {
         final String failedResolutionPath, failedErrorCode;
         final Map<String, Long> failedResolution;
         final long networkTransfers, bytesReceived, sinceLastDataMs;
+        Map<String, Long> timeline = Collections.emptyMap();
 
         Snapshot(boolean hasTrack, String startupTrackKey, String currentTrackKey, boolean lastPlaybackMatchesCurrent,
                 boolean cacheHit, boolean warmupJoin, boolean preloadedBeforePlayback, Long preloadLeadMs, Long startupMs, Long resolutionMs, String resolutionPath, String searchPath, Map<String, Long> resolution,
@@ -106,7 +109,8 @@ final class PlaybackMetrics implements TransferListener {
                     .put("failedErrorCode", jsonString(failedErrorCode))
                     .put("networkTransfers", networkTransfers)
                     .put("bytesReceived", bytesReceived)
-                    .put("sinceLastDataMs", sinceLastDataMs);
+                    .put("sinceLastDataMs", sinceLastDataMs)
+                    .put("timeline", new org.json.JSONObject(timeline));
         }
 
         private static Object jsonValue(Long value) { return value == null ? org.json.JSONObject.NULL : value; }
@@ -128,6 +132,13 @@ final class PlaybackMetrics implements TransferListener {
         cacheHit = false; warmupJoin = false;
         bytes = lastDataAt = networkTransfers = 0;
         sourceRetries = 0; failedOpenMs = -1;
+        timeline.clear();
+    }
+
+    /** Anota la primera vez que ocurre un hito del pedido en curso (los de pedidos viejos se ignoran). */
+    synchronized void mark(String requestKey, String event) {
+        if (event == null || !isActiveRequest(requestKey) || timeline.containsKey(event) || timeline.size() >= 24) return;
+        timeline.put(event, elapsedSinceCommand());
     }
 
     synchronized boolean beginIfDifferent(String currentKey) {
@@ -148,6 +159,7 @@ final class PlaybackMetrics implements TransferListener {
         rebufferingMs = rebufferReadyMs = -1;
         // HTTP work already completed belongs to preloading, not to time since the crossfade became audible.
         httpOpenStartedMs = mediaOpenMs = firstByteMs = -1;
+        timeline.clear();
     }
 
     synchronized void aliasRequest(String cacheKey) { activeCacheKey = cacheKey == null ? "" : cacheKey; }
@@ -170,6 +182,7 @@ final class PlaybackMetrics implements TransferListener {
         }
         sourceRetries++;
         failedErrorCode = errorCode == null ? "" : errorCode;
+        if (!timeline.containsKey("retry") && timeline.size() < 24) timeline.put("retry", elapsedSinceCommand());
         activeRequestKey = "onda-playback-" + (++generation); activeCacheKey = "";
         resolutionPath = ""; searchPath = ""; resolutionTiming = Collections.emptyMap();
         resolutionMs = -1; cacheHit = false; warmupJoin = false;
@@ -255,7 +268,7 @@ final class PlaybackMetrics implements TransferListener {
         Long sinceLastDataMs = lastDataAt == 0 ? 0L : Math.max(0, clock.elapsedRealtime() - lastDataAt);
         Long buffering = nullable(bufferingMs), ready = nullable(readyMs), playing = nullable(playingMs);
         Long rebuffering = nullable(rebufferingMs), rebufferReady = nullable(rebufferReadyMs);
-        return new Snapshot(!key.isEmpty(), key.isEmpty() ? null : key, current.isEmpty() ? null : current,
+        return withTimeline(new Snapshot(!key.isEmpty(), key.isEmpty() ? null : key, current.isEmpty() ? null : current,
                 !key.isEmpty() && key.equals(current), cacheHit, warmupJoin, preloadedBeforePlayback, nullable(preloadLeadMs),
                 nullable(playingMs), nullable(resolutionMs),
                 resolutionPath.isEmpty() ? null : resolutionPath, searchPath.isEmpty() ? null : searchPath,
@@ -265,7 +278,11 @@ final class PlaybackMetrics implements TransferListener {
                 difference(nullable(mediaOpenMs), nullable(firstByteMs)), ready, difference(ready, playing), playing,
                 sourceRetries, nullable(failedOpenMs), nullable(failedResolutionMs),
                 failedResolutionPath.isEmpty() ? null : failedResolutionPath,
-                Collections.unmodifiableMap(new LinkedHashMap<>(failedResolutionTiming)), failedErrorCode, networkTransfers, bytes, sinceLastDataMs);
+                Collections.unmodifiableMap(new LinkedHashMap<>(failedResolutionTiming)), failedErrorCode, networkTransfers, bytes, sinceLastDataMs));
+    }
+    private Snapshot withTimeline(Snapshot snapshot) {
+        snapshot.timeline = Collections.unmodifiableMap(new LinkedHashMap<>(timeline));
+        return snapshot;
     }
 
     JSObject snapshot() { return snapshotData().toJsObject(); }

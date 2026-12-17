@@ -20,14 +20,23 @@ import java.util.Map;
  */
 @UnstableApi
 final class SelectiveCacheDataSource implements DataSource {
+    /** Recibe hitos del arranque por clave de pedido (puede ser null). */
+    interface Marker { void mark(@Nullable String requestKey, String event); }
+
     private final DataSource plain;
     private final DataSource cached;
+    @Nullable private final Marker marker;
     @Nullable private DataSource active;
+    @Nullable private String requestKey;
+    private boolean readCalled, dataSeen;
 
-    SelectiveCacheDataSource(DataSource plain, DataSource cached) {
+    SelectiveCacheDataSource(DataSource plain, DataSource cached) { this(plain, cached, null); }
+    SelectiveCacheDataSource(DataSource plain, DataSource cached, @Nullable Marker marker) {
         this.plain = plain;
         this.cached = cached;
+        this.marker = marker;
     }
+    private void mark(String event) { if (marker != null) marker.mark(requestKey, event); }
 
     static boolean usesCache(DataSpec spec) { return spec.customData instanceof AudioCache.Tag; }
 
@@ -38,12 +47,19 @@ final class SelectiveCacheDataSource implements DataSource {
 
     @Override public long open(DataSpec dataSpec) throws IOException {
         active = usesCache(dataSpec) ? cached : plain;
-        return active.open(dataSpec);
+        requestKey = dataSpec.key; readCalled = false; dataSeen = false;
+        mark(active == cached ? "openStart(cache)" : "openStart(directo)");
+        long length = active.open(dataSpec);
+        mark("openEnd");
+        return length;
     }
 
     @Override public int read(byte[] buffer, int offset, int length) throws IOException {
         if (active == null) throw new IOException("Fuente de audio cerrada.");
-        return active.read(buffer, offset, length);
+        if (!readCalled) { readCalled = true; mark("firstReadCall"); }
+        int read = active.read(buffer, offset, length);
+        if (!dataSeen && read > 0) { dataSeen = true; mark("firstReadData"); }
+        return read;
     }
 
     @Nullable @Override public Uri getUri() { return active == null ? null : active.getUri(); }

@@ -400,11 +400,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 .setUpstreamDataSourceFactory(plain)
                 .setCacheKeyFactory(spec -> spec.customData instanceof AudioCache.Tag ? ((AudioCache.Tag) spec.customData).cacheKey : spec.uri.toString())
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
-        ResolvingDataSource.Factory data = new ResolvingDataSource.Factory(() -> new SelectiveCacheDataSource(plain.createDataSource(), cached.createDataSource()), spec -> {
+        ResolvingDataSource.Factory data = new ResolvingDataSource.Factory(() -> new SelectiveCacheDataSource(plain.createDataSource(), cached.createDataSource(), context.metrics::mark), spec -> {
             if (!"onda".equals(spec.uri.getScheme())) return spec;
             String key = spec.uri.getLastPathSegment();
             if (key == null) throw new java.io.IOException("Canción inválida.");
             String requestKey = context.metrics.requestKey(key);
+            context.metrics.mark(requestKey, "resolverStart");
             if (requestKey != null) context.metrics.buffering(key); // la resolución de la fuente también pertenece al BUFFERING inicial
             boolean downloaded = DownloadStore.completedFile(OndaPlaybackService.this, key) != null;
             if (!downloaded && !bypassOfflineKeys.contains(key)) {
@@ -419,6 +420,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     DataSpec.Builder fromCache = spec.withUri(Uri.parse("https://onda-cache.invalid/" + Uri.encode(key))).buildUpon()
                             .setCustomData(new AudioCache.Tag(full));
                     if (requestKey != null) fromCache.setKey(requestKey);
+                    context.metrics.mark(requestKey, "resolverEnd(cache)");
                     return fromCache.build();
                 }
             }
@@ -440,6 +442,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 // Verificada hace poco (típico de la precarga): el sonido empieza sin ese viaje extra.
                 java.util.Map<String, Long> timing = new java.util.LinkedHashMap<>(source.timing);
                 timing.put("playbackProbeSkippedMs", System.currentTimeMillis() - source.verifiedAtMs);
+                source = new SongResolver.Source(source, timing, source.resolutionPath);
+            } else if (SongResolver.freshLinkSkipsProbe(cacheHit || warmupJoin, "offline".equals(source.resolutionPath), optimisticStart, source.extractedAtMs, System.currentTimeMillis())) {
+                // Recién extraído: igual que el arranque optimista, sin conexión de prueba.
+                java.util.Map<String, Long> timing = new java.util.LinkedHashMap<>(source.timing);
+                timing.put("freshLinkAgeMs", System.currentTimeMillis() - source.extractedAtMs);
                 source = new SongResolver.Source(source, timing, source.resolutionPath);
             } else if ((cacheHit || warmupJoin) && !"offline".equals(source.resolutionPath)) {
                 long probeStarted = SystemClock.elapsedRealtime();
@@ -474,6 +481,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 resolved.setCustomData(new AudioCache.Tag(cacheKey));
                 if (requestKey != null) context.metrics.aliasRequest(cacheKey);
             }
+            context.metrics.mark(requestKey, "resolverEnd");
             return resolved.build();
         });
         context.crossfadeGain.setPreampDb(preampTargetDb());

@@ -95,4 +95,21 @@ public class FirstPlayLatencyTest {
             assertTrue(text, text.contains("ruta rapida") && text.contains("ruta completa"));
         } finally { workers.shutdownNow(); }
     }
+
+    @Test public void aJustExtractedLinkStartsWithoutTheExtraProbeLikeTheOptimisticStart() {
+        assertTrue(SongResolver.freshLinkSkipsProbe(true, false, true, NOW - 2_000, NOW));
+        assertFalse("un enlace de hace minutos se verifica", SongResolver.freshLinkSkipsProbe(true, false, true, NOW - SongResolver.FRESH_LINK_MS - 1, NOW));
+        assertFalse("el deck del crossfade y los reintentos verifican", SongResolver.freshLinkSkipsProbe(true, false, false, NOW - 2_000, NOW));
+        assertFalse("sin unión a una precarga no aplica", SongResolver.freshLinkSkipsProbe(false, false, true, NOW - 2_000, NOW));
+        assertFalse(SongResolver.freshLinkSkipsProbe(true, true, true, NOW - 2_000, NOW));
+        assertFalse(SongResolver.freshLinkSkipsProbe(true, false, true, 0, NOW));
+    }
+
+    @Test public void copiesOfASourceKeepWhenItWasExtracted() {
+        SongResolver.Source source = new SongResolver.Source("abcdefghijk", "https://rr1---sn-a.googlevideo.com/videoplayback?expire=9999999999", "audio/mp4");
+        SongResolver.Source copy = new SongResolver.Source(source, java.util.Collections.emptyMap(), "quick-unprobed");
+        assertEquals(source.extractedAtMs, copy.extractedAtMs);
+        assertEquals(source.extractedAtMs, copy.markVerified().extractedAtMs);
+    }
+
 }

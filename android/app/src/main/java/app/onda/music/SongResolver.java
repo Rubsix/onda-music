@@ -38,11 +38,14 @@ final class SongResolver {
         final boolean verified;
         /** Cuándo quedó verificada (0 = nunca). Las fuentes frescas se saltan el probe del play. */
         long verifiedAtMs;
+        /** Cuándo se extrajo el enlace (reloj de pared). */
+        final long extractedAtMs;
         Source(String videoId, String url, String mime) { this(videoId, url, mime, "legacy", AudioHttp.youtubeHeaders()); }
         Source(String videoId, String url, String mime, String provider, Map<String, String> headers) {
             this.timing = java.util.Collections.emptyMap(); this.resolutionPath = provider; this.searchPath = ""; this.verified = false; this.verifiedAtMs = 0;
             this.videoId = videoId; this.url = url; this.mime = mime; this.provider = provider; this.headers = Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
-            this.expiresAt = expiryFor(url, System.currentTimeMillis());
+            this.extractedAtMs = System.currentTimeMillis();
+            this.expiresAt = expiryFor(url, extractedAtMs);
         }
         Source(Source source, java.util.Map<String, Long> timing, String path) { this(source, timing, path, source.searchPath); }
         Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath) { this(source, timing, path, searchPath, source.verified); }
@@ -51,7 +54,7 @@ final class SongResolver {
             this.headers = source.headers; this.expiresAt = source.expiresAt;
             this.timing = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(timing)); this.resolutionPath = path;
             this.searchPath = searchPath == null ? "" : searchPath; this.verified = verified;
-            this.verifiedAtMs = source.verifiedAtMs;
+            this.verifiedAtMs = source.verifiedAtMs; this.extractedAtMs = source.extractedAtMs;
         }
         Source markVerified() {
             if (verified) return this;
@@ -119,6 +122,15 @@ final class SongResolver {
     static final long PROBE_SKIP_WINDOW_MS = 20L * 60_000L;
     static boolean probeSkippable(boolean fromCacheOrFlight, boolean offlineResolution, boolean verified, long verifiedAtMs, long nowMs) {
         return fromCacheOrFlight && !offlineResolution && verified && verifiedAtMs > 0 && nowMs - verifiedAtMs < PROBE_SKIP_WINDOW_MS;
+    }
+    /**
+     * Un enlace recién extraído (menos de un minuto) al que el reproductor se unió a mitad de camino
+     * se trata como el arranque optimista: suena sin conexión de prueba previa (~120 ms menos). Si
+     * no abre, onPlayerError re-resuelve verificado, igual que cuando no hubo precarga.
+     */
+    static final long FRESH_LINK_MS = 60_000L;
+    static boolean freshLinkSkipsProbe(boolean fromCacheOrFlight, boolean offlineResolution, boolean optimisticStart, long extractedAtMs, long nowMs) {
+        return fromCacheOrFlight && !offlineResolution && optimisticStart && extractedAtMs > 0 && nowMs >= extractedAtMs && nowMs - extractedAtMs < FRESH_LINK_MS;
     }
     static synchronized void initialize(Context context) { if (matches == null) matches = new VideoMatchStore(context); }
     static String fingerprint(JSONObject track) {

@@ -244,4 +244,25 @@ public class PlaybackMetricsTest {
         assertEquals(1L, third.networkTransfers);
         assertEquals(128L, third.bytesReceived);
     }
+
+    @Test public void theStartupTimelineKeepsTheFirstTimeOfEachStepOfTheCurrentRequest() {
+        FakeClock clock = new FakeClock();
+        PlaybackMetrics metrics = new PlaybackMetrics(clock);
+        clock.now = 5_000;
+        metrics.begin("yt:a");
+        String requestKey = metrics.requestKey("yt:a");
+        clock.now = 5_010; metrics.mark(requestKey, "resolverStart");
+        clock.now = 5_200; metrics.mark(requestKey, "resolverEnd");
+        clock.now = 5_700; metrics.mark(requestKey, "firstReadCall");
+        clock.now = 5_900; metrics.mark(requestKey, "firstReadCall");
+        metrics.mark("onda-playback-viejo", "openEnd");
+        metrics.mark(null, "openEnd");
+        java.util.Map<String, Long> timeline = metrics.snapshotData("yt:a").timeline;
+        assertEquals(Long.valueOf(10), timeline.get("resolverStart"));
+        assertEquals(Long.valueOf(200), timeline.get("resolverEnd"));
+        assertEquals("la primera vez cuenta", Long.valueOf(700), timeline.get("firstReadCall"));
+        assertFalse("hitos de otros pedidos no se mezclan", timeline.containsKey("openEnd"));
+        metrics.begin("yt:b");
+        assertTrue("cada canción empieza su propia línea de tiempo", metrics.snapshotData("yt:b").timeline.isEmpty());
+    }
 }
