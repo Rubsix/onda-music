@@ -11,5 +11,8 @@ const config: CapacitorConfig = {
     SystemBars: { insetsHandling: "css", initialViewportFitValueHint: "cover", style: "DARK" },
   },
   android: { backgroundColor: "#000000", allowMixedContent: false },
+  // ONDA Test es depurable: con el registro activo, cada toque copiaba la cola entera
+  // (660 KB con 1648 canciones) al logcat, ida y vuelta, y retrasaba ~0,3 s el play.
+  loggingBehavior: "none",
 };
 export default config;

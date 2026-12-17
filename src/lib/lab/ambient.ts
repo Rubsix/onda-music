@@ -11,6 +11,7 @@ export const AMBIENT_KINDS: { id: AmbientKind; label: string }[] = [
   { id: "blanco", label: "Ruido blanco" },
 ];
 
+let webKind: AmbientKind | null = null;
 let web: { ctx: AudioContext; gain: GainNode; source: AudioBufferSourceNode; endTimer: number | null } | null = null;
 
 /** Muestras de un bucle de 18 s (dos olas de 9 s) para la web. */
@@ -66,6 +67,17 @@ export async function startAmbient(kind: AmbientKind, volume: number, durationMi
     endTimer = window.setTimeout(() => void stopAmbient(fadeSec * 1000), Math.max(0, durationMin * 60_000 - fadeSec * 1000));
   }
   web = { ctx, gain, source, endTimer };
+  webKind = kind;
+}
+
+/** Qué sonido de fondo está sonando ahora (sigue sonando aunque salgas del Laboratorio). */
+export async function ambientStatus(): Promise<{ running: boolean; kind: AmbientKind | null }> {
+  if (isAndroid()) {
+    const state = await Onda.labAmbient({ action: "get" });
+    const kind = AMBIENT_KINDS.find((item) => item.id === state.kind)?.id ?? null;
+    return { running: state.running, kind };
+  }
+  return { running: webKind !== null, kind: webKind };
 }
 
 export async function setAmbientVolume(volume: number): Promise<void> {
@@ -75,6 +87,7 @@ export async function setAmbientVolume(volume: number): Promise<void> {
 
 export async function stopAmbient(fadeMs = 3_000): Promise<void> {
   if (isAndroid()) { await Onda.labAmbient({ action: "stop", fadeOutMs: fadeMs }); return; }
+  webKind = null;
   const current = web;
   if (!current) return;
   if (current.endTimer !== null) window.clearTimeout(current.endTimer);

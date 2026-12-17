@@ -651,6 +651,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
                     nested = nested.getCause();
                 }
+                if (labAlarmSkipFailed()) return;
                 playbackError = failure.getMessage();
                 player.pause();
             }
@@ -1041,7 +1042,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
         for (int i = 0; i < tracks.length(); i++) {
             JSONObject track = tracks.getJSONObject(i);
             if (track.optString("key").isEmpty() || track.optString("key").length() > 200 || track.optString("title").isEmpty()) throw new IllegalArgumentException("Canción inválida.");
-            result.add(new JSONObject(track.toString()));
+            // El JSArray llega recién creado desde el puente: copiarlo (toString + parse) duplicaba
+            // el trabajo en el hilo principal para listas de miles de canciones.
+            result.add(track);
         }
         return result;
     }
@@ -1059,7 +1062,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         SongResolver.prioritizePendingWarmup(next.get(safeIndex), resolver.backend);
         queue.clear(); queue.addAll(next);
         queueRevision++;
-        contextId = context; lastRadioSeed = null; playbackError = null; retriedKey = null;
+        contextId = context; lastRadioSeed = null; playbackError = null; retriedKey = null; labAlarmSkips = 0;
         String selectedKey = next.get(safeIndex).optString("key");
         startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
         playerContext.metrics.begin(selectedKey);
@@ -2575,7 +2578,59 @@ public final class OndaPlaybackService extends MediaLibraryService {
     boolean labIsPlaying() { return player != null && player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_IDLE && player.getPlaybackState() != Player.STATE_ENDED; }
     boolean labHasQueue() { return player != null && !queue.isEmpty(); }
     private int labAlarmGeneration;
+    /** Generación del despertador que está sonando (0 = ninguno). */
+    private int labAlarmRinging;
+    private int labAlarmSkips;
+    private long labLastSkipAt;
+    private android.media.Ringtone labAlarmTone;
     private LiviNativeTts labTts;
+
+    /**
+     * Despertador: una canción que no se puede reproducir NO puede dejarlo en silencio
+     * (pasó con «Buenos Días» de un mix de búsqueda). Salta a la siguiente de la cola.
+     */
+    private boolean labAlarmSkipFailed() {
+        if (player == null) return false;
+        boolean alarm = labAlarmRinging != 0 && labAlarmRinging == labAlarmGeneration;
+        // Las listas del Laboratorio (enfoque, dormir, clima, manejar…) salen de búsquedas: una
+        // canción sin audio no debe parar la música, se salta como en el despertador.
+        if (!alarm && !labSkipContext(contextId)) return false;
+        // Solo cuenta fallos SEGUIDOS: si la última sonó un rato, se empieza de cero.
+        long now = SystemClock.elapsedRealtime();
+        if (now - labLastSkipAt > 60_000L) labAlarmSkips = 0;
+        if (labAlarmSkips >= 8 || !player.hasNextMediaItem()) return false;
+        labAlarmSkips++;
+        labLastSkipAt = now;
+        playbackError = null;
+        player.seekToNextMediaItem();
+        player.prepare();
+        player.setPlayWhenReady(true);
+        return true;
+    }
+
+    static boolean labSkipContext(String context) { return context != null && context.startsWith("lab:"); }
+
+    /** Si a los 20 s no suena música (sin internet, cola vacía, todo falló), suena el tono de alarma del teléfono. */
+    private void labAlarmEnsureSound(int generation) {
+        if (generation != labAlarmGeneration || labAlarmRinging != generation) return;
+        if (player != null && player.isPlaying()) { labAlarmStopTone(); return; }
+        if (labAlarmTone != null && labAlarmTone.isPlaying()) return;
+        try {
+            android.net.Uri uri = android.media.RingtoneManager.getActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_ALARM);
+            if (uri == null) uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE);
+            labAlarmTone = android.media.RingtoneManager.getRingtone(this, uri);
+            if (labAlarmTone == null) return;
+            labAlarmTone.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (android.os.Build.VERSION.SDK_INT >= 28) labAlarmTone.setLooping(true);
+            labAlarmTone.play();
+        } catch (RuntimeException ignored) { /* sin tono disponible */ }
+    }
+    private void labAlarmStopTone() {
+        if (labAlarmTone != null) { try { labAlarmTone.stop(); } catch (RuntimeException ignored) { /* ya parado */ } }
+        labAlarmTone = null;
+    }
 
     private android.app.Notification labNotification(String title, String text, boolean alarm) {
         LabDevices.ensureChannel(this);
@@ -2611,6 +2666,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 // Llegó por startForegroundService: hay que pasar a primer plano antes de soltarlo.
                 labForeground(LabAlarm.NOTIFICATION_ID, labNotification("ONDA", "Apagando el despertador…", false));
                 labAlarmGeneration++;
+                labAlarmRinging = 0;
+                labAlarmStopTone();
                 if (labTts != null) labTts.stop();
                 if (player != null) control("pause", 0);
                 setTransientGain(1.0);
@@ -2647,6 +2704,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
         String time = new java.text.SimpleDateFormat("h:mm", new java.util.Locale("es")).format(new java.util.Date());
         labForeground(LabAlarm.NOTIFICATION_ID, labNotification("Despertador ONDA · " + time, "Buenos días. Toca «Apagar» o «9 min más».", true));
         final int generation = ++labAlarmGeneration;
+        labAlarmRinging = generation;
+        labAlarmSkips = 0;
+        labAlarmStopTone();
         setTransientGain(0.08);
         try {
             JSONArray tracks = new JSONArray(alarm.getString("tracks", "[]"));
@@ -2660,6 +2720,16 @@ public final class OndaPlaybackService extends MediaLibraryService {
             final float gain = 0.08f + 0.92f * i / steps;
             handler.postDelayed(() -> { if (generation == labAlarmGeneration) setTransientGain(gain); }, i * 1_500L);
         }
+        // Media3 toma el primer plano con su propia notificación y Android borra la del despertador
+        // (se quedaba sin «Apagar» / «9 min más»): volver a mostrarla como aviso normal.
+        final String title = "Despertador ONDA · " + time;
+        for (long delay : new long[] { 1_500L, 6_000L }) {
+            handler.postDelayed(() -> {
+                if (generation == labAlarmGeneration && labAlarmRinging == generation)
+                    ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(LabAlarm.NOTIFICATION_ID, labNotification(title, "Buenos días. Toca «Apagar» o «9 min más».", true));
+            }, delay);
+        }
+        for (long delay = 20_000L; delay <= 120_000L; delay += 10_000L) handler.postDelayed(() -> labAlarmEnsureSound(generation), delay);
         final String greeting = alarm.getString("greeting", "");
         handler.postDelayed(() -> {
             if (generation != labAlarmGeneration) return;
@@ -2683,6 +2753,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         if ((player == null || !player.getPlayWhenReady() || queue.isEmpty()) && !hasJamSession()) stopSelf();
     }
     @Override public void onDestroy() {
+        labAlarmStopTone();
         save(false);
         updateJamWakeLock(false); jamWakeLock = null; jamWifiLock = null;
         handler.removeCallbacksAndMessages(null); radioExecutor.shutdownNow(); jamExecutor.shutdownNow(); lyricsExecutor.shutdownNow();

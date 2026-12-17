@@ -242,21 +242,30 @@ body {
   scroll-behavior: auto !important;
 }
 
+/* Ningún deslizador debe desplazar la pantalla mientras se arrastra con el dedo. */
+input[type="range"] {
+  touch-action: none;
+}
+
 /* Range fino estilo app (crossfade) */
+/* La línea se ve de 4 px, pero la zona táctil mide 28 px: con 4 px el dedo casi nunca
+   caía encima y el arrastre desplazaba la pantalla (la barra «se movía» al subir el
+   volumen o el crossfade). touch-action: none deja todo el gesto al deslizador. */
 input[type="range"].onda-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
+  height: 28px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  outline-offset: 6px;
+  background: linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.2)) center / 100% 4px no-repeat;
+  outline-offset: 2px;
   cursor: pointer;
+  touch-action: none;
 }
 input[type="range"].onda-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
@@ -276,8 +285,7 @@ input[type="range"].onda-range::-moz-range-track {
 
 /* Barra con relleno verde hasta el valor (p. ej. tamaño de la caché) y pulgar más grande para el dedo. */
 input[type="range"].onda-range--fill {
-  height: 6px;
-  background: linear-gradient(to right, #1ed760 var(--range-fill, 0%), rgba(255, 255, 255, 0.2) var(--range-fill, 0%));
+  background: linear-gradient(to right, #1ed760 var(--range-fill, 0%), rgba(255, 255, 255, 0.2) var(--range-fill, 0%)) center / 100% 6px no-repeat;
 }
 input[type="range"].onda-range--fill::-webkit-slider-thumb { width: 20px; height: 20px; }
 input[type="range"].onda-range--fill::-moz-range-thumb { width: 20px; height: 20px; }

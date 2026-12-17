@@ -80,6 +80,8 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [autoplay, setAutoplay] = useState(() => localStorage.getItem("onda.autoplay") !== "0");
   const stateRef = useRef(state);
+  /** Cola enviada al nativo que aún no confirma (ver `play`). */
+  const pendingQueueRef = useRef<symbol | null>(null);
   /** Reloj vivo sin re-render: última posición reportada + cuándo llegó. */
   const livePosRef = useRef({ ms: 0, at: Date.now(), frozen: true });
   /** Última posición PUBLICADA en el estado React (throttle ~1 Hz). */
@@ -116,6 +118,13 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
   }, [flash]);
   const receive = useCallback((patch: Partial<NativePlayerState>) => {
     const previous = stateRef.current;
+    // Mientras el nativo procesa una cola nueva, sus avisos periódicos aún traen la canción
+    // anterior: no deben deshacer la que la pantalla ya muestra.
+    if (pendingQueueRef.current && (patch.queue !== undefined || patch.queueIndex !== undefined || patch.contextId !== undefined)) {
+      const { queue: _queue, queueIndex: _index, contextId: _context, positionMs: _position, ...rest } = patch;
+      void _queue; void _index; void _context; void _position;
+      patch = rest;
+    }
     // El nativo re-envía la cola completa tras cada cambio de revisión, casi siempre
     // idéntica a la que la interfaz acaba de aplicar de forma optimista. Conservar el
     // array anterior evita re-renderizar todas las listas de la cola por un eco.
@@ -358,7 +367,13 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     // Temática activo siembra la lista transformada; las etiquetas no son
     // parte del orden original y reinfectaban la cola en cada restauración.
     if (!preserveOriginal) original.current = stripTransientTrackFlags(nextQueue);
-    void run(() => Onda.setQueue({ tracks: nextQueue, index: nextIndex, play: true, backend: getBackendUrl(), contextId }))
+    // La canción elegida aparece al instante (antes esperaba ~0,5 s a que el nativo
+    // procesara la cola entera y la devolviera).
+    receive({ queue: nextQueue, queueIndex: nextIndex, contextId, positionMs: 0, durationMs: 0, paused: false, playing: false, buffering: true, error: null });
+    const token = Symbol("setQueue");
+    pendingQueueRef.current = token;
+    const release = () => { if (pendingQueueRef.current === token) pendingQueueRef.current = null; };
+    void run(() => Onda.setQueue({ tracks: nextQueue, index: nextIndex, play: true, backend: getBackendUrl(), contextId }).finally(release))
       .then(() => {
         if (!contextId) return undefined;
         if (isSearch) return queueSmartContinuation(selected, contextId);
@@ -366,7 +381,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
         return undefined;
       })
       .catch(() => undefined);
-  }, [run, queueSmartContinuation, queueVideoRadio]);
+  }, [run, receive, queueSmartContinuation, queueVideoRadio]);
 
   useEffect(() => {
     if (!ready) return;

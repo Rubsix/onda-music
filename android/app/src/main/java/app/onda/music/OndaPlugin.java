@@ -468,7 +468,8 @@ public final class OndaPlugin extends Plugin {
     @PluginMethod public void labAmbient(PluginCall call) {
         String action = call.getString("action", "start");
         float volume = (float) (double) call.getDouble("volume", 0.5);
-        if ("stop".equals(action)) LabAmbient.stop(call.getInt("fadeOutMs", 3_000));
+        if ("get".equals(action)) { /* solo consultar: antes cualquier acción desconocida lo encendía */ }
+        else if ("stop".equals(action)) LabAmbient.stop(call.getInt("fadeOutMs", 3_000));
         else if ("volume".equals(action)) LabAmbient.setVolume(volume, call.getInt("rampMs", 800));
         else LabAmbient.start(call.getString("kind", "lluvia"), volume, call.getInt("fadeInMs", 4_000),
                     Math.max(0, call.getInt("durationMin", 0)) * 60_000L, call.getInt("fadeOutMs", 5 * 60_000));
@@ -486,7 +487,9 @@ public final class OndaPlugin extends Plugin {
         if ("set".equals(action)) {
             JSArray tracks = call.getArray("tracks", new JSArray());
             LabAlarm.set(getContext(), call.getInt("hour", 7), call.getInt("minute", 0), call.getBoolean("repeat", false),
-                    tracks.toString(), call.getString("backend", ""), call.getString("greeting", ""));
+                    tracks.toString(), call.getString("backend", ""), call.getString("greeting", ""),
+                    call.getDouble("at", 0.0).longValue());
+            LabAlarm.prefs(getContext()).edit().putString("label", call.getString("label", "")).apply();
         } else if ("cancel".equals(action)) LabAlarm.cancel(getContext());
         else if ("test".equals(action)) {
             Intent intent = new Intent(getContext(), LabAlarmReceiver.class).setAction(LabAlarm.ACTION_FIRE);
@@ -494,7 +497,8 @@ public final class OndaPlugin extends Plugin {
         }
         android.content.SharedPreferences prefs = LabAlarm.prefs(getContext());
         call.resolve(new JSObject().put("enabled", prefs.getBoolean("enabled", false)).put("at", prefs.getLong("at", 0))
-                .put("hour", prefs.getInt("hour", 7)).put("minute", prefs.getInt("minute", 0)).put("repeat", prefs.getBoolean("repeat", false)));
+                .put("hour", prefs.getInt("hour", 7)).put("minute", prefs.getInt("minute", 0)).put("repeat", prefs.getBoolean("repeat", false))
+                .put("label", prefs.getString("label", "")));
     }
     @PluginMethod public void labDevices(PluginCall call) {
         android.content.SharedPreferences prefs = LabDevices.prefs(getContext());

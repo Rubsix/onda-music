@@ -36,8 +36,21 @@ final class LabAlarm {
         return calendar.getTimeInMillis();
     }
 
+    /**
+     * Momento elegido en la app (incluye el día: hoy, mañana…). Si no llega o ya pasó, la próxima
+     * vez que el reloj marque HH:MM.
+     */
+    static long firstRing(long now, long requestedAt, int hour, int minute) {
+        if (requestedAt > now + 30_000L && requestedAt < now + 8L * 24 * 60 * 60 * 1000) return requestedAt;
+        return nextOccurrence(now, hour, minute);
+    }
+
     static void set(Context context, int hour, int minute, boolean repeat, String tracks, String backend, String greeting) {
-        long at = nextOccurrence(System.currentTimeMillis(), hour, minute);
+        set(context, hour, minute, repeat, tracks, backend, greeting, 0L);
+    }
+
+    static void set(Context context, int hour, int minute, boolean repeat, String tracks, String backend, String greeting, long requestedAt) {
+        long at = firstRing(System.currentTimeMillis(), requestedAt, hour, minute);
         prefs(context).edit().putBoolean("enabled", true).putInt("hour", hour).putInt("minute", minute).putBoolean("repeat", repeat)
                 .putString("tracks", tracks).putString("backend", backend).putString("greeting", greeting).putLong("at", at).apply();
         schedule(context, at);

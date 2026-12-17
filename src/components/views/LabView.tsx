@@ -7,8 +7,12 @@ import {
 } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
-import { AMBIENT_KINDS, setAmbientVolume, startAmbient, stopAmbient, type AmbientKind } from "@/lib/lab/ambient";
+import { AMBIENT_KINDS, ambientStatus, setAmbientVolume, startAmbient, stopAmbient, type AmbientKind } from "@/lib/lab/ambient";
 import { FOCUS_QUERIES, formatRemaining, loadFocus, saveFocus, startFocus, stopFocus, type FocusState } from "@/lib/lab/focus";
+import useSWR from "swr";
+import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
+import { sp, spAllFast } from "@/lib/api";
+import { alarmMix, alarmMoment, describeAlarm } from "@/lib/lab/alarm-mix";
 import { moodTracks } from "@/lib/lab/mood-tracks";
 import {
   currentPosition, loadPlaces, placeAt, placesEnabled, placeTracks, removePlace, renamePlace, savePlaces, setPlacesEnabled,
@@ -21,7 +25,8 @@ import type { WeatherNow } from "@/lib/lab/weather";
 import { useListeningHistory } from "@/lib/listening-history";
 import { fetchLyrics } from "@/lib/lyrics";
 import { isAndroid, Onda } from "@/lib/native";
-import type { Track } from "@/lib/types";
+import { resolveModeSource } from "@/lib/mode-sources";
+import { toTrack, type SearchResults, type SpPlaylist, type Track } from "@/lib/types";
 
 /** Laboratorio: 10 funciones experimentales que solo aparecen en ONDA Test. */
 export default function LabView() {
@@ -194,7 +199,29 @@ function SleepCard() {
   const [kind, setKind] = useState<AmbientKind | "none">("lluvia");
   const [volume, setVolume] = useState(0.35);
   const [busy, setBusy] = useState(false);
+  /** Modo dormir completo (música + temporizador) activo. */
   const [running, setRunning] = useState(false);
+  /** El sonido de fondo que suena AHORA (también si volviste al Laboratorio después). */
+  const [ambientOn, setAmbientOn] = useState<AmbientKind | null>(null);
+  useEffect(() => {
+    void ambientStatus().then((state) => {
+      if (!state.running || !state.kind) return;
+      setAmbientOn(state.kind);
+      setKind(state.kind);
+    }).catch(() => undefined);
+  }, []);
+  const ambientMinutes = () => (running ? minutes + 5 : 0);
+  /** Antes el botón se marcaba pero el sonido seguía igual: ahora cambia o se quita al momento. */
+  const chooseKind = async (next: AmbientKind | "none") => {
+    setKind(next);
+    if (!ambientOn) return;
+    try {
+      if (next === "none") { await stopAmbient(1_500); setAmbientOn(null); }
+      else if (next !== ambientOn) { await startAmbient(next, volume, ambientMinutes()); setAmbientOn(next); }
+    } catch {
+      player.flash("No se pudo cambiar el sonido.");
+    }
+  };
   const start = async () => {
     setBusy(true);
     try {
@@ -202,7 +229,8 @@ function SleepCard() {
       const queue = buildSleepQueue(stages, minutes);
       if (queue.length) player.play(queue, 0, "lab:sleep");
       player.setSleepTimer(minutes);
-      if (kind !== "none") await startAmbient(kind, volume, minutes + 5);
+      if (kind !== "none") { await startAmbient(kind, volume, minutes + 5); setAmbientOn(kind); }
+      else if (ambientOn) { await stopAmbient(); setAmbientOn(null); }
       setRunning(true);
       player.flash(`Modo dormir: ${minutes} min. La música se irá calmando.`);
     } catch {
@@ -211,28 +239,39 @@ function SleepCard() {
       setBusy(false);
     }
   };
+  const soundOnly = async () => {
+    if (kind === "none") return;
+    try { await startAmbient(kind, volume); setAmbientOn(kind); }
+    catch { player.flash("No se pudo poner el sonido."); }
+  };
   const stop = async () => {
     await stopAmbient();
-    player.setSleepTimer(null);
+    setAmbientOn(null);
+    if (running) player.setSleepTimer(null);
     setRunning(false);
   };
   return (
     <Card icon={<Moon className="h-6 w-6" />} tone="bg-indigo-500/15 text-indigo-300" title="Modo dormir"
       description="Música cada vez más tranquila, un sonido de fondo (lluvia, olas…) que sigue con la pantalla apagada y un apagado muy suave al final.">
       <div className="space-y-3">
-        <Chips value={minutes} onChange={setMinutes} options={[15, 30, 45, 60, 90].map((id) => ({ id, label: `${id} min` }))} />
-        <Chips value={kind} onChange={setKind} options={[...AMBIENT_KINDS, { id: "none" as const, label: "Sin sonido" }]} />
+        <Chips value={minutes} onChange={(next) => {
+          setMinutes(next);
+          // Con el modo dormir activo, el botón debe cambiar el temporizador de verdad.
+          if (running) { player.setSleepTimer(next); player.flash(`Se apagará en ${next} min.`); }
+        }} options={[15, 30, 45, 60, 90].map((id) => ({ id, label: `${id} min` }))} />
+        <Chips value={kind} onChange={(next) => void chooseKind(next)} options={[...AMBIENT_KINDS, { id: "none" as const, label: "Sin sonido" }]} />
+        {ambientOn && <p className="text-xs text-sub">Sonando: <b className="text-white">{AMBIENT_KINDS.find((item) => item.id === ambientOn)?.label}</b> · toca otro para cambiarlo o «Sin sonido» para quitarlo.</p>}
         {kind !== "none" && (
           <label className="flex items-center gap-3 text-sm text-sub">
             <Waves className="h-4 w-4" /> Volumen del fondo
             <input type="range" min={0.05} max={1} step={0.05} value={volume} className="flex-1 accent-[#1ed760]"
-              onChange={(event) => { const value = Number(event.target.value); setVolume(value); if (running) void setAmbientVolume(value); }} />
+              onChange={(event) => { const value = Number(event.target.value); setVolume(value); if (ambientOn) void setAmbientVolume(value); }} />
           </label>
         )}
         <div className="flex flex-wrap gap-2">
           <Primary onClick={() => void start()} busy={busy}><Moon className="h-4 w-4" /> {running ? "Reiniciar" : "Dormir"}</Primary>
-          {kind !== "none" && !running && <Secondary onClick={() => void startAmbient(kind as AmbientKind, volume).then(() => setRunning(true))}>Solo el sonido</Secondary>}
-          {running && <Secondary onClick={() => void stop()}><Square className="h-4 w-4" /> Parar</Secondary>}
+          {kind !== "none" && !ambientOn && <Secondary onClick={() => void soundOnly()}>Solo el sonido</Secondary>}
+          {(running || ambientOn) && <Secondary onClick={() => void stop()}><Square className="h-4 w-4" /> Parar</Secondary>}
         </div>
       </div>
     </Card>
@@ -466,14 +505,30 @@ function GesturesCard() {
 
 /* ------------------------------- 3 · despertador (Android) ------------------------------- */
 
+type AlarmMusic = "history" | "queue" | "playlist" | "song";
+type AlarmInfo = { enabled: boolean; at: number; hour: number; minute: number; repeat: boolean; label?: string };
+
 function AlarmCard() {
   const player = usePlayer();
-  const [info, setInfo] = useState<{ enabled: boolean; at: number; hour: number; minute: number; repeat: boolean } | null>(null);
+  const history = useListeningHistory();
+  const { playlists: localPlaylists } = useLocalPlaylists();
+  const [info, setInfo] = useState<AlarmInfo | null>(null);
   const [time, setTime] = useState("07:00");
-  const [repeat, setRepeat] = useState(true);
-  const [music, setMusic] = useState<"morning" | "queue">("morning");
+  /** null = la próxima vez que llegue esa hora; 0 hoy, 1 mañana, 2 pasado mañana. */
+  const [dayOffset, setDayOffset] = useState<number | null>(null);
+  const [repeat, setRepeat] = useState(false);
+  const [music, setMusic] = useState<AlarmMusic>("history");
+  const [playlistId, setPlaylistId] = useState("liked");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Track[]>([]);
+  const [song, setSong] = useState<Track | null>(null);
   const [greeting, setGreeting] = useState("");
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     void Onda.labAlarm({ action: "get" }).then((value) => {
       setInfo(value);
@@ -481,17 +536,53 @@ function AlarmCard() {
       setRepeat(value.repeat);
     }).catch(() => undefined);
   }, []);
+  const { data: spotifyPlaylists } = useSWR(music === "playlist" ? "lab:alarm-playlists" : null, () => spAllFast<SpPlaylist>("me/playlists?limit=100", 500));
+  const playlistOptions = useMemo(() => [
+    { id: "liked", name: "Tus me gusta" },
+    ...localPlaylists.filter((item) => item.tracks.length > 0).map((item) => ({ id: item.id, name: item.name })),
+    ...(spotifyPlaylists ?? []).filter((item) => item?.id).map((item) => ({ id: item.id, name: item.name })),
+  ], [localPlaylists, spotifyPlaylists]);
+  useEffect(() => {
+    if (music !== "song" || query.trim().length < 2) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      void sp<SearchResults>(`search?q=${encodeURIComponent(query.trim())}&type=track&limit=6&market=from_token`)
+        .then((data) => { if (alive) setResults((data?.tracks?.items ?? []).filter((item) => item?.id).map((item) => toTrack(item))); })
+        .catch(() => { if (alive) setResults([]); });
+    }, 350);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [music, query]);
+  const [hour, minute] = time.split(":").map(Number) as [number, number];
+  const valid = Number.isFinite(hour) && Number.isFinite(minute);
+  const moment = valid ? alarmMoment(now, hour, minute, dayOffset) : null;
+  const todayPassed = valid && alarmMoment(now, hour, minute, 0).getTime() <= now.getTime();
+  const inPast = moment !== null && moment.getTime() <= now.getTime();
   const save = async () => {
+    if (!moment || inPast) { player.flash("Esa hora de hoy ya pasó: elige «Mañana»."); return; }
     setBusy(true);
     try {
-      const [hour, minute] = time.split(":").map(Number);
-      const tracks = music === "queue" && player.queue.length
-        ? player.queue.slice(Math.max(0, player.queueIndex), Math.max(0, player.queueIndex) + 30)
-        : await moodTracks(["buenos días música", "morning acoustic", "pop alegre mañana"], 25);
-      const result = await Onda.labAlarm({ action: "set", hour, minute, repeat, tracks, backend: getBackendUrl(), greeting: greeting.trim().slice(0, 200) });
+      let tracks: Track[] = [];
+      let label = "Lo que escuchas a esa hora";
+      if (music === "queue" && player.queue.length) {
+        tracks = player.queue.slice(Math.max(0, player.queueIndex), Math.max(0, player.queueIndex) + 60);
+        label = "Lo que estabas escuchando";
+      } else if (music === "playlist") {
+        const loaded = (await resolveModeSource(playlistId)) ?? [];
+        tracks = loaded.slice(0, 100);
+        label = playlistOptions.find((item) => item.id === playlistId)?.name ?? "Playlist";
+        if (!tracks.length) { player.flash("Esa playlist está vacía o no se pudo abrir."); return; }
+      } else if (music === "song") {
+        if (!song) { player.flash("Busca y toca una canción primero."); return; }
+        // Primero tu canción; después sigue con lo tuyo para que no se quede en silencio.
+        tracks = [song, ...alarmMix(history, hour, minute, now, 30).filter((item) => item.key !== song.key)];
+        label = `${song.title} · ${song.artists[0]?.name ?? ""}`;
+      }
+      if (music === "history" || (music === "queue" && !tracks.length)) tracks = alarmMix(history, hour, minute, now);
+      // Sin historial suficiente: completar con una búsqueda (solo como relleno).
+      if (tracks.length < 10) tracks = [...tracks, ...(await moodTracks(["morning acoustic pop", "pop alegre"], 25 - tracks.length))];
+      const result = await Onda.labAlarm({ action: "set", hour, minute, repeat, tracks, backend: getBackendUrl(), greeting: greeting.trim().slice(0, 200), at: moment.getTime(), label });
       setInfo(result);
-      const inMin = Math.round((result.at - Date.now()) / 60_000);
-      player.flash(`Despertador listo: suena en ${Math.floor(inMin / 60)} h ${inMin % 60} min.`);
+      player.flash(`Despertador: ${describeAlarm(new Date(result.at), new Date())}.`);
     } catch {
       player.flash("No se pudo programar el despertador.");
     } finally {
@@ -501,23 +592,73 @@ function AlarmCard() {
   const cancel = async () => setInfo(await Onda.labAlarm({ action: "cancel" }));
   return (
     <Card icon={<AlarmClock className="h-6 w-6" />} tone="bg-rose-500/15 text-rose-300" title="Despertador con DJ Livi"
-      description="Te despierta con música que sube poco a poco y, a los 25 s, Livi te da los buenos días con la hora y la fecha.">
-      {info?.enabled && (
+      description="Te despierta con música que sube poco a poco y, a los 25 s, Livi te da los buenos días con la hora y la fecha. Si una canción no carga, salta a la siguiente; si no hay internet, suena el tono de alarma del teléfono.">
+      {info?.enabled && info.at > 0 && (
         <p className="mb-3 rounded-xl bg-white/5 p-3 text-sm">
-          Sonará el <b>{new Date(info.at).toLocaleString("es", { weekday: "long", hour: "numeric", minute: "2-digit" })}</b>{info.repeat ? " · todos los días" : ""}
+          Sonará <b>{describeAlarm(new Date(info.at), now)}</b>{info.repeat ? " · todos los días" : ""}
+          {info.label ? <><br /><span className="text-sub">Música: {info.label}</span></> : null}
         </p>
       )}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <input type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-label="Hora del despertador"
             className="rounded-lg bg-white/10 px-3 py-2 text-2xl font-extrabold tabular-nums outline-none [color-scheme:dark]" />
-          <Toggle checked={repeat} onChange={setRepeat} label="Todos los días" />
+          <Toggle checked={repeat} onChange={setRepeat} label="Repetir todos los días" />
         </div>
-        <Chips value={music} onChange={setMusic} options={[{ id: "morning", label: "Mix mañanero" }, { id: "queue", label: "Lo que estoy escuchando" }]} />
+        <div className="flex flex-wrap gap-2">
+          {[{ id: 0, label: "Hoy" }, { id: 1, label: "Mañana" }, { id: 2, label: "Pasado mañana" }].map((option) => {
+            const selected = dayOffset === null ? option.id === (todayPassed ? 1 : 0) : dayOffset === option.id;
+            const disabled = option.id === 0 && todayPassed;
+            return (
+              <button key={option.id} type="button" disabled={disabled} aria-pressed={selected} onClick={() => setDayOffset(option.id)}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold disabled:opacity-40 ${selected ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}>
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        {moment && <p className={`text-xs ${inPast ? "text-red-300" : "text-sub"}`}>{inPast ? "Esa hora de hoy ya pasó." : `Sonará ${describeAlarm(moment, now)}`}</p>}
+        <Chips value={music} onChange={setMusic} options={[
+          { id: "history", label: "Lo que escuchas a esa hora" },
+          { id: "queue", label: "Lo que estoy escuchando" },
+          { id: "playlist", label: "Una playlist" },
+          { id: "song", label: "Una canción" },
+        ]} />
+        {music === "playlist" && (
+          <select value={playlistId} onChange={(event) => setPlaylistId(event.target.value)} aria-label="Playlist del despertador"
+            className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none [color-scheme:dark]">
+            {playlistOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        )}
+        {music === "song" && (
+          <div className="space-y-2">
+            {song ? (
+              <p className="flex items-center justify-between gap-2 rounded-xl bg-green/15 px-3 py-2 text-sm">
+                <span className="min-w-0 truncate">Sonará primero: <b>{song.title}</b> · {song.artists[0]?.name}</span>
+                <button type="button" className="text-xs font-bold text-sub hover:text-white" onClick={() => setSong(null)}>Cambiar</button>
+              </p>
+            ) : (
+              <>
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca la canción para despertar"
+                  className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40" />
+                <ul className="divide-y divide-white/5">
+                  {(query.trim().length >= 2 ? results : []).map((item) => (
+                    <li key={item.key}>
+                      <button type="button" onClick={() => { setSong(item); setQuery(""); setResults([]); }}
+                        className="flex w-full items-center gap-3 py-2 text-left hover:bg-white/5">
+                        <span className="min-w-0 flex-1 truncate text-sm"><b>{item.title}</b> <span className="text-sub">· {item.artists.map((artist) => artist.name).join(", ")}</span></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
         <input value={greeting} onChange={(event) => setGreeting(event.target.value)} maxLength={200} placeholder="Mensaje para Livi (opcional): «Hoy tienes gym»"
           className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40" />
         <div className="flex flex-wrap gap-2">
-          <Primary onClick={() => void save()} busy={busy}>{info?.enabled ? "Guardar cambios" : "Activar"}</Primary>
+          <Primary onClick={() => void save()} busy={busy} disabled={!valid || inPast}>{info?.enabled ? "Guardar cambios" : "Activar"}</Primary>
           {info?.enabled && <Secondary onClick={() => void cancel()}>Desactivar</Secondary>}
           <Secondary onClick={() => void Onda.labAlarm({ action: "test" })}>Probar ahora</Secondary>
         </div>
@@ -541,6 +682,8 @@ function DevicesCard() {
       // El mix para manejar se prepara ahora para que el aviso funcione aunque la app esté cerrada.
       if (enabled && !state?.hasDriveMix) patch.driveTracks = await moodTracks(["música para manejar", "road trip hits", "reggaeton para el carro"], 40);
       setState(await Onda.labDevices(patch));
+    } catch {
+      player.flash("No se pudo activar el aviso. Revisa la conexión e inténtalo otra vez.");
     } finally { setBusy(false); }
   };
   const toggleCar = async (name: string) => {
@@ -552,6 +695,7 @@ function DevicesCard() {
   const refreshMix = async () => {
     setBusy(true);
     try { setState(await Onda.labDevices({ driveTracks: await moodTracks(["música para manejar", "road trip hits", "reggaeton para el carro"], 40), backend: getBackendUrl() })); player.flash("Mix para manejar renovado."); }
+    catch { player.flash("No se pudo renovar el mix."); }
     finally { setBusy(false); }
   };
   return (
