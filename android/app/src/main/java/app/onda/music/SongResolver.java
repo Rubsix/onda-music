@@ -47,6 +47,13 @@ final class SongResolver {
             this.extractedAtMs = System.currentTimeMillis();
             this.expiresAt = expiryFor(url, extractedAtMs);
         }
+        /** Un enlace guardado en el teléfono (LinkStore): conserva cuándo se extrajo, para su vencimiento y la prueba. */
+        Source(String videoId, String url, String mime, String provider, Map<String, String> headers, long extractedAtMs) {
+            this.timing = java.util.Collections.emptyMap(); this.resolutionPath = "restored"; this.searchPath = ""; this.verified = false; this.verifiedAtMs = 0;
+            this.videoId = videoId; this.url = url; this.mime = mime; this.provider = provider; this.headers = Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
+            this.extractedAtMs = extractedAtMs;
+            this.expiresAt = expiryFor(url, extractedAtMs);
+        }
         Source(Source source, java.util.Map<String, Long> timing, String path) { this(source, timing, path, source.searchPath); }
         Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath) { this(source, timing, path, searchPath, source.verified); }
         Source(Source source, java.util.Map<String, Long> timing, String path, String searchPath, boolean verified) {
@@ -88,7 +95,7 @@ final class SongResolver {
      */
     static final long SIGNED_URL_KEEP_MS = 5L * 3600_000L;
     /** Wi-Fi ↔ datos: los enlaces firmados suelen ir atados a la conexión que los pidió. */
-    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); ExtractorDownloader.forgetVisitors(); clearProviderBlocked(); }
+    static void forgetAllSources() { cache.clear(); verifiedCache.clear(); ExtractorDownloader.forgetVisitors(); clearProviderBlocked(); LinkStore.clear(); }
     final ConcurrentHashMap<String, JSONObject> tracks = new ConcurrentHashMap<>();
     private static final ResolutionCache<Source> cache = new ResolutionCache<>(600, source -> source.expiresAt);
     private static final ResolutionCache<Source> verifiedCache = new ResolutionCache<>(300, source -> source.expiresAt);
@@ -153,7 +160,12 @@ final class SongResolver {
      * Al apoyar el dedo sobre una fila: se busca y se saca el enlace YA, como si fuera el play
      * (sin conexión de prueba). El toque llega ~100–150 ms después y se une a este trabajo.
      */
-    static synchronized void initialize(Context context) { if (matches == null) matches = new VideoMatchStore(context); }
+    static synchronized void initialize(Context context) {
+        if (matches != null) return;
+        matches = new VideoMatchStore(context);
+        // Los enlaces que sobrevivieron a que Android cerrara la app vuelven a la memoria.
+        LinkStore.load(context, cache::seed);
+    }
     static String fingerprint(JSONObject track) {
         // La versión del scorer viaja en la huella: al mejorar las reglas, los emparejamientos
         // viejos (hechos con reglas flojas) se recalculan solos sin tocar el caché a mano.
@@ -165,14 +177,29 @@ final class SongResolver {
         String key = sourceKey(track, backend);
         return cache.peek(key) != null || verifiedCache.peek(key) != null;
     }
+    /**
+     * Tope de TODO lo que se le pide a YouTube por adelantado (siguientes de la cola, sesión
+     * restaurada): 8 enlaces por minuto y 60 por hora. Junto con lo que el usuario toca, la app queda
+     * muy por debajo del ritmo que YouTube trata como bot (~300 videos por hora y por IP según
+     * yt-dlp). Lo que el usuario toca nunca pasa por aquí.
+     */
+    static final int BACKGROUND_LINKS_PER_HOUR = 60, BACKGROUND_SEARCHES_PER_HOUR = 60;
+    static final RequestBudget backgroundBudget = new RequestBudget(8, BACKGROUND_LINKS_PER_HOUR);
     static void prefetch(JSONObject track, String backend) {
         if (track == null || track.optString("key").isEmpty() || isCached(track, backend)) return;
         String key = sourceKey(track, backend);
-        warmups.offer(key, () -> { try { resolveNetwork(track, backend); } catch (IOException ignored) { /* la acción play hará un reintento normal */ } });
+        warmups.offer(key, () -> {
+            long now = System.currentTimeMillis();
+            // Con YouTube rechazando la red, nada adelantado: cada petición alarga el bloqueo.
+            if (isCached(track, backend) || providerBlockedNow(now) || !backgroundBudget.tryTake(now)) return;
+            try { resolveNetwork(track, backend); } catch (IOException ignored) { /* la acción play hará un reintento normal */ }
+        });
     }
-    /** Filas visibles en pantalla: van al frente de la cola, por delante de listas que ya no se ven. */
-    /** Filas visibles: como mucho 20 búsquedas por minuto y 200 por hora (ver {@link RequestBudget}). */
-    static final RequestBudget visibleBudget = new RequestBudget(20, 200);
+    /**
+     * Búsquedas adelantadas (filas visibles y resultados de búsqueda): 10 por minuto y 60 por hora,
+     * de una sola petición cada una. Antes eran hasta 200 por hora y dos peticiones por canción.
+     */
+    static final RequestBudget visibleBudget = new RequestBudget(10, BACKGROUND_SEARCHES_PER_HOUR);
     /**
      * Filas visibles: solo se busca CUÁL es el video (queda guardado en VideoMatchStore para
      * siempre), sin pedir su enlace de audio. Antes se pedía el enlace de hasta 8 filas cada vez
@@ -186,10 +213,7 @@ final class SongResolver {
         for (JSONObject track : tracks) {
             if (track == null || track.optString("key").isEmpty() || track.optString("videoId").matches("[A-Za-z0-9_-]{11}")) continue;
             if (isCached(track, backend) || (store != null && !store.get(fingerprint(track)).isEmpty())) continue;
-            batch.put("match|" + fingerprint(track), () -> {
-                if (!visibleBudget.tryTake(System.currentTimeMillis())) return;
-                try { resolveVideo(track, backend); } catch (IOException ignored) { /* el play hará su propia búsqueda */ }
-            });
+            batch.put("match|" + fingerprint(track), () -> backgroundMatch(track, backend));
         }
         if (!batch.isEmpty()) warmups.offerFirst(batch);
     }
@@ -197,7 +221,7 @@ final class SongResolver {
         if (track == null || track.optString("key").isEmpty() || track.optString("videoId").matches("[A-Za-z0-9_-]{11}")) return;
         VideoMatchStore store = matches;
         if (store != null && !store.get(fingerprint(track)).isEmpty()) return;
-        warmups.offer("match|" + fingerprint(track), () -> { try { resolveVideo(track, backend); } catch (IOException ignored) { /* no reproduce ni modifica errores */ } });
+        warmups.offer("match|" + fingerprint(track), () -> backgroundMatch(track, backend));
     }
     static void clearPendingWarmups() { warmups.clearPending(); }
     static void prioritizePendingWarmup(JSONObject track, String backend) {
@@ -303,6 +327,17 @@ final class SongResolver {
         return query.toString();
     }
     static String encode(String value) { return Uri.encode(value); }
+    /** Búsqueda adelantada: dentro del tope, con una sola petición (nadie espera, no hace falta carrera). */
+    private static void backgroundMatch(JSONObject track, String backend) {
+        long now = System.currentTimeMillis();
+        VideoMatchStore store = matches;
+        if (store != null && !store.get(fingerprint(track)).isEmpty()) return;
+        if (providerBlockedNow(now) || !visibleBudget.tryTake(now)) return;
+        backgroundSearch.set(Boolean.TRUE);
+        try { resolveVideo(track, backend); } catch (IOException ignored) { /* el play hará su propia búsqueda */ }
+        finally { backgroundSearch.remove(); }
+    }
+    private static final ThreadLocal<Boolean> backgroundSearch = new ThreadLocal<>();
     static String resolveVideo(JSONObject track, String backend) throws IOException {
         String explicit = track.optString("videoId");
         if (explicit.matches("[A-Za-z0-9_-]{11}")) { lastSearchPath.set("track-provided"); return explicit; }
@@ -344,9 +379,11 @@ final class SongResolver {
             throw new AudioFailure("search", "AUDIO_NOT_FOUND", "No encontramos un audio equivalente al título y artista de esta canción.");
         AudioFailure failed;
         try {
-            SearchCandidate match = searchRace.resolve(
-                    () -> new SearchCandidate(NativeYoutube.search(track), "innertube-search"),
-                    () -> new SearchCandidate(YoutubeExtractor.search(track), "newpipe-search"), 500, 20000);
+            SearchCandidate match = Boolean.TRUE.equals(backgroundSearch.get())
+                    ? new SearchCandidate(NativeYoutube.search(track), "innertube-search")
+                    : searchRace.resolve(
+                            () -> new SearchCandidate(NativeYoutube.search(track), "innertube-search"),
+                            () -> new SearchCandidate(YoutubeExtractor.search(track), "newpipe-search"), 500, 20000);
             if (store != null) store.put(key, match.id);
             return new MatchedVideo(match.id, match.path);
         } catch (IOException error) { failed = AudioFailure.from(error, "search"); }
@@ -412,6 +449,8 @@ final class SongResolver {
             if (cached != null && cached.verified) { reusedOtherCache.set(true); return cached; }
             return resolveUncached(track, backend, requireVerified, optimistic && !requireVerified);
         });
+        // Un enlace recién conseguido queda también en el teléfono (sobrevive a que se cierre la app).
+        if (!lookup.cacheHit && !lookup.joinedFlight && !reusedOtherCache.get()) LinkStore.put(key, lookup.value);
         return new SourceResolution(lookup.value, lookup.cacheHit || reusedOtherCache.get(), lookup.joinedFlight);
     }
     /** Fallos de cada ruta: se informa el que explica la causa y, en diagnóstico, todos. */
@@ -430,11 +469,11 @@ final class SongResolver {
         }
     }
     /**
-     * Cuando YouTube rechaza esta red («confirma que no eres un bot»), las precargas esperan unos
-     * minutos: insistir con cada fila visible y cada siguiente canción solo suma peticiones. Lo que
-     * el usuario toca sigue intentándose. Un cambio de red o cualquier audio conseguido lo levanta.
+     * Cuando YouTube rechaza esta red («confirma que no eres un bot»), nada adelantado durante 15 min:
+     * cada petición durante el bloqueo lo alarga (NewPipe y yt-dlp coinciden: dejar de insistir). Lo
+     * que el usuario toca sigue intentándose. Un cambio de red o cualquier audio conseguido lo levanta.
      */
-    static final long BLOCKED_BACKOFF_MS = 2L * 60_000L;
+    static final long BLOCKED_BACKOFF_MS = 15L * 60_000L;
     private static volatile long providerBlockedUntil;
     static boolean providerBlockedNow(long now) { return now < providerBlockedUntil; }
     static void noteProviderBlocked(long now) { providerBlockedUntil = now + BLOCKED_BACKOFF_MS; }
@@ -625,7 +664,7 @@ final class SongResolver {
     static void forgetNetwork(JSONObject track, String backend) {
         if (track == null) return;
         String key = sourceKey(track, backend);
-        cache.forget(key); verifiedCache.forget(key);
+        cache.forget(key); verifiedCache.forget(key); LinkStore.forget(key);
     }
     void forget(String key) { forget(key, false); }
     void forget(String key, boolean rematch) {

@@ -23,6 +23,26 @@ public class ResolutionCacheTest {
         assertSame(first.value, second.value);
         assertEquals(1, requests.get()); assertEquals(1, cache.hits.get());
     }
+    @Test public void aLinkSavedOnThePhoneIsReusedWithoutAskingYoutubeAgain() throws Exception {
+        AtomicLong clock = new AtomicLong(0);
+        ResolutionCache<Value> cache = new ResolutionCache<>(3, value -> value.expires, clock::get);
+        Value saved = new Value(100);
+        cache.seed("song", saved);
+        ResolutionCache.Lookup<Value> lookup = cache.getWithStatus("song", () -> { fail("Pidió el enlace aunque ya estaba guardado"); return null; });
+        assertSame(saved, lookup.value);
+        assertTrue(lookup.cacheHit);
+    }
+
+    @Test public void seedingNeverReplacesAFresherLinkNorKeepsAnExpiredOne() throws Exception {
+        AtomicLong clock = new AtomicLong(50);
+        ResolutionCache<Value> cache = new ResolutionCache<>(3, value -> value.expires, clock::get);
+        Value fresh = cache.get("song", () -> new Value(500));
+        cache.seed("song", new Value(100));
+        assertSame(fresh, cache.peek("song"));
+        cache.seed("old", new Value(10));
+        assertNull("un enlace vencido no se siembra", cache.peek("old"));
+    }
+
     @Test public void expiredUrlIsNotReused() throws Exception {
         AtomicLong clock = new AtomicLong(0); ResolutionCache<Value> cache = new ResolutionCache<>(3, value -> value.expires, clock::get);
         Value old = cache.get("song", () -> new Value(100)); clock.set(101);

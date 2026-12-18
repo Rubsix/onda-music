@@ -32,6 +32,8 @@ import {  View, artistLine, type ShuffleMode } from "@/lib/types";
 import { AddToPlaylistBtn, Cover, EqBars, HeartBtn, SleepButton } from "@/components/ui";
 import { EqualizerPopover } from "@/components/Equalizer";
 import { isAndroid, Onda } from "@/lib/native";
+import { savedMusic } from "@/lib/saved-music";
+import { toast } from "@/lib/toast";
 
 export function useDrag(onRatio: (r: number) => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -129,6 +131,21 @@ export default function PlayerBar({
   navigate?: (v: View) => void;
 }) {
   const p = usePlayer();
+  // YouTube rechaza la red: en un toque, todo lo que ya está en el teléfono (suena sin YouTube).
+  const [savedBusy, setSavedBusy] = useState(false);
+  const playSaved = async () => {
+    if (savedBusy) return;
+    setSavedBusy(true);
+    try {
+      const tracks = await savedMusic(p.queue);
+      if (!tracks.length) toast("Todavía no hay canciones guardadas en el teléfono. Las que escuches se irán guardando solas.");
+      else p.play(tracks, 0, "saved-offline");
+    } catch {
+      toast("No se pudo revisar lo guardado en el teléfono.");
+    } finally {
+      setSavedBusy(false);
+    }
+  };
   const { current, paused, durationMs } = p;
   const positionMs = usePlayerClock(); // fluido, solo re-renderiza esta barra
   const blindDuel = isBlindPlaybackContext(p.contextId);
@@ -264,15 +281,29 @@ export default function PlayerBar({
                   </p>
                 )}
                 {p.playbackError && (
-                  <button
-                    type="button"
-                    onClick={() => void p.retryCurrent()}
-                    className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-amber-200 hover:text-white"
-                    title={p.playbackError}
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reintentar audio
-                  </button>
+                  // Una sola línea: la barra no cambia de alto al aparecer el segundo botón.
+                  <div className="mt-0.5 flex items-center gap-2 overflow-hidden whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => void p.retryCurrent()}
+                      className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-amber-200 hover:text-white"
+                      title={p.playbackError}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reintentar audio
+                    </button>
+                    {p.playbackErrorCode === "AUDIO_PROVIDER_BLOCKED" && !blindDuel && (
+                      <button
+                        type="button"
+                        onClick={() => void playSaved()}
+                        disabled={savedBusy}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-green px-2 text-[10px] font-extrabold leading-4 text-black active:scale-95 disabled:opacity-60"
+                      >
+                        {savedBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                        Escuchar lo guardado
+                      </button>
+                    )}
+                  </div>
                 )}
                 {p.restoredSession && (
                   <button

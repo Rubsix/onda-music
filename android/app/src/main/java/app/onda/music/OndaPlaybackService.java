@@ -161,6 +161,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private int silentReadyRecoveries, silentRecoveryToken, liviSpeechActiveCount, liviSpeechResumeToken;
     private boolean recoveringSilentPlayback, resumeAfterLiviSpeech, liviAudioFocusHandlingDisabled;
     private String contextId, playbackError, lastRadioSeed;
+    /** Código del último error (p. ej. AUDIO_PROVIDER_BLOCKED): la app ofrece «Escuchar lo guardado». */
+    private String playbackErrorCode;
     /** Aviso breve para la app (p. ej. una canción saltada porque no está en YouTube). */
     private String skipNotice; private long skipNoticeAt;
     private String retriedKey, blockedFadeKey, secondaryRetriedKey;
@@ -668,6 +670,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 if (blocked && skipToSavedSong(item == null ? null : item.mediaId)) return;
                 if (labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)) return;
                 playbackError = failure.getMessage();
+                playbackErrorCode = blocked ? "AUDIO_PROVIDER_BLOCKED" : failure.code;
                 player.pause();
             }
         });
@@ -1359,6 +1362,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         state.put("spatial8dRoom", (double) spatial8dRoom);
         state.put("playbackSpeed", playbackSpeed); state.put("pitchSemitones", pitchSemitones);
         state.put("error", playbackError == null ? JSONObject.NULL : playbackError);
+        state.put("errorCode", playbackError == null || playbackErrorCode == null ? JSONObject.NULL : playbackErrorCode);
         state.put("notice", skipNotice == null ? JSONObject.NULL : skipNotice); state.put("noticeAt", skipNoticeAt);
         state.put("contextId", contextId == null ? JSONObject.NULL : contextId);
         return state;

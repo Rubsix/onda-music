@@ -18,6 +18,8 @@ export interface PlayerApi {
   buffering: boolean;
   manualPlaybackRequired: boolean;
   playbackError: string | null;
+  /** Solo en Android: código del error nativo (AUDIO_PROVIDER_BLOCKED = YouTube rechaza esta red). */
+  playbackErrorCode?: string | null;
   current: Track | null;
   paused: boolean;
   /** Posición publicada en el estado global, actualizada ~1 vez por segundo

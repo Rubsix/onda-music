@@ -65,6 +65,8 @@ export interface NativePlayerState {
   /** Sesión del Mezclador DJ en curso (A fundiendo hacia B). */
   mixing?: boolean;
   error: string | null;
+  /** Código del error (AUDIO_PROVIDER_BLOCKED = YouTube rechaza esta red por un rato). */
+  errorCode?: string | null;
   /** Aviso breve del servicio (p. ej. «X no está en YouTube: sigue la siguiente») y cuándo ocurrió. */
   notice?: string | null;
   noticeAt?: number;

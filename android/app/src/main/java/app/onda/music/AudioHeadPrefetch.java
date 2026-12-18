@@ -1,8 +1,10 @@
 package app.onda.music;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 
+import androidx.media3.common.C;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
@@ -29,8 +31,14 @@ import java.util.concurrent.TimeUnit;
  */
 @UnstableApi
 final class AudioHeadPrefetch {
-    /** Siguientes en la cola: ~25–30 s de audio, de sobra para que la red alcance. */
+    /** Siguientes en la cola con datos móviles: ~25–30 s de audio, de sobra para que la red alcance. */
     static final long UPCOMING_BYTES = 512L * 1024L;
+    /**
+     * Con Wi-Fi las siguientes se guardan ENTERAS (~4 MB cada una): suenan al instante, siguen
+     * sonando aunque YouTube bloquee la red o el enlace venza, y quedan para la próxima vez. No le
+     * pide nada extra a YouTube: el enlace ya se consiguió para la cola; solo baja el audio.
+     */
+    static final long WHOLE_SONG = C.LENGTH_UNSET;
 
     private static final Set<String> inFlight = ConcurrentHashMap.newKeySet();
     /**
@@ -59,9 +67,10 @@ final class AudioHeadPrefetch {
 
     private AudioHeadPrefetch() {}
 
-    /** Cuántos bytes adelantar (0 = nada). Con ahorro de datos o caché apagada, nada. */
-    static long bytesFor(boolean cacheEnabled, boolean dataSaver) {
-        return !cacheEnabled || dataSaver ? 0 : UPCOMING_BYTES;
+    /** Cuánto adelantar: 0 = nada, {@link #WHOLE_SONG} = la canción entera (Wi-Fi), o el principio. */
+    static long bytesFor(boolean cacheEnabled, boolean dataSaver, boolean metered) {
+        if (!cacheEnabled || dataSaver) return 0;
+        return metered ? UPCOMING_BYTES : WHOLE_SONG;
     }
 
     static void upcoming(Context context, JSONObject track, String backend) {
@@ -69,8 +78,8 @@ final class AudioHeadPrefetch {
         String songKey = track.optString("key");
         if (songKey.isEmpty()) return;
         Context app = context.getApplicationContext();
-        long bytes = bytesFor(AudioCache.isEnabled(app), DataSaver.active());
-        if (bytes <= 0 || DownloadStore.completedFile(app, songKey) != null) return;
+        long bytes = bytesFor(AudioCache.isEnabled(app), DataSaver.active(), metered(app));
+        if (bytes == 0 || DownloadStore.completedFile(app, songKey) != null) return;
         if (!inFlight.add(songKey)) return;
         // Lo más viejo ya no importa: la cola de trabajos no crece sin límite.
         while (upcomingQueue.size() >= 4) {
@@ -94,15 +103,25 @@ final class AudioHeadPrefetch {
         }
     }
 
+    private static boolean metered(Context app) {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            return manager == null || manager.isActiveNetworkMetered();
+        } catch (RuntimeException ignored) { return true; }
+    }
+
     private static void cacheHead(Context app, JSONObject track, String backend, String songKey, long bytes) throws Exception {
         if (AudioCache.completeKey(app, songKey) != null) return;
-        // Reutiliza el enlace ya conseguido o se une a la búsqueda en curso (no repite la red).
+        // Solo con el enlace que ya consiguió la precarga de la cola (dentro de su tope): esto nunca
+        // le pide nada a YouTube. Se espera a esa precarga hasta 10 s; si no llegó (tope o bloqueo), nada.
+        for (int waited = 0; waited < 40 && !SongResolver.isCached(track, backend); waited++) Thread.sleep(250);
+        if (!SongResolver.isCached(track, backend)) return;
         SongResolver.Source source = SongResolver.resolveNetwork(track, backend);
         if ("offline".equals(source.resolutionPath)) return;
         String cacheKey = AudioCache.cacheKey(songKey, source.url);
         if (cacheKey == null) return;
         SimpleCache cache = AudioCache.get(app);
-        if (cache.isCached(cacheKey, 0, bytes)) return;
+        if (bytes != WHOLE_SONG && cache.isCached(cacheKey, 0, bytes)) return;
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(AudioHttp.USER_AGENT)
                 .setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setAllowCrossProtocolRedirects(false)
                 .setDefaultRequestProperties(source.headers)

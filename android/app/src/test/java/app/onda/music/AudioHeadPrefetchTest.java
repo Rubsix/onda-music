@@ -4,16 +4,25 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AudioHeadPrefetchTest {
-    @Test public void nextSongsGetTheirStartWhileTheCurrentOnePlays() {
-        assertEquals(AudioHeadPrefetch.UPCOMING_BYTES, AudioHeadPrefetch.bytesFor(true, false));
+    @Test public void onWifiTheNextSongsAreSavedWhole() {
+        assertEquals(AudioHeadPrefetch.WHOLE_SONG, AudioHeadPrefetch.bytesFor(true, false, false));
+    }
+
+    @Test public void onMobileDataOnlyTheirStartIsSaved() {
+        assertEquals(AudioHeadPrefetch.UPCOMING_BYTES, AudioHeadPrefetch.bytesFor(true, false, true));
     }
 
     @Test public void dataSaverOrDisabledCacheDownloadNothingExtra() {
-        assertEquals(0, AudioHeadPrefetch.bytesFor(true, true));
-        assertEquals(0, AudioHeadPrefetch.bytesFor(false, false));
+        assertEquals(0, AudioHeadPrefetch.bytesFor(true, true, false));
+        assertEquals(0, AudioHeadPrefetch.bytesFor(false, false, false));
     }
 
     @Test public void fourUpcomingSongsKeepALinkReady() {
         assertEquals(4, OndaPlaybackService.UPCOMING_LINKS);
+    }
+
+    @Test public void savedLinksNeedTenMinutesLeft() {
+        assertTrue(LinkStore.worthKeeping(1_000_000L + LinkStore.MIN_LEFT_MS, 1_000_000L));
+        assertFalse(LinkStore.worthKeeping(1_000_000L + LinkStore.MIN_LEFT_MS - 1, 1_000_000L));
     }
 }

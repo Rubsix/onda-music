@@ -54,7 +54,9 @@ public class FirstPlayLatencyTest {
         AudioFailure blocked = AudioFailure.providerBlocked("extract");
         AudioFailure generic = AudioFailure.from(new java.io.IOException("x"), "extract");
         assertTrue(AudioFailure.rank(blocked) > AudioFailure.rank(generic));
-        assertTrue(blocked.getMessage().contains("datos móviles"));
+        // Dice qué pasa y qué sí funciona (lo guardado), sin pedirle nada al usuario.
+        assertTrue(blocked.getMessage().contains("YouTube está bloqueando esta red"));
+        assertTrue(blocked.getMessage().contains("Lo guardado en el teléfono sí suena"));
     }
 
     @Test public void prefetchesPauseForAFewMinutesWhileYoutubeBlocksTheNetwork() {

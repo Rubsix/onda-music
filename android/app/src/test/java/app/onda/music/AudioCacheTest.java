@@ -15,6 +15,13 @@ public class AudioCacheTest {
         assertNull(AudioCache.buildKey("abc", "25x", "1"));
     }
 
+    @Test public void withPlentyOfFreeSpaceMoreWholeSongsFitOnThePhone() {
+        long gb = 1024L * 1024L * 1024L;
+        assertEquals(4096, AudioCache.defaultLimitMb(179 * gb));
+        assertEquals(2048, AudioCache.defaultLimitMb(10 * gb));
+        assertEquals(AudioCache.DEFAULT_LIMIT_MB, AudioCache.defaultLimitMb(3 * gb));
+    }
+
     @Test public void limitIsClampedBetweenZeroAndTenThousandMb() {
         assertEquals(2048, AudioCache.normalizeLimitMb(2048));
         assertEquals(777, AudioCache.normalizeLimitMb(777));

@@ -561,6 +561,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     contextId: state.contextId,
     manualPlaybackRequired: false,
     playbackError: state.error,
+    playbackErrorCode: state.errorCode ?? null,
     getPositionMs,
     current: state.queue[state.queueIndex] || null,
     engineNow: "native",

@@ -30,6 +30,28 @@ import java.util.TreeSet;
 final class AudioCache {
     static final String PREFS = "onda_audio_cache";
     static final int DEFAULT_LIMIT_MB = 1024;
+    /**
+     * Límite si el usuario no eligió otro, según el espacio libre: con mucho espacio caben más
+     * canciones enteras en el teléfono (suenan al instante y aunque YouTube bloquee la red).
+     * Pura: 4 GB con 32 GB libres o más, 2 GB con 8 GB o más; si no, 1 GB.
+     */
+    static int defaultLimitMb(long freeBytes) {
+        long gb = 1024L * 1024L * 1024L;
+        if (freeBytes >= 32 * gb) return 4096;
+        if (freeBytes >= 8 * gb) return 2048;
+        return DEFAULT_LIMIT_MB;
+    }
+    private static volatile int defaultLimit = -1;
+    private static int defaultLimitMb(Context context) {
+        int known = defaultLimit;
+        if (known >= 0) return known;
+        long free;
+        try { free = new android.os.StatFs(context.getCacheDir().getPath()).getAvailableBytes(); }
+        catch (RuntimeException unknown) { free = 0; }
+        known = defaultLimitMb(free);
+        defaultLimit = known;
+        return known;
+    }
     /** Rango que permite la barra de Configuraciones: 0 MB (sin caché) a 10.000 MB. */
     static final int MIN_LIMIT_MB = 0;
     static final int MAX_LIMIT_MB = 10000;
@@ -62,7 +84,7 @@ final class AudioCache {
 
     static long limitBytes(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        return normalizeLimitMb(prefs.getInt("limitMb", DEFAULT_LIMIT_MB)) * 1024L * 1024L;
+        return normalizeLimitMb(prefs.getInt("limitMb", defaultLimitMb(context))) * 1024L * 1024L;
     }
 
     /** Con el límite en 0 MB la caché queda apagada: no se escribe nada nuevo. */

@@ -48,7 +48,7 @@ final class AudioFailure extends IOException {
         return stage.equals("download") ? new AudioFailure(stage, "AUDIO_DOWNLOAD", "La descarga se interrumpió. Revisa la red y el almacenamiento.") : new AudioFailure(stage, "AUDIO_EXTRACTION", "No se pudo obtener audio de esta fuente. Reintenta o prueba otra canción.");
     }
     static AudioFailure providerBlocked(String stage) {
-        return new AudioFailure(stage, "AUDIO_PROVIDER_BLOCKED", "YouTube está pidiendo verificar esta red y rechaza las peticiones por un rato. Prueba con datos móviles u otra Wi-Fi, o espera unos minutos; las canciones descargadas sí suenan.");
+        return new AudioFailure(stage, "AUDIO_PROVIDER_BLOCKED", "YouTube está bloqueando esta red por un rato. Lo guardado en el teléfono sí suena.");
     }
     /**
      * Resumen de la cadena de causas para el registro del teléfono: tipos y mensajes, sin URLs

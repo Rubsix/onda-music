@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.ToLongFunction;
 
-/** LRU + una única resolución en vuelo por canción. No persiste URLs firmadas. */
+/** LRU + una única resolución en vuelo por canción. Lo que se guarda en disco va aparte (LinkStore). */
 final class ResolutionCache<T> {
     interface Loader<T> { T load() throws IOException; }
     private final int capacity;
@@ -71,6 +71,12 @@ final class ResolutionCache<T> {
         values.remove(key); flights.remove(key); // una tarea antigua no puede volver a guardar un enlace invalidado
     }
     synchronized int size() { return values.size(); }
+    /** Siembra un valor ya conocido (p. ej. guardado en disco) sin pisar uno presente ni una búsqueda en vuelo. */
+    synchronized void seed(String key, T value) {
+        if (value == null || values.containsKey(key) || flights.containsKey(key) || expiry.applyAsLong(value) <= clock.getAsLong()) return;
+        values.put(key, value);
+        while (values.size() > capacity) values.remove(values.keySet().iterator().next());
+    }
     /**
      * Reemplaza en su sitio las entradas que `change` devuelva distintas (sin tocar el orden LRU
      * ni las búsquedas en vuelo). Devuelve cuántas cambiaron.

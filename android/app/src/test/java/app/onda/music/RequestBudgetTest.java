@@ -1,11 +1,24 @@
 package app.onda.music;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 public class RequestBudgetTest {
+    @Test public void backgroundYoutubeRequestsStayFarBelowWhatYoutubeTreatsAsABot() {
+        // yt-dlp: ~300 videos por hora y por IP sin sesión. Todo lo adelantado junto queda en la mitad o menos.
+        assertTrue(SongResolver.BACKGROUND_LINKS_PER_HOUR + SongResolver.BACKGROUND_SEARCHES_PER_HOUR <= 150);
+        // Y el tope de verdad corta: pidiendo 20 por minuto durante una hora, pasan solo las de la hora.
+        int taken = 0;
+        for (int minute = 0; minute < 60; minute++)
+            for (int i = 0; i < 20; i++) if (SongResolver.backgroundBudget.tryTake(minute * RequestBudget.MINUTE_MS + i)) taken++;
+        assertEquals(SongResolver.BACKGROUND_LINKS_PER_HOUR, taken);
+    }
+    @Test public void aBlockSilencesBackgroundWorkForAQuarterOfAnHour() {
+        assertEquals(15L * 60_000L, SongResolver.BLOCKED_BACKOFF_MS);
+    }
     @Test public void aBurstStopsAtTheLimitPerMinuteAndResumesAfterIt() {
         RequestBudget budget = new RequestBudget(3, 100);
         long now = 1_000_000L;
