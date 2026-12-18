@@ -100,8 +100,8 @@ export interface OndaPlugin {
   checkAudio(options: { backend: string }): Promise<AudioDiagnostic>;
   /** matchOnly: solo busca la coincidencia en YouTube (sin extraer audio), hasta 5 pistas. */
   /** visible: filas en pantalla ahora; pasan al frente de la cola del teléfono. */
-  /** visible: filas en pantalla · touch: el dedo se apoyó en una fila (se prepara ya, como el play). */
-  prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean; visible?: boolean; touch?: boolean }): Promise<void>;
+  /** visible: filas en pantalla (solo se busca cuál es el video, sin pedir su enlace de audio). */
+  prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean; visible?: boolean }): Promise<void>;
   /** De estas canciones, las que suenan sin red ni YouTube: descargadas o enteras en la caché. */
   offlineKeys(options: { keys: string[] }): Promise<{ keys: string[] }>;
   getState(): Promise<NativePlayerState>;

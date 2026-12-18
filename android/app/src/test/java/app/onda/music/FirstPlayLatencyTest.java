@@ -6,9 +6,12 @@ import static org.junit.Assert.*;
 public class FirstPlayLatencyTest {
     private static final long NOW = 1_800_000_000_000L;
 
-    @Test public void signedLinksAreKeptHoursInsteadOfTenMinutes() {
+    @Test public void signedLinksAreKeptNearlyAsLongAsYoutubeHonoursThem() {
+        // Un enlace de ~6 h se guarda 5 h: si YouTube bloquea la red, lo ya preparado sigue sonando.
         long sixHours = NOW / 1000 + 6 * 3600;
-        assertEquals(NOW + 3 * 3600_000L, SongResolver.expiryAt(sixHours, NOW));
+        assertEquals(NOW + 5 * 3600_000L, SongResolver.expiryAt(sixHours, NOW));
+        long fiveAndAHalf = NOW / 1000 + 5 * 3600 + 1800;
+        assertEquals("siempre 30 min antes de que venza", NOW + 5 * 3600_000L, SongResolver.expiryAt(fiveAndAHalf, NOW));
     }
 
     @Test public void linksAreDroppedHalfAnHourBeforeTheyExpire() {

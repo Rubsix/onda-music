@@ -14,21 +14,36 @@ final class AudioFailure extends IOException {
     }
     static AudioFailure from(Throwable error, String stage) {
         AudioFailure mapped = map(error, stage);
-        if (mapped != error && mapped.getCause() == null && error != null) {
-            try { mapped.initCause(error); } catch (IllegalStateException ignored) { }
+        // Solo un fallo NUEVO se engancha al error original. Si el AudioFailure ya venía dentro de
+        // la cadena (p. ej. Media3 lo envuelve), engancharle el envoltorio como causa cerraba un
+        // círculo A → B → A, y quien recorría las causas (onPlayerError) giraba para siempre en el
+        // hilo principal: la app se congelaba («no responde») con cada canción bloqueada.
+        if (error != null && mapped.getCause() == null && !inChain(error, mapped)) {
+            try { mapped.initCause(error); } catch (IllegalStateException | IllegalArgumentException ignored) { }
         }
         return mapped;
     }
+    /** Máximo de eslabones que se recorren: protege de cadenas circulares o absurdamente largas. */
+    static final int MAX_CHAIN = 32;
+    /** La cadena de causas, sin repetir eslabones y con tope: recorrerla siempre termina. */
+    static java.util.List<Throwable> chain(Throwable error) {
+        java.util.List<Throwable> out = new java.util.ArrayList<>();
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Throwable cause = error; cause != null && out.size() < MAX_CHAIN && seen.add(cause); cause = cause.getCause()) out.add(cause);
+        return out;
+    }
+    private static boolean inChain(Throwable error, Throwable target) {
+        for (Throwable cause : chain(error)) if (cause == target) return true;
+        return false;
+    }
     private static AudioFailure map(Throwable error, String stage) {
-        Throwable cause = error;
-        while (cause != null) {
+        for (Throwable cause : chain(error)) {
             if (cause instanceof AudioFailure) return (AudioFailure) cause;
             if (cause instanceof SocketTimeoutException) return new AudioFailure(stage, "AUDIO_TIMEOUT", "La fuente de audio tardó demasiado. Prueba otra red y reintenta.");
             if (cause instanceof UnknownHostException) return new AudioFailure(stage, "AUDIO_DNS", "No se pudo localizar la fuente de audio. Comprueba internet y el DNS.");
             String type = cause.getClass().getSimpleName();
             if (type.contains("ReCaptcha") || type.contains("Bot")) return providerBlocked(stage);
             if (type.contains("AgeRestricted") || type.contains("PaidContent") || type.contains("ContentNotAvailable")) return new AudioFailure(stage, "AUDIO_UNAVAILABLE", "Esta fuente no ofrece un audio público reproducible para la canción.");
-            cause = cause.getCause();
         }
         return stage.equals("download") ? new AudioFailure(stage, "AUDIO_DOWNLOAD", "La descarga se interrumpió. Revisa la red y el almacenamiento.") : new AudioFailure(stage, "AUDIO_EXTRACTION", "No se pudo obtener audio de esta fuente. Reintenta o prueba otra canción.");
     }
@@ -77,7 +92,7 @@ final class AudioFailure extends IOException {
     }
     /** ¿La canción no está en YouTube? (búsqueda sin coincidencias, aunque Media3 lo envuelva). */
     static boolean isNotFound(Throwable error) {
-        for (Throwable cause = error; cause != null; cause = cause.getCause())
+        for (Throwable cause : chain(error))
             if (cause instanceof AudioFailure && "AUDIO_NOT_FOUND".equals(((AudioFailure) cause).code)) return true;
         return false;
     }

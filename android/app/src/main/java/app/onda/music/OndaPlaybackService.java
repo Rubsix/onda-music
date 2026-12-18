@@ -632,14 +632,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 }
                 cancelCrossfade();
                 MediaItem item = player.getCurrentMediaItem();
-                Throwable cause = error;
                 boolean expired = false;
-                while (cause != null) {
+                for (Throwable cause : AudioFailure.chain(error)) {
                     if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
                         int status = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
                         expired = expired || status == 403 || status == 410;
                     }
-                    cause = cause.getCause();
                 }
                 if (item != null && "offline".equals(playerContext.resolutionPaths.get(item.mediaId))
                         && bypassOfflineKeys.add(item.mediaId)) {
@@ -664,10 +662,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     return;
                 }
                 AudioFailure failure = AudioFailure.from(error, "playback");
-                Throwable nested = error;
-                while (nested != null) {
+                for (Throwable nested : AudioFailure.chain(error)) {
                     if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
-                    nested = nested.getCause();
                 }
                 if (blocked && skipToSavedSong(item == null ? null : item.mediaId)) return;
                 if (labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)) return;
@@ -686,12 +682,10 @@ public final class OndaPlaybackService extends MediaLibraryService {
         return new SongResolver.Source(source, timing, source.resolutionPath, source.searchPath);
     }
     private static String failureCode(Throwable error, String stage) {
-        Throwable cause = error;
-        while (cause != null) {
+        for (Throwable cause : AudioFailure.chain(error)) {
             if (cause instanceof HttpDataSource.InvalidResponseCodeException)
                 return "AUDIO_HTTP_" + ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
             if (cause instanceof AudioFailure) return ((AudioFailure) cause).code;
-            cause = cause.getCause();
         }
         return AudioFailure.from(error, stage).code;
     }
@@ -1195,27 +1189,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
             JSONObject track = tracks.getJSONObject(i);
             if (track.toString().length() > 8000 || track.optString("key").isEmpty() || track.optString("title").isEmpty()) continue;
             if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
-            // Resolver la URL del lote visible (sin descargar bytes de audio); el TTL y WarmupQueue limitan trabajo y evitan barrer playlists.
             if (visible) batch.add(new JSONObject(track.toString()));
             else SongResolver.prefetch(new JSONObject(track.toString()), origin);
         }
+        // Filas visibles: solo se busca cuál es el video (ver SongResolver.prefetchVisible).
         if (!batch.isEmpty()) SongResolver.prefetchVisible(batch, origin);
-        // Las primeras filas visibles también bajan el principio del audio: en Wi-Fi 192 KB (6
-        // filas) y con datos 64 KB (4 filas). Al tocarlas suena desde el disco, el servidor ya
-        // tiene la canción a mano (la 1.ª petición a una canción poco escuchada tardaba ~0,5 s más)
-        // y el enlace queda verificado.
-        int rows = AudioHeadPrefetch.visibleRows(this);
-        for (int i = 0; i < Math.min(rows, batch.size()); i++) AudioHeadPrefetch.visible(this, batch.get(i), origin);
-    }
-    /** El dedo se apoyó sobre una fila: preparar esa canción ya, antes de que llegue el toque. */
-    void prefetchTouch(JSONArray tracks, String backend) throws Exception {
-        if (tracks.length() == 0) return;
-        String origin = backend.isEmpty() ? resolver.backend : SongResolver.validateBackend(backend);
-        JSONObject track = tracks.getJSONObject(0);
-        String key = track.optString("key");
-        if (track.toString().length() > 8000 || key.isEmpty() || track.optString("title").isEmpty()) return;
-        if (DownloadStore.completedFile(this, key) != null || AudioCache.completeKey(this, key) != null) return;
-        SongResolver.prefetchNow(new JSONObject(track.toString()), origin);
     }
     /**
      * Solo la búsqueda/coincidencia (sin extraer ni tocar audio) para resultados más abajo en
@@ -1263,6 +1241,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
             manager.registerDefaultNetworkCallback(networkCallback);
         } catch (RuntimeException ignored) { networkCallback = null; /* sin permiso: se queda el TTL normal */ }
     }
+    /** Cuántas de las siguientes canciones de la cola tienen su enlace preparado. */
+    static final int UPCOMING_LINKS = 4;
     private void warmNext() {
         int index = player.getCurrentMediaItemIndex();
         if (index < 0) return;
@@ -1271,17 +1251,19 @@ public final class OndaPlaybackService extends MediaLibraryService {
             JSONObject prev = queue.get(index - 1);
             if (DownloadStore.completedFile(this, prev.optString("key")) == null) SongResolver.prefetch(prev, resolver.backend);
         }
-        // Las DOS siguientes que van a sonar de verdad (respeta repetir/aleatorio): se busca su
-        // enlace y además se baja el principio del audio a disco, así el cambio no espera a la red.
-        // Antes la segunda solo buscaba cuál era y la primera solo el enlace (~0,8 s al cambiar).
-        int next = player.getNextMediaItemIndex();
-        int afterNext = next < 0 ? -1 : player.getCurrentTimeline().getNextWindowIndex(next, player.getRepeatMode(), player.getShuffleModeEnabled());
-        for (int i : new int[] { next, afterNext }) {
-            if (i < 0 || i >= queue.size() || i == index) continue;
-            JSONObject track = queue.get(i);
+        // Las CUATRO siguientes que van a sonar de verdad (respeta repetir/aleatorio) consiguen su
+        // enlace; las dos primeras además bajan el principio del audio a disco, así el cambio no
+        // espera a la red. Son las peticiones que sí se usan, y con sus enlaces guardados (~5 h) la
+        // música sigue ~15 min aunque YouTube bloquee la red mientras tanto.
+        int step = index;
+        for (int ahead = 0; ahead < UPCOMING_LINKS; ahead++) {
+            step = ahead == 0 ? player.getNextMediaItemIndex()
+                    : player.getCurrentTimeline().getNextWindowIndex(step, player.getRepeatMode(), player.getShuffleModeEnabled());
+            if (step < 0 || step >= queue.size() || step == index) break;
+            JSONObject track = queue.get(step);
             if (DownloadStore.completedFile(this, track.optString("key")) != null) continue;
             SongResolver.prefetch(track, resolver.backend);
-            AudioHeadPrefetch.upcoming(this, track, resolver.backend);
+            if (ahead < 2) AudioHeadPrefetch.upcoming(this, track, resolver.backend);
         }
     }
     JSObject playbackTiming() {
@@ -2697,8 +2679,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private int savedSkips; private long savedSkipAt;
     /**
      * YouTube rechaza la red un rato: en vez de quedar en silencio, la música sigue con la siguiente
-     * canción de la cola que ya está en el teléfono (descargada o entera en la caché), que suena
-     * sin pedirle nada a YouTube. Si no hay ninguna, queda el aviso de siempre.
+     * canción de la cola que ya está en el teléfono (descargada, entera en la caché o con su enlace
+     * ya conseguido), que suena sin pedirle nada a YouTube. Si no hay ninguna, queda el aviso.
      */
     private boolean skipToSavedSong(@Nullable String failedKey) {
         // Solo si la música iba a sonar: una cola puesta en pausa (p. ej. al volver de un juego) no arranca otra canción.
@@ -2712,9 +2694,14 @@ public final class OndaPlaybackService extends MediaLibraryService {
         java.util.Set<String> cachedSongs = AudioCache.completeSongKeys(this);
         int repeat = player.getRepeatMode() == Player.REPEAT_MODE_OFF ? Player.REPEAT_MODE_OFF : Player.REPEAT_MODE_ALL;
         boolean shuffle = player.getShuffleModeEnabled();
+        String backend = resolver.backend;
         int target = OfflinePlayable.next(start, index -> timeline.getNextWindowIndex(index, repeat, shuffle), index -> {
             String key = player.getMediaItemAt(index).mediaId;
-            return !key.equals(failedKey) && (cachedSongs.contains(key) || DownloadStore.completedFile(this, key) != null);
+            if (key.equals(failedKey)) return false;
+            if (cachedSongs.contains(key) || DownloadStore.completedFile(this, key) != null) return true;
+            // Con el enlace ya conseguido también suena: el bloqueo es al pedir enlaces, no al bajar audio.
+            JSONObject track = resolver.tracks.get(key);
+            return track != null && SongResolver.isCached(track, backend);
         }, OfflinePlayable.SCAN_LIMIT);
         if (target < 0) return false;
         savedSkips++;
