@@ -706,6 +706,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     state.mixing,
     state.contextId,
     state.error,
+    state.errorCode,
     notice,
     shuffleMode,
     shuffleBusy,
