@@ -52,14 +52,20 @@ final class LinkStore {
                         JSONArray array = new JSONArray(read(file));
                         long now = System.currentTimeMillis();
                         for (int i = 0; i < array.length(); i++) {
-                            JSONObject item = array.getJSONObject(i);
-                            SongResolver.Source source = fromJson(item);
-                            if (source == null || !worthKeeping(source.expiresAt, now)) continue;
-                            entries.put(item.getString("k"), source);
-                            restored.put(item.getString("k"), source);
+                            // Una entrada dañada se salta sin perder las demás; un enlace conseguido
+                            // mientras se leía el archivo es más nuevo y no se pisa.
+                            try {
+                                JSONObject item = array.getJSONObject(i);
+                                String key = item.getString("k");
+                                SongResolver.Source source = fromJson(item);
+                                if (source == null || !worthKeeping(source.expiresAt, now) || entries.containsKey(key)) continue;
+                                entries.put(key, source);
+                                restored.put(key, source);
+                            } catch (Exception damaged) { /* se salta */ }
                         }
-                    } catch (Exception broken) {
-                        entries.clear(); restored.clear();
+                    } catch (Exception unreadable) {
+                        // El archivo entero no se puede leer: se borra (los enlaces nuevos siguen en memoria).
+                        restored.clear();
                         //noinspection ResultOfMethodCallIgnored
                         file.delete();
                     }
