@@ -8,12 +8,29 @@ import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { buildGuessRounds, GUESS_CLIP_MS, GUESS_CONTEXT, guessPoints, guessShareText, type GuessRound } from "@/lib/lab/guess";
 import { setLabLive, useLabLive, type GuessGameState, type SavedSession } from "@/lib/lab/store";
 import { isAndroid, Onda } from "@/lib/native";
-import { artistLine } from "@/lib/types";
+import { artistLine, type Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 
 const BEST_KEY = "onda.lab.guess.best";
 /** Si un fragmento no empieza en este tiempo, se pasa a la siguiente ronda. */
 const ROUND_LOAD_LIMIT_MS = 20_000;
+
+/**
+ * Las canciones del juego que ya están en el teléfono (descargadas o enteras en la caché): el
+ * fragmento suena al instante y también cuando YouTube está rechazando la red.
+ */
+export async function readyGuessKeys(pool: readonly Track[]): Promise<string[]> {
+  if (!isAndroid() || !pool.length) return [];
+  try {
+    const answer = await Promise.race([
+      Onda.offlineKeys({ keys: pool.map((track) => track.key) }),
+      new Promise<{ keys: string[] }>((resolve) => window.setTimeout(() => resolve({ keys: [] }), 1_500)),
+    ]);
+    return Array.isArray(answer?.keys) ? answer.keys : [];
+  } catch {
+    return []; // versión anterior de la app: se juega como antes
+  }
+}
 
 export function readBestGuess(): number {
   try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
@@ -68,6 +85,7 @@ function GuessGame({ game }: { game: GuessGameState }) {
   const audibleAt = useRef(0);
   const seekedAt = useRef(0);
   const seekTries = useRef(0);
+  const roundStartedAt = useRef(0);
   const round = rounds[index];
   const context = `${GUESS_CONTEXT}:${index}`;
 
@@ -85,6 +103,7 @@ function GuessGame({ game }: { game: GuessGameState }) {
     audibleAt.current = 0;
     setPicked(null);
     setPhase("loading");
+    roundStartedAt.current = Date.now();
     live.current.setTransientGain(0);
     live.current.play([round.track], 0, context);
     const watchdog = window.setTimeout(() => {
@@ -108,6 +127,15 @@ function GuessGame({ game }: { game: GuessGameState }) {
       return next;
     });
   }, [index, rounds.length, phase, points]);
+
+  // Si la canción de la ronda no puede sonar (p. ej. YouTube rechaza la red), se pasa a la
+  // siguiente al momento en vez de esperar los 20 s.
+  const roundError = phase === "loading" && player.contextId === context ? player.playbackError : null;
+  useEffect(() => {
+    if (!roundError || Date.now() - roundStartedAt.current < 400) return;
+    live.current.flash("Ese fragmento no cargó; vamos con otro.");
+    setIndex((value) => value + 1);
+  }, [roundError]);
 
   const onThisRound = Boolean(round) && player.contextId === context && player.current?.key === round?.track.key;
   useEffect(() => {
@@ -149,7 +177,7 @@ function GuessGame({ game }: { game: GuessGameState }) {
   };
 
   const again = () => {
-    const next = buildGuessRounds(game.pool);
+    const next = buildGuessRounds(game.pool, undefined, undefined, new Set(game.ready ?? []));
     if (!next.length) return;
     setRounds(next);
     setIndex(0);

@@ -237,6 +237,18 @@ public final class OndaPlugin extends Plugin {
             call.resolve();
         });
     }
+    /** De estas canciones, las que suenan sin red: descargadas o enteras en la caché. */
+    @PluginMethod public void offlineKeys(PluginCall call) {
+        JSArray keys = call.getArray("keys", new JSArray());
+        Context context = getContext();
+        java.util.Set<String> cached = AudioCache.completeSongKeys(context);
+        JSArray playable = new JSArray();
+        for (int i = 0; i < keys.length(); i++) {
+            String key = keys.optString(i, "");
+            if (!key.isEmpty() && (cached.contains(key) || DownloadStore.completedFile(context, key) != null)) playable.put(key);
+        }
+        call.resolve(new JSObject().put("keys", playable));
+    }
     @PluginMethod public void control(PluginCall call) {
         service(call, current -> {
             current.control(call.getString("action", ""), call.getDouble("value", 0.0), call.getString("key", ""));

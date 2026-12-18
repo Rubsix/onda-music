@@ -508,7 +508,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                         .build();
             }
         };
-        ExoPlayer result = new ExoPlayer.Builder(this, renderers).setLoadControl(loadControl).setMediaSourceFactory(new DefaultMediaSourceFactory(data)).build();
+        ExoPlayer result = new ExoPlayer.Builder(this, renderers).setLoadControl(loadControl)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(data).setLoadErrorHandlingPolicy(new DefinitiveFailurePolicy())).build();
         result.setAudioAttributes(attributes, audioFocus);
         result.setPlaybackParameters(tuningFor(context, playbackSpeed));
         result.setHandleAudioBecomingNoisy(true);
@@ -652,7 +653,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 boolean startupPending = startupMetrics != null && startupMetrics.readyMs == null;
                 // «No está en YouTube» es definitivo: repetir la búsqueda eran otros ~4 s en silencio.
                 boolean notFound = AudioFailure.isNotFound(error);
-                if ((expired || startupPending) && !notFound && item != null && !item.mediaId.equals(retriedKey)) {
+                // YouTube rechazando la red tampoco cambia en un reintento inmediato.
+                boolean blocked = SongResolver.isProviderBlocked(error);
+                if ((expired || startupPending) && !notFound && !blocked && item != null && !item.mediaId.equals(retriedKey)) {
                     // Cualquier fallo antes del primer audio recibe una re-resolución limpia; cubre URL vencida y cortes breves de red.
                     retriedKey = item.mediaId;
                     context.metrics.retry(item.mediaId, failureCode(error, "playback"));
@@ -666,6 +669,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
                     nested = nested.getCause();
                 }
+                if (blocked && skipToSavedSong(item == null ? null : item.mediaId)) return;
                 if (labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)) return;
                 playbackError = failure.getMessage();
                 player.pause();
@@ -2689,6 +2693,43 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     static boolean labSkipContext(String context) { return context != null && context.startsWith("lab:"); }
+
+    private int savedSkips; private long savedSkipAt;
+    /**
+     * YouTube rechaza la red un rato: en vez de quedar en silencio, la música sigue con la siguiente
+     * canción de la cola que ya está en el teléfono (descargada o entera en la caché), que suena
+     * sin pedirle nada a YouTube. Si no hay ninguna, queda el aviso de siempre.
+     */
+    private boolean skipToSavedSong(@Nullable String failedKey) {
+        // Solo si la música iba a sonar: una cola puesta en pausa (p. ej. al volver de un juego) no arranca otra canción.
+        if (player == null || !player.getPlayWhenReady()) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - savedSkipAt > 60_000L) savedSkips = 0;
+        if (savedSkips >= 20) return false;
+        androidx.media3.common.Timeline timeline = player.getCurrentTimeline();
+        int start = player.getCurrentMediaItemIndex();
+        if (timeline.isEmpty() || start < 0 || start >= timeline.getWindowCount()) return false;
+        java.util.Set<String> cachedSongs = AudioCache.completeSongKeys(this);
+        int repeat = player.getRepeatMode() == Player.REPEAT_MODE_OFF ? Player.REPEAT_MODE_OFF : Player.REPEAT_MODE_ALL;
+        boolean shuffle = player.getShuffleModeEnabled();
+        int target = OfflinePlayable.next(start, index -> timeline.getNextWindowIndex(index, repeat, shuffle), index -> {
+            String key = player.getMediaItemAt(index).mediaId;
+            return !key.equals(failedKey) && (cachedSongs.contains(key) || DownloadStore.completedFile(this, key) != null);
+        }, OfflinePlayable.SCAN_LIMIT);
+        if (target < 0) return false;
+        savedSkips++;
+        savedSkipAt = now;
+        playbackError = null;
+        JSONObject next = resolver.tracks.get(player.getMediaItemAt(target).mediaId);
+        String title = next == null ? "" : next.optString("title", "");
+        skipNotice = "YouTube está rechazando tu red un rato: suena " + (title.isEmpty() ? "una canción" : "«" + title + "»") + ", que ya tienes guardada.";
+        skipNoticeAt = System.currentTimeMillis();
+        SongResolver.diag("bloqueo: salto a una canción guardada (" + (target - start) + " posiciones)");
+        player.seekTo(target, 0);
+        player.prepare();
+        player.setPlayWhenReady(true);
+        return true;
+    }
 
     /** Si a los 20 s no suena música (sin internet, cola vacía, todo falló), suena el tono de alarma del teléfono. */
     private void labAlarmEnsureSound(int generation) {

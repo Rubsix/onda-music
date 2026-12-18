@@ -41,6 +41,15 @@ describe("adivina la canción", () => {
     }
   });
 
+  it("las rondas salen primero de lo que ya está en el teléfono; las opciones falsas, de todo el historial", () => {
+    const pool = guessPool(entries);
+    const ready = new Set(pool.slice(-3).map((item) => item.key));
+    const rounds = buildGuessRounds(pool, 8, seeded(5), ready);
+    expect(rounds).toHaveLength(8);
+    expect(rounds.slice(0, 3).every((round) => ready.has(round.track.key))).toBe(true);
+    expect(rounds.slice(3).some((round) => ready.has(round.track.key))).toBe(false);
+  });
+
   it("no arma un juego con menos de 4 canciones", () => {
     expect(buildGuessRounds([track(1), track(2), track(3)])).toEqual([]);
   });

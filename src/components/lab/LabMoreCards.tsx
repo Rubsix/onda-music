@@ -14,7 +14,7 @@ import type { ListeningEntry } from "@/lib/listening-history";
 import { resolveModeSource } from "@/lib/mode-sources";
 import type { Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
-import { readBestGuess, snapshotSession } from "@/components/lab/LabGuessGame";
+import { readBestGuess, readyGuessKeys, snapshotSession } from "@/components/lab/LabGuessGame";
 import { Card, Chips, formatLength, PlaylistSelect, Primary, Secondary, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
 
 export type LabHistory = { entries: ListeningEntry[]; loaded: boolean };
@@ -42,17 +42,22 @@ export function GuessCard({ history }: { history: LabHistory }) {
   const pool = useMemo(() => guessPool(history.entries), [history.entries]);
   const [best, setBest] = useState(0);
   useEffect(() => { setBest(readBestGuess()); }, []);
-  const start = () => {
-    const rounds = buildGuessRounds(pool);
+  const [starting, setStarting] = useState(false);
+  const start = async () => {
+    if (pool.length < 4) { player.flash("Necesito al menos 4 canciones distintas en tu historial."); return; }
+    setStarting(true);
+    const ready = await readyGuessKeys(pool);
+    setStarting(false);
+    const rounds = buildGuessRounds(pool, undefined, undefined, new Set(ready));
     if (!rounds.length) { player.flash("Necesito al menos 4 canciones distintas en tu historial."); return; }
-    setLabLive({ guessGame: { id: Date.now(), rounds, pool, saved: snapshotSession(player) } });
+    setLabLive({ guessGame: { id: Date.now(), rounds, pool, ready, saved: snapshotSession(player) } });
   };
   return (
     <Card icon={<Ear className="h-6 w-6" />} tone="bg-pink-500/15 text-pink-300" title="Adivina la canción"
       description="Suenan 15 s de una de tus canciones sin ver cuál es y eliges entre 4. Cuanto antes aciertes, más puntos. Al salir vuelve lo que estabas escuchando, en el mismo segundo.">
       {!history.loaded && pool.length < 4 ? <Loading /> : pool.length >= 4 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Primary onClick={start}><Play className="h-4 w-4 fill-current" /> Jugar · 8 rondas</Primary>
+          <Primary onClick={() => { void start(); }} disabled={starting}><Play className="h-4 w-4 fill-current" /> Jugar · 8 rondas</Primary>
           {best > 0 && <p className="text-sm text-sub">Tu récord: <b className="text-white">{best}</b> puntos</p>}
         </div>
       ) : (

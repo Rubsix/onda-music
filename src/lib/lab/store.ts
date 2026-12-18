@@ -17,6 +17,8 @@ export interface GuessGameState {
   id: number;
   rounds: GuessRound[];
   pool: Track[];
+  /** Claves que suenan sin red (descargadas o enteras en caché): las rondas salen primero de ahí. */
+  ready?: string[];
   saved: SavedSession | null;
 }
 

@@ -71,9 +71,14 @@ export function clipStart(durationMs: number, random: Random): number {
 }
 
 /** Hasta `count` rondas con 4 opciones distintas cada una (hace falta al menos 4 canciones). */
-export function buildGuessRounds(pool: readonly Track[], count = GUESS_ROUNDS, random: Random = Math.random): GuessRound[] {
+/**
+ * Las rondas salen primero de `ready` (canciones que ya están en el teléfono: el fragmento suena al
+ * instante y aunque YouTube esté rechazando la red); las opciones falsas, de todo el historial.
+ */
+export function buildGuessRounds(pool: readonly Track[], count = GUESS_ROUNDS, random: Random = Math.random, ready: ReadonlySet<string> = new Set()): GuessRound[] {
   if (pool.length < 4) return [];
-  const picked = shuffle(pool, random).slice(0, count);
+  const mixed = shuffle(pool, random);
+  const picked = [...mixed.filter((track) => ready.has(track.key)), ...mixed.filter((track) => !ready.has(track.key))].slice(0, count);
   return picked.map((track) => {
     const title = normalized(track.title);
     const wrong = shuffle(pool.filter((other) => other.key !== track.key && normalized(other.title) !== title), random)

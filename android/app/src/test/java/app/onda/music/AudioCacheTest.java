@@ -22,4 +22,12 @@ public class AudioCacheTest {
         assertEquals(0, AudioCache.normalizeLimitMb(-1));
         assertEquals(10000, AudioCache.normalizeLimitMb(25000));
     }
+
+    @Test public void theSongIsReadBackFromItsCacheKeyEvenWithColonsInside() {
+        assertEquals("abc", AudioCache.songKeyOf(AudioCache.buildKey("abc", "251", "3456789")));
+        assertEquals("yt:jNQXAC9IVRw", AudioCache.songKeyOf(AudioCache.buildKey("yt:jNQXAC9IVRw", "140", "12")));
+        assertNull(AudioCache.songKeyOf("https://otra-cosa"));
+        assertNull(AudioCache.songKeyOf("song:sin-formato"));
+        assertNull(AudioCache.songKeyOf(null));
+    }
 }

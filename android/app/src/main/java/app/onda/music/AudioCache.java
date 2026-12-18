@@ -114,6 +114,28 @@ final class AudioCache {
         return null;
     }
 
+    /** Canciones (su clave) que están COMPLETAS en la caché: suenan sin red y sin pedirle nada a YouTube. */
+    static synchronized java.util.Set<String> completeSongKeys(Context context) {
+        SimpleCache c = get(context);
+        java.util.Set<String> songs = new java.util.HashSet<>();
+        for (String key : c.getKeys()) {
+            String song = songKeyOf(key);
+            if (song == null) continue;
+            long length = ContentMetadata.getContentLength(c.getContentMetadata(key));
+            if (length > 0 && c.isCached(key, 0, length)) songs.add(song);
+        }
+        return songs;
+    }
+
+    /** La clave de canción dentro de una clave de caché («song:<canción>:<itag>:<clen>»); la canción puede llevar «:». */
+    @Nullable static String songKeyOf(@Nullable String cacheKey) {
+        if (cacheKey == null || !cacheKey.startsWith(KEY_PREFIX)) return null;
+        String rest = cacheKey.substring(KEY_PREFIX.length());
+        int clen = rest.lastIndexOf(':');
+        int itag = clen <= 0 ? -1 : rest.lastIndexOf(':', clen - 1);
+        return itag <= 0 ? null : rest.substring(0, itag);
+    }
+
     static synchronized void remove(Context context, String cacheKey) {
         if (cacheKey == null) return;
         try { get(context).removeResource(cacheKey); } catch (Exception ignored) { /* se reintenta al próximo uso */ }

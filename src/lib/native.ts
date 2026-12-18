@@ -102,6 +102,8 @@ export interface OndaPlugin {
   /** visible: filas en pantalla ahora; pasan al frente de la cola del teléfono. */
   /** visible: filas en pantalla · touch: el dedo se apoyó en una fila (se prepara ya, como el play). */
   prefetch(options: { tracks: Track[]; backend: string; matchOnly?: boolean; visible?: boolean; touch?: boolean }): Promise<void>;
+  /** De estas canciones, las que suenan sin red ni YouTube: descargadas o enteras en la caché. */
+  offlineKeys(options: { keys: string[] }): Promise<{ keys: string[] }>;
   getState(): Promise<NativePlayerState>;
   getPendingNotificationActions(): Promise<{ actions: NativeNotificationAction[] }>;
   ackNotificationAction(options: { id: number }): Promise<void>;
