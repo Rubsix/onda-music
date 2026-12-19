@@ -1,17 +1,31 @@
 "use client";
 
-import { Heart, Plus, Search } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ArrowUpDown, Heart, ListChecks, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePlayer } from "@/hooks/player";
 import {
   getLocalLikedEntries,
   getLocalLikesVersion,
   isHiddenByUnlike,
   seedServerLikedTracks,
+  setTracksLiked,
   subscribeLocalLikes,
 } from "@/hooks/useLikes";
 import { spAllFastStreaming } from "@/lib/api";
 import AddSongsScreen from "@/components/AddSongsScreen";
+import AddTracksSheet from "@/components/AddTracksSheet";
+import {
+  CollectionChip,
+  FilterBar,
+  SelectionBar,
+  ShuffleToggle,
+  SortSheet,
+  likedSortChoices,
+  sortChoiceLabel,
+} from "@/components/CollectionControls";
+import { useCollapsingTitle } from "@/lib/page-title";
+import { useWebDesktop } from "@/lib/surface";
+import { toast } from "@/lib/toast";
 import { DownloadButton } from "@/components/DownloadButton";
 import { humanDuration } from "@/lib/format";
 import { sortLikedEntries } from "@/lib/liked-tracks";
@@ -28,18 +42,19 @@ import {
   ErrorState,
   PlayButton,
   PlaylistModeBar,
-  SortSelect,
   TableSkeleton,
   TrackTable,
   sortTracks,
-  trackSortOptions,
   type TrackSortBy,
 } from "@/components/ui";
 
 type LikedEntry = { added_at: string; track: SpTrack };
+const NO_KEYS: ReadonlySet<string> = new Set();
+const LIKED_COLOR = "#2a4bcb";
 
 export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: View) => void }) {
   const player = usePlayer();
+  const webDesktop = useWebDesktop();
   // Carga PROGRESIVA: las primeras ~100 canciones llegan en 1 request (~medio
   // segundo) y el resto sigue llegando en segundo plano mientras la tabla crece.
   // La cache de useSpAllFast persiste en la pagina: reabrir la vista es instantaneo.
@@ -199,7 +214,47 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
       ),
     [displayedTracks, sortBy, addedAtsByTrack],
   );
-  const sortOptions = trackSortOptions(true);
+  const sortChoices = likedSortChoices();
+  const sortLabel = sortChoiceLabel(sortChoices, sortBy);
+  const [sortOpen, setSortOpen] = useState(false);
+  // «Filtrar»: barra flotante con los géneros reales de la lista.
+  const [filterOpen, setFilterOpen] = useState(false);
+  // «Seleccionar»: casillas + barra con acciones para varias a la vez.
+  const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
+  const selecting = selection !== null;
+  const selectedKeys = selection ?? NO_KEYS;
+  const [addSelectedOpen, setAddSelectedOpen] = useState(false);
+  const selectedTracks = useMemo(
+    () => (selectedKeys.size ? sortedTracks.filter((t) => selectedKeys.has(t.key)) : []),
+    [sortedTracks, selectedKeys],
+  );
+  const toggleSelected = (key: string) =>
+    setSelection((previous) => {
+      const keys = new Set(previous ?? NO_KEYS);
+      if (keys.has(key)) keys.delete(key);
+      else keys.add(key);
+      return keys;
+    });
+  const allSelected = sortedTracks.length > 0 && selectedTracks.length >= sortedTracks.length;
+  const queueSelected = () => {
+    if (!selectedTracks.length) return;
+    player.addTracksToQueue(selectedTracks);
+    toast(selectedTracks.length === 1 ? "Se agregó a la fila" : `Se agregaron ${selectedTracks.length} a la fila`);
+    setSelection(null);
+  };
+  const unlikeSelected = () => {
+    const list = selectedTracks;
+    if (!list.length) return;
+    setSelection(null);
+    const dates = new Map(list.map((t) => [t.key, addedAtsByTrack.get(t)]));
+    void setTracksLiked(list, false);
+    toast(list.length === 1 ? `«${list[0]!.title}» quitada de Tus me gusta` : `${list.length} canciones quitadas de Tus me gusta`, {
+      action: { label: "Deshacer", fn: () => void setTracksLiked(list, true, (t) => dates.get(t.key)) },
+    });
+  };
+  // Al bajar, «Tus me gusta» pasa a la barra de arriba (como Spotify).
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  useCollapsingTitle(titleRef, "Tus me gusta", LIKED_COLOR);
   const addedAts = useMemo(
     () => sortedTracks.map((t) => addedAtsByTrack.get(t)),
     [sortedTracks, addedAtsByTrack],
@@ -214,11 +269,11 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
     <div data-tour="liked-view">
       {/* Cabecera estilo Spotify. Teléfono: degradado azul con búsqueda arriba (app de Spotify).
           PC (md+): portada morada con corazón a la izquierda y título enorme (Spotify web);
-          play primero y búsqueda/orden debajo. Mismo DOM, reordenado con `order`. */}
+          play primero y búsqueda debajo. Mismo DOM, reordenado con `order`. */}
       <div className="flex flex-col bg-gradient-to-b from-[#2a4bcb] via-[#1d349b]/65 to-transparent px-4 pb-1 pt-4 md:from-[#5038a0] md:via-[#3b2a78]/60 md:px-6 md:pt-10">
         {allTracks.length > 0 && (
-          <div className="order-1 flex flex-wrap items-center gap-2 md:order-4 md:mt-5">
-            <div className="flex h-11 min-w-44 flex-1 items-center gap-2.5 rounded-lg bg-white/15 px-3.5 sm:max-w-md">
+          <div className="order-1 flex items-center gap-2 md:order-4 md:mt-5">
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-white/15 px-3.5 sm:max-w-md">
               <Search className="h-4 w-4 shrink-0 text-white/80" />
               <input
                 value={filter}
@@ -238,12 +293,6 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
                 </button>
               )}
             </div>
-            <SortSelect
-              value={sortBy}
-              onChange={(v) => setSortBy(v as TrackSortBy)}
-              options={sortOptions}
-              ariaLabel="Ordenar tus me gusta por"
-            />
           </div>
         )}
 
@@ -253,7 +302,7 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
           </span>
           <div className="min-w-0 md:flex-1 md:pb-1">
             <p className="hidden text-sm font-medium text-white md:block">Playlist</p>
-            <h1 className="mt-8 text-[32px] font-extrabold leading-tight tracking-tight md:mt-1 md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]">
+            <h1 ref={titleRef} className="mt-8 text-[32px] font-extrabold leading-tight tracking-tight md:mt-1 md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]">
               Tus me gusta
             </h1>
             <p className="mt-1.5 text-sm font-medium text-white/75 md:mt-3">
@@ -266,38 +315,48 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
 
         {allTracks.length > 0 && (
           <>
+            {/* Descarga a la izquierda; aleatorio y play a la derecha (en PC, play primero). */}
             <div className="order-3 mt-3 flex items-center justify-between gap-3 md:order-2 md:mt-6 md:flex-row-reverse md:justify-end md:gap-5">
               <DownloadButton tracks={allTracks} disabled={!likedDone} compact />
-              <PlayButton
-                className="h-14 w-14 shrink-0"
-                playing={playing}
-                label="Reproducir Tus me gusta"
-                onClick={() => (isCtx ? player.toggle() : player.play(sortedTracks, 0, "liked"))}
+              <div className="flex shrink-0 items-center gap-1 md:flex-row-reverse md:gap-4">
+                <ShuffleToggle tracks={modeBarTracks} contextId="liked" loading={!likedDone} />
+                <PlayButton
+                  className="h-14 w-14 shrink-0"
+                  playing={playing}
+                  label="Reproducir Tus me gusta"
+                  onClick={() => (isCtx ? player.toggle() : player.play(sortedTracks, 0, "liked"))}
+                />
+              </div>
+            </div>
+            {/* Píldoras deslizables, como en Spotify: Agregar · Filtrar · Ordenar · Seleccionar. */}
+            <div className="no-scrollbar order-4 -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 md:order-3 md:-mx-6 md:px-6">
+              <CollectionChip
+                icon={Plus}
+                label="Agregar"
+                title="Agregar a esta playlist"
+                onClick={() => setAddOpen(true)}
+              />
+              {/* Géneros reales de Spotify: la barra «Filtrar» los muestra abajo, como sus moods. */}
+              {(genreChips.length > 1 || genreFilter) && (
+                <CollectionChip
+                  icon={SlidersHorizontal}
+                  label={genreFilter ? `Filtrar: ${genreLabel(genreFilter)}` : "Filtrar"}
+                  pressed={filterOpen || Boolean(genreFilter)}
+                  onClick={() => setFilterOpen((open) => !open)}
+                />
+              )}
+              <CollectionChip
+                icon={ArrowUpDown}
+                label={sortLabel ? `Ordenar: ${sortLabel}` : "Ordenar"}
+                onClick={() => setSortOpen(true)}
+              />
+              <CollectionChip
+                icon={ListChecks}
+                label="Seleccionar"
+                pressed={selecting}
+                onClick={() => setSelection(selecting ? null : new Set())}
               />
             </div>
-            {/* Barra deslizable de géneros reales de Spotify, como sus moods. */}
-            {genreChips.length > 1 && (
-              <div className="no-scrollbar order-4 -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:order-5 md:-mx-6 md:px-6">
-                {genreChips.map((genre) => {
-                  const active = genreFilter === genre;
-                  return (
-                    <button
-                      key={genre}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setGenreFilter(active ? null : genre)}
-                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                        active
-                          ? "bg-white text-black"
-                          : "bg-white/10 text-white hover:bg-white/20"
-                      }`}
-                    >
-                      {genreLabel(genre)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             <div className="order-5 mt-2 pb-3 md:order-6">
               <PlaylistModeBar tracks={modeBarTracks} contextId="liked" loading={!likedDone} />
             </div>
@@ -305,26 +364,27 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
         )}
       </div>
 
-      {/* Agregar a esta playlist: abre la pantalla de sugerencias con «+». */}
-      {allTracks.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="group flex w-full items-center gap-4 px-4 py-3 text-left md:px-6"
-        >
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-sm bg-white/10 transition-colors group-hover:bg-white/20">
-            <Plus className="h-6 w-6 text-white/80" />
-          </span>
-          <span className="text-[15px] font-bold">Agregar a esta playlist</span>
-        </button>
-      )}
-
       {addOpen && (
         <AddSongsScreen
           title="Agregar a tus Me gusta"
           seeds={allTracks}
           excludeKeys={likedKeys}
           onClose={() => setAddOpen(false)}
+        />
+      )}
+      {sortOpen && (
+        <SortSheet
+          value={sortBy}
+          choices={sortChoices}
+          onChange={setSortBy}
+          onClose={() => setSortOpen(false)}
+        />
+      )}
+      {addSelectedOpen && (
+        <AddTracksSheet
+          tracks={selectedTracks}
+          onClose={() => setAddSelectedOpen(false)}
+          onDone={() => setSelection(null)}
         />
       )}
       {likedErr && allTracks.length === 0 ? (
@@ -361,6 +421,38 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
           }}
           onOpenAlbum={(id) => navigate({ type: "album", id })}
           onOpenArtist={(id) => navigate({ type: "artist", id })}
+          selectMode={selecting}
+          selectedKeys={selectedKeys}
+          onToggleSelect={(t) => toggleSelected(t.key)}
+          /* Mantener pulsada una canción empieza a seleccionar (en PC queda el arrastre a playlists). */
+          onLongPress={webDesktop ? undefined : (t) => setSelection(new Set([t.key]))}
+        />
+      )}
+
+      {/* Barras flotantes sobre el reproductor: selección o filtros por género. */}
+      {selecting && (
+        <SelectionBar
+          count={selectedTracks.length}
+          total={sortedTracks.length}
+          onExit={() => setSelection(null)}
+          onToggleAll={() => setSelection(allSelected ? new Set() : new Set(sortedTracks.map((t) => t.key)))}
+          actions={[
+            { id: "playlist", label: "Agregar a playlist", onClick: () => setAddSelectedOpen(true) },
+            { id: "queue", label: "Agregar a la fila", onClick: queueSelected },
+            { id: "remove", label: "Eliminar", ariaLabel: "Quitar de Tus me gusta", danger: true, onClick: unlikeSelected },
+          ]}
+        />
+      )}
+      {filterOpen && !selecting && (
+        <FilterBar
+          chips={genreChips}
+          active={genreFilter}
+          labelOf={genreLabel}
+          onPick={setGenreFilter}
+          onClose={() => {
+            setGenreFilter(null);
+            setFilterOpen(false);
+          }}
         />
       )}
     </div>

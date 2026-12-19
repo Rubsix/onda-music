@@ -32,7 +32,7 @@ export interface PlaylistSheetAction {
   run: () => void;
 }
 
-function sharePlaylist(name: string, spotifyId: string | null) {
+export function sharePlaylist(name: string, spotifyId: string | null) {
   const url = spotifyId ? `https://open.spotify.com/playlist/${spotifyId}` : "";
   const text = `Playlist «${name}»`;
   if (isAndroid()) {

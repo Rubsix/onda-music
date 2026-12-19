@@ -147,6 +147,42 @@ export async function filterOutLiked(tracks: Track[], check: (uris: string[]) =>
   return remaining.filter((t) => !(t.uri && remote[t.uri]));
 }
 
+/**
+ * Marca o desmarca muchas canciones de una vez (modo Seleccionar de «Tus me
+ * gusta»). La lista cambia al instante; Spotify recibe los cambios en bloques
+ * de 40. `addedAtOf` conserva la fecha original al deshacer un «quitar».
+ */
+export async function setTracksLiked(
+  tracks: Track[],
+  liked: boolean,
+  addedAtOf?: (track: Track) => string | null | undefined,
+): Promise<number> {
+  hydrateLocal();
+  const targets = tracks.filter(canLike);
+  if (targets.length === 0) return 0;
+  const now = new Date().toISOString();
+  for (const t of targets) {
+    const uri = t.uri!;
+    overrides.set(uri, liked);
+    if (liked) localTracks.set(uri, { added_at: addedAtOf?.(t) || now, track: stripPlaybackTags(t) });
+    else localTracks.delete(uri);
+    recordTrackLike(t, liked);
+  }
+  persistLocal();
+  emit();
+  const uris = Array.from(new Set(targets.map((t) => t.uri as string)));
+  for (let i = 0; i < uris.length; i += 40) {
+    try {
+      await sp(`me/library?uris=${encodeURIComponent(uris.slice(i, i + 40).join(","))}`, {
+        method: liked ? "PUT" : "DELETE",
+      });
+    } catch {
+      /* el cambio local ya se aplicó, igual que con un solo corazón */
+    }
+  }
+  return targets.length;
+}
+
 /** Estado de "me gusta" sincronizado con localStorage + Spotify (igual que Spotui). */
 export function useLikes(tracks: (Track | null | undefined)[]) {
   useEffect(() => {

@@ -17,6 +17,7 @@ import {
   Link2,
   ListPlus,
   Loader2,
+  MinusCircle,
   Moon,
   MoreVertical,
   Music2,
@@ -545,6 +546,8 @@ export type TrackSortBy =
   | "artist-desc"
   | "duration-asc"
   | "duration-desc"
+  | "album-asc"
+  | "album-desc"
   | "date-desc"
   | "date-asc";
 
@@ -555,6 +558,8 @@ export function trackSortOptions(withDates: boolean): { value: TrackSortBy; labe
     { value: "title-desc", label: "Título Z-A" },
     { value: "artist-asc", label: "Artista A-Z" },
     { value: "artist-desc", label: "Artista Z-A" },
+    { value: "album-asc", label: "Álbum A-Z" },
+    { value: "album-desc", label: "Álbum Z-A" },
     { value: "duration-asc", label: "Duración ↑" },
     { value: "duration-desc", label: "Duración ↓" },
   ];
@@ -579,6 +584,13 @@ export function sortTracks(
   const cmpTitle = (a: Track, b: Track) => a.title.localeCompare(b.title, "es", { sensitivity: "base" });
   const cmpArtist = (a: Track, b: Track) =>
     artistLine(a).localeCompare(artistLine(b), "es", { sensitivity: "base" });
+  // Álbum y, dentro de cada álbum, título (las canciones sin álbum van al final).
+  const cmpAlbum = (a: Track, b: Track) => {
+    const x = a.album?.name ?? "";
+    const y = b.album?.name ?? "";
+    if (!x !== !y) return x ? -1 : 1;
+    return x.localeCompare(y, "es", { sensitivity: "base" }) || cmpTitle(a, b);
+  };
   switch (sortBy) {
     case "title-asc":
       l.sort(cmpTitle);
@@ -591,6 +603,12 @@ export function sortTracks(
       break;
     case "artist-desc":
       l.sort((a, b) => cmpArtist(b, a));
+      break;
+    case "album-asc":
+      l.sort(cmpAlbum);
+      break;
+    case "album-desc":
+      l.sort((a, b) => cmpAlbum(b, a));
       break;
     case "duration-asc":
       l.sort((a, b) => (a.durationMs || 0) - (b.durationMs || 0));
@@ -1125,7 +1143,10 @@ function TrackTableRow({
   onLongPress,
   muted = false,
   onAddRecommended,
+  editMode = false,
 }: {
+  /** «Editar»: ⊖ para quitar a la izquierda y ≡ para arrastrar a la derecha; tocar no reproduce. */
+  editMode?: boolean;
   /** Oculta en esta playlist o pospuesta: se ve atenuada y se salta al reproducir. */
   muted?: boolean;
   onAddRecommended?: (track: Track) => void;
@@ -1182,6 +1203,7 @@ function TrackTableRow({
       suppressClick.current = false;
       return;
     }
+    if (editMode) return;
     if (selectMode) {
       onToggleSelect?.(t, index);
       return;
@@ -1196,7 +1218,7 @@ function TrackTableRow({
   };
   const startPress = (e: ReactPointerEvent) => {
     // Mantener pulsado es un gesto de dedo; en PC con mouse se usa el clic derecho.
-    if (!onLongPress || e.pointerType === "mouse") return;
+    if (!onLongPress || editMode || e.pointerType === "mouse") return;
     cancelPress();
     pressPos.current = { x: e.clientX, y: e.clientY };
     pressTimer.current = window.setTimeout(() => {
@@ -1220,7 +1242,7 @@ function TrackTableRow({
     }, 250);
   };
   const startQueueSwipe = (e: ReactPointerEvent) => {
-    if (selectMode || (e.pointerType !== "touch" && e.pointerType !== "pen") || e.button !== 0) return;
+    if (selectMode || editMode || (e.pointerType !== "touch" && e.pointerType !== "pen") || e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, [data-track-drag-handle]")) return;
     if (swipeReturnTimer.current !== null) {
@@ -1339,7 +1361,7 @@ function TrackTableRow({
                 e.dataTransfer.effectAllowed = "copy";
                 e.dataTransfer.setData("application/x-onda-track", JSON.stringify(t));
               }}
-              className={`group grid ${cols} h-14 cursor-pointer items-center gap-4 rounded-md transition-colors ${drag ? "pl-9 pr-4" : "px-4"} hover:bg-white/10 ${muted ? "opacity-40 " : ""}${
+              className={`group grid ${cols} h-14 ${editMode ? "cursor-default" : "cursor-pointer"} items-center gap-4 rounded-md transition-colors ${drag && !editMode ? "pl-9 pr-4" : "px-4"} hover:bg-white/10 ${muted ? "opacity-40 " : ""}${
                 selectMode && selected
                   ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-400/45"
                   : pcSelected
@@ -1360,7 +1382,7 @@ function TrackTableRow({
                 ...(drag ? null : { contentVisibility: "auto" as const, containIntrinsicSize: "auto 56px" }),
               }}
             >
-              {drag && (
+              {drag && !editMode && (
                 <span
                   data-track-drag-handle="true"
                   onPointerDown={(e) => dragControls.start(e)}
@@ -1378,7 +1400,24 @@ function TrackTableRow({
                   ? { role: "checkbox", "aria-checked": selected, "aria-label": selected ? "Desmarcar esta canción" : "Seleccionar esta canción" }
                   : {})}
               >
-                {selectMode ? (
+                {editMode ? (
+                  onRemoveTrack ? (
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${t.title}`}
+                      title={removeLabel ?? "Quitar de esta playlist"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveTrack(t, index);
+                      }}
+                      className="grid h-8 w-8 place-items-center rounded-full text-sub transition-colors hover:text-red-400"
+                    >
+                      <MinusCircle className="h-5 w-5" />
+                    </button>
+                  ) : (
+                    <span className="tabular-nums">{index + 1}</span>
+                  )
+                ) : selectMode ? (
                   selected ? (
                     <CheckCircle2 className="h-5 w-5 text-green" />
                   ) : (
@@ -1475,6 +1514,21 @@ function TrackTableRow({
             )}
 
             <span className="flex items-center justify-end gap-2 sm:gap-3.5">
+              {editMode ? (
+                drag ? (
+                  <span
+                    data-track-drag-handle="true"
+                    onPointerDown={(e) => dragControls.start(e)}
+                    onClick={(e) => e.stopPropagation()}
+                    title="Arrastra para ordenar"
+                    className="grid h-10 w-10 cursor-grab touch-none place-items-center rounded-md text-sub transition-colors hover:text-white active:cursor-grabbing"
+                    aria-hidden
+                  >
+                    <GripVertical className="h-5 w-5" />
+                  </span>
+                ) : null
+              ) : (
+              <>
               {!selectMode && t.isRecommended && onAddRecommended ? (
                 <button
                   type="button"
@@ -1540,12 +1594,14 @@ function TrackTableRow({
                   <MoreVertical className="h-4.5 w-4.5" />
                 </button>
               )}
+              </>
+              )}
             </span>
             </div>
   );
   const swipeSurface = (
     <div className="relative overflow-hidden rounded-md" data-queue-swipe-surface="true">
-      {!selectMode && (
+      {!selectMode && !editMode && (
         <div
           data-queue-swipe-action="left"
           aria-hidden="true"
@@ -1617,7 +1673,10 @@ export function TrackTable({
   onLongPress,
   playlistId,
   onAddRecommended,
+  editMode = false,
 }: {
+  /** «Editar» la playlist: ⊖ quita y ≡ arrastra (necesita onReorder para ordenar). */
+  editMode?: boolean;
   /** Playlist mostrada: activa «Ocultar» y atenúa las canciones ocultas o pospuestas. */
   playlistId?: string | null;
   /** «Mejorar»: botón «+» en las sugeridas para añadirlas de verdad a la playlist. */
@@ -1736,6 +1795,7 @@ export function TrackTable({
       likes={likes}
       drag={reorderOn ? { onEnd: () => onReorderEnd?.() } : null}
       onAddRecommended={onAddRecommended}
+      editMode={editMode}
     />
   ));
   const sentinelRef = useRef<HTMLDivElement | null>(null);

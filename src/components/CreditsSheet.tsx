@@ -17,7 +17,7 @@ export function openCredits(track: Track): void {
 
 interface AlbumInfo { release_date?: string; copyrights?: { text: string }[]; name?: string }
 
-function CreditsSheet({ track, onClose, navigate }: { track: Track; onClose: () => void; navigate?: (view: View) => void }) {
+export function CreditsSheet({ track, onClose, navigate }: { track: Track; onClose: () => void; navigate?: (view: View) => void }) {
   useAndroidBack(true, () => { onClose(); return true; }, 95);
   const { data: credits, error, isLoading } = useSWR<TrackCredits>(
     track.spotifyId ? `track-credits/${track.spotifyId}` : null,

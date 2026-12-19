@@ -7,7 +7,8 @@ const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8")
 describe("playlist modes wait for the complete paginated source", () => {
   it("keeps the active player queue visible but disables source modes while Spotify is loading", () => {
     const view = read("src/components/views/PlaylistView.tsx");
-    expect(view).toContain("player.queue.length > 0 ? player.queue : tracks");
+    expect(view).toContain('isCtx && player.shuffleMode !== "off" && player.queue.length > 0;');
+    expect(view).toContain("const base = showingQueue ? player.queue : tracks;");
     expect(view).toContain("loading={!isLocal && !itemsDone}");
 
     const controls = read("src/components/ui.tsx");

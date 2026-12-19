@@ -2,7 +2,7 @@
 
 import { blindPlaybackLabels, isBlindPlaybackContext } from "@/lib/playback-context";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
-import { AudioWaveform, ArrowDownToLine, BookmarkPlus, Check, ChevronDown, CircleHelp, Download, Gauge, GripVertical, Heart, Layers, ListMusic, Loader2, Maximize2, Mic2, MoreVertical, Pause, Play, Radio, Repeat, Repeat1, Share2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { AudioWaveform, BookmarkPlus, Check, ChevronDown, CircleHelp, Download, Gauge, GripVertical, Heart, Layers, ListMusic, Loader2, MoreVertical, Pause, Play, Radio, Repeat, Repeat1, Share2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
@@ -15,13 +15,16 @@ import { AUDIO_EFFECT_PRESETS } from "@/lib/audio-effect-presets";
 import { useReverb } from "@/lib/reverb";
 import { useSpatial8D } from "@/lib/spatial-audio";
 import { useCreativeFx } from "@/lib/creative-fx";
-import { artistLine, type View } from "@/lib/types";
+import { artistLine, type Track, type View } from "@/lib/types";
 import { Cover, EqBars, HeartBtn, SleepButton } from "@/components/ui";
 import TrackSheet from "@/components/TrackSheet";
 import { getLocalPlaylistById } from "@/hooks/useLocalPlaylists";
 import { EqualizerPanel } from "@/components/Equalizer";
 import { MODE_OPTIONS, useDrag } from "./PlayerBar";
-import { KaraokeOverlay, LyricsLangToggle } from "@/components/Karaoke";
+import { KaraokeOverlay } from "@/components/Karaoke";
+import { ArtistAboutCard, CreditsCard, ExploreCard, LyricsPreviewCard, tintedCard } from "@/components/NowPlayingCards";
+import { CreditsSheet } from "@/components/CreditsSheet";
+import { useDominantColor } from "@/hooks/useDominantColor";
 import { msToTime } from "@/lib/format";
 import { useOfflineIndex } from "@/lib/offline";
 import { toast } from "@/lib/toast";
@@ -61,144 +64,6 @@ function playbackSource(contextId: string | null): { kind: string; name: string 
   const local = getLocalPlaylistById(contextId);
   if (local) return { kind: "Playlist", name: local.name };
   return { kind: "Playlist", name: "Tu selección" };
-}
-
-/* Caja de letra con auto-scroll: sigue la línea activa hasta que el usuario
-   desplaza por su cuenta; entonces se pausa (con botón para volver) y se
-   reanuda sola tras unos segundos. Se monta con key por canción: cada tema
-   empieza siguiendo desde arriba sin resets en efectos. */
-function LyricsBox({
-  lines,
-  activeLineIdx,
-  synced,
-  onSeek,
-  onExpand,
-  lang,
-  onToggleLang,
-  transProgress,
-  onShare,
-}: {
-  /** Comparte un fragmento de la letra como tarjeta (desde la línea activa). */
-  onShare?: (fromIdx: number) => void;
-  lines: { startMs: number; words: string }[];
-  activeLineIdx: number;
-  synced: boolean;
-  onSeek: (ms: number) => void;
-  onExpand: () => void;
-  lang: "orig" | "es";
-  onToggleLang: () => void;
-  transProgress: number;
-}) {
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const lineRefs = useRef(new Map<number, HTMLButtonElement | null>());
-  const [follow, setFollow] = useState(true);
-  const programmaticUntil = useRef(0);
-  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const scrollToLine = (idx: number) => {
-    const box = boxRef.current;
-    const el = lineRefs.current.get(idx);
-    if (!box || !el) return;
-    const target = Math.max(0, el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2);
-    programmaticUntil.current = Date.now() + 700;
-    box.scrollTo({ top: target, behavior: "smooth" });
-  };
-
-  const userTakeover = () => {
-    if (follow) setFollow(false);
-    if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    resumeTimer.current = setTimeout(() => setFollow(true), 8000);
-  };
-
-  // Centrar la línea activa mientras el seguimiento esté enabled.
-  useEffect(() => {
-    if (!follow || activeLineIdx < 0) return;
-    scrollToLine(activeLineIdx);
-  }, [activeLineIdx, follow]);
-
-  useEffect(
-    () => () => {
-      if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    },
-    [],
-  );
-
-  return (
-    <div className="relative mb-5">
-      <div
-        ref={boxRef}
-        onWheel={userTakeover}
-        onTouchMove={userTakeover}
-        onScroll={() => {
-          // Ignorar el scroll que provocamos nosotros al centrar líneas.
-          if (Date.now() < programmaticUntil.current) return;
-          userTakeover();
-        }}
-        className="max-h-64 space-y-2 overflow-y-auto rounded-xl bg-card p-4"
-      >
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs font-bold uppercase tracking-wider text-green">
-            Letra sincronizada · Spotify
-          </p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <LyricsLangToggle lang={lang} onToggleLang={onToggleLang} transProgress={transProgress} />
-            {onShare && (
-              <button
-                type="button"
-                onClick={() => onShare(Math.max(0, activeLineIdx))}
-                aria-label="Compartir este fragmento de la letra"
-                title="Compartir letra"
-                className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onExpand}
-              aria-label="Letra a pantalla completa"
-              title="Pantalla completa"
-              className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-        {lines.map((line, idx) => (
-          <button
-            key={`${line.startMs}-${idx}`}
-            ref={(el) => {
-              if (el) lineRefs.current.set(idx, el);
-              else lineRefs.current.delete(idx);
-            }}
-            type="button"
-            onClick={() => synced && onSeek(line.startMs)}
-            className={`block w-full text-left text-sm transition-colors ${
-              idx === activeLineIdx
-                ? "font-extrabold text-white"
-                : "text-sub/75 hover:text-white"
-            }`}
-          >
-            {line.words}
-          </button>
-        ))}
-      </div>
-      {!follow && synced && activeLineIdx >= 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            if (resumeTimer.current) clearTimeout(resumeTimer.current);
-            setFollow(true);
-            scrollToLine(activeLineIdx);
-          }}
-          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-green px-3.5 py-1.5 text-xs font-bold text-black shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-transform hover:scale-105"
-        >
-          <ArrowDownToLine className="h-3.5 w-3.5" />
-          Volver a la línea actual
-        </button>
-      )}
-    </div>
-  );
 }
 
 export default function NowPlayingPanel({
@@ -245,7 +110,6 @@ export default function NowPlayingPanel({
       if (!likedOf(current)) void toggle(current);
     } : undefined,
   });
-  const [showLyrics, setShowLyrics] = useState(false);
   const [explanationForKey, setExplanationForKey] = useState<string | null>(null);
   const [showEq, setShowEq] = useState(false);
   const [showKaraoke, setShowKaraoke] = useState(false);
@@ -309,6 +173,43 @@ export default function NowPlayingPanel({
     }
   };
   const [momentForm, setMomentForm] = useState<{ trackKey: string; note: string } | null>(null);
+  // Hoja de créditos abierta desde la tarjeta «Créditos» (de la canción que sonaba al tocar).
+  const [creditsFor, setCreditsFor] = useState<Track | null>(null);
+  // Color de la portada para teñir tarjetas y la cabecera compacta, como Spotify.
+  const coverColor = useDominantColor(current?.image);
+  const goTo = navigate
+    ? (view: View) => {
+        // En el teléfono el reproductor tapa la vista y se cierra; en PC es un panel lateral y se queda.
+        if (!window.matchMedia?.("(min-width: 1280px)")?.matches) onClose();
+        navigate(view);
+      }
+    : undefined;
+  const openArtist = goTo ? (id: string) => goTo({ type: "artist", id }) : undefined;
+
+  /* Cabecera compacta (como Spotify): al bajar hacia las tarjetas, arriba
+     quedan la canción, el play y una línea de progreso. Se activa cuando el
+     transporte sale por arriba del área con scroll. */
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const transportRef = useRef<HTMLDivElement | null>(null);
+  const [compact, setCompact] = useState(false);
+  const hasCurrent = Boolean(current);
+  useEffect(() => {
+    const root = scrollRef.current;
+    const target = transportRef.current;
+    if (!hasCurrent || !root || !target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        // En PC el transporte vive en la barra de abajo (aquí está oculto): sin cabecera compacta.
+        const hidden = entry.boundingClientRect.height === 0;
+        const above = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + 1;
+        setCompact(!hidden && !entry.isIntersecting && above);
+      },
+      { root, threshold: 0 },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasCurrent, blindDuel]);
 
   const { data: lyrics } = useSWR<LyricsResponse>(
     current?.spotifyId && !blindDuel ? `lyrics/${current.spotifyId}` : null,
@@ -454,6 +355,9 @@ export default function NowPlayingPanel({
       }
     }
   }
+  // La línea que suena, sobre la portada (como la letra sobre el video de Spotify).
+  const currentLine = activeLineIdx >= 0 ? (displayLines[activeLineIdx]?.words ?? "").trim() : "";
+  const mainArtist = current?.artists[0] ?? null;
 
   if (blindDuel && current) {
     return (
@@ -527,7 +431,41 @@ export default function NowPlayingPanel({
       {!current ? (
         <p className="px-6 py-10 text-center text-sm text-sub">Dale al play a cualquier canción y aquí verás la cola y la letra.</p>
       ) : (
-        <div className="flex-1 overflow-y-auto px-4 pb-6">
+        <div ref={scrollRef} data-np-scroll className="flex-1 overflow-y-auto px-4 pb-6">
+          {compact && (
+            <div className="sticky top-0 z-20 -mx-4 h-0">
+              <div
+                className="absolute inset-x-0 top-0 border-b border-white/5 bg-[#242424] shadow-[0_8px_24px_rgba(0,0,0,0.45)] animate-[fade-in_.18s_ease-out]"
+                style={{ backgroundColor: tintedCard(coverColor, 45) }}
+              >
+                <div className="flex items-center gap-3 px-4 py-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+                    aria-label="Volver arriba del reproductor"
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <Cover src={current.image} alt="" className="h-10 w-10 shrink-0" rounded="rounded-[4px]" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold">{current.title}</span>
+                      <span className="block truncate text-xs text-white/70">{artistLine(current)}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={p.toggle}
+                    aria-label={p.paused ? "Reproducir canción" : "Pausar canción"}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-black transition-transform active:scale-95"
+                  >
+                    {p.paused ? <Play className="h-5 w-5 translate-x-[1px] fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
+                  </button>
+                </div>
+                <div className="h-0.5 bg-white/15">
+                  <div className="h-full bg-white" style={{ width: `${seekRatio * 100}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
           <div
             className="relative mb-4 mt-2 touch-pan-y select-none"
             {...coverGestures.bind}
@@ -535,7 +473,18 @@ export default function NowPlayingPanel({
               ? { transform: `translate(${coverGestures.offset.x}px, ${coverGestures.offset.y}px)`, opacity: 1 - Math.min(0.5, Math.abs(coverGestures.offset.x) / 400) }
               : { transition: "transform .2s ease-out" }}
           >
-            <Cover src={current.image} alt={current.title} className="mx-auto aspect-square w-[min(78vw,340px)] shadow-[0_20px_50px_rgba(0,0,0,0.6)] xl:w-full" rounded="rounded-lg" />
+            <div className="relative mx-auto w-[min(78vw,340px)] xl:w-full">
+              <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-[0_20px_50px_rgba(0,0,0,0.6)]" rounded="rounded-lg" />
+              {currentLine && (
+                <p
+                  key={activeLineIdx}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 line-clamp-3 rounded-b-lg bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pb-3 pt-10 text-center text-[15px] font-extrabold leading-snug text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.6)] animate-[fade-in_.25s_ease-out]"
+                >
+                  {currentLine}
+                </p>
+              )}
+            </div>
             {heartBurst > 0 && (
               <span key={heartBurst} className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
                 <Heart className="h-24 w-24 fill-green text-green drop-shadow-[0_6px_20px_rgba(0,0,0,0.6)] animate-[heart-burst_.8s_ease-out_forwards]" />
@@ -750,7 +699,7 @@ export default function NowPlayingPanel({
             </section>
           )}
           {/* Transporte completo en móvil (en escritorio vive en la barra) */}
-          <div className="mb-4 xl:hidden">
+          <div ref={transportRef} className="mb-4 xl:hidden">
             <div className="mb-1 flex items-center gap-2">
               <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-sub">
                 {msToTime(positionMs)}
@@ -866,20 +815,6 @@ export default function NowPlayingPanel({
               <Radio className="h-4 w-4" />
               Radio de canción
             </button>
-            {lines.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowLyrics((v) => !v)}
-                className={`flex items-center justify-center gap-1.5 rounded-full border px-3.5 py-2.5 text-xs font-bold transition-colors ${
-                  showLyrics
-                    ? "border-green bg-green text-black"
-                    : "border-line text-white hover:border-white"
-                }`}
-              >
-                <Mic2 className="h-4 w-4" />
-                Letra
-              </button>
-            )}
             <SleepButton />
             <button
               type="button"
@@ -975,12 +910,13 @@ export default function NowPlayingPanel({
             </section>
           )}
 
-          {showLyrics && lines.length > 0 && (
-            <LyricsBox
-              key={current?.key ?? "lyrics"}
+          {/* Tarjetas como en Spotify: letra, artista, créditos y «Explora». */}
+          {lines.length > 0 && (
+            <LyricsPreviewCard
               lines={displayLines}
               activeLineIdx={activeLineIdx}
               synced={lyrics?.synced ?? false}
+              color={coverColor}
               onSeek={(ms) => p.seek(ms)}
               onExpand={() => setShowKaraoke(true)}
               lang={lyricsLang}
@@ -1002,6 +938,33 @@ export default function NowPlayingPanel({
               lang={lyricsLang}
               onToggleLang={() => void toggleLyricsLang()}
               transProgress={transProgress}
+            />
+          )}
+
+          {online && mainArtist?.id && (
+            <ArtistAboutCard key={mainArtist.id} artistId={mainArtist.id} fallbackName={mainArtist.name} onOpenArtist={openArtist} />
+          )}
+          {online && (
+            <CreditsCard
+              key={`credits-${current.key}`}
+              track={current}
+              onShowAll={() => setCreditsFor(current)}
+              onOpenArtist={openArtist}
+            />
+          )}
+          {online && (
+            <ExploreCard
+              key={`explore-${current.key}`}
+              track={current}
+              artistId={mainArtist?.id ?? null}
+              artistName={mainArtist?.name || artistLine(current)}
+              onOpenArtist={openArtist}
+              onSongRadio={() => void p.startRadio()}
+              onArtistRadio={(tracks, contextId) => {
+                // Igual que «Radio» en la página del artista: sus canciones y luego la radio.
+                p.play(tracks, 0, contextId);
+                window.setTimeout(() => void p.startRadio(contextId), 1500);
+              }}
             />
           )}
 
@@ -1100,6 +1063,13 @@ export default function NowPlayingPanel({
             </div>
           )}
         </div>
+      )}
+      {creditsFor && (
+        <CreditsSheet
+          track={creditsFor}
+          onClose={() => setCreditsFor(null)}
+          navigate={goTo ? (view) => { setCreditsFor(null); goTo(view); } : undefined}
+        />
       )}
       {sheetOpen && current && (
         <TrackSheet

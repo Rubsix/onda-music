@@ -11,7 +11,12 @@ describe("pulido y extras", () => {
   it("la playlist local permite cambiar y quitar la portada", () => {
     const view = readFileSync("src/components/views/PlaylistView.tsx", "utf8");
     expect(view).toContain("fileToCoverDataUrl(file)");
-    expect(view).toContain("Cambiar portada");
+    // El cambio de portada vive en la hoja «Nombre y datos».
+    expect(view).toContain("onPickCover={isLocal && !isManagedDaily ? pickCover : undefined}");
+    expect(view).toContain("? removeCover : undefined");
+    const details = readFileSync("src/components/PlaylistDetailsSheet.tsx", "utf8");
+    expect(details).toContain("Cambiar portada");
+    expect(details).toContain("Quitar portada propia");
   });
 
   it("la barra lateral de escritorio muestra fijados y carpetas", () => {

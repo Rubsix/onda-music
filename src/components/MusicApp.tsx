@@ -48,6 +48,7 @@ import { captureTasteTwinLink } from "@/components/TasteTwinPanel";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { SpotifyLogo } from "@/components/Login";
 import { useWebDesktop } from "@/lib/surface";
+import { usePageTitle } from "@/lib/page-title";
 import dynamic from "@/lib/lazy-view"; // shell Vite: sin runtime Next
 import JamManager from "@/components/Jam";
 import { CreditsHost } from "@/components/CreditsSheet";
@@ -462,6 +463,8 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   }, []);
   const [djInitialPrompt, setDjInitialPrompt] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  // Título de la playlist en la barra de arriba al bajar por ella (como Spotify).
+  const pageTitle = usePageTitle();
   const scrollRef = useRef<HTMLDivElement>(null);
   const player = usePlayer();
   const playerRef = useRef(player);
@@ -931,7 +934,10 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
           <PullToRefresh scrollRef={scrollRef} />
           {/* Barra superior (app y web estrecha; la web de escritorio usa la barra global) */}
           {!webDesktop && (
-          <div className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors ${scrolled ? "bg-panel/95 backdrop-blur-xl" : ""}`}>
+          <div
+            className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors ${scrolled || pageTitle ? "bg-panel/95 backdrop-blur-xl" : ""}`}
+            style={pageTitle?.color && view.type !== "search" ? { backgroundColor: `color-mix(in srgb, ${pageTitle.color} 45%, #121212)` } : undefined}
+          >
             <div className="hidden items-center gap-2 md:flex">
               <button type="button" aria-label="Atrás" onClick={() => go(-1)} disabled={index === 0} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 disabled:opacity-40">
                 <ChevronLeft className="h-5 w-5" />
@@ -968,6 +974,10 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                   </div>
                 </div>
               </>
+            ) : pageTitle ? (
+              <p className="min-w-0 flex-1 truncate text-base font-extrabold animate-[fade-in_.18s_ease-out]" aria-hidden="true">
+                {pageTitle.title}
+              </p>
             ) : (
               <SpotifyLogo className="h-7 w-7 text-green md:hidden" />
             )}

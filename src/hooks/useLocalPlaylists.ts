@@ -915,6 +915,33 @@ export function useLocalPlaylists() {
     }
   };
 
+  /** Quita varias canciones de una vez (modo Seleccionar): un solo guardado y un DELETE por cada 100. */
+  const removeTracksFromPlaylist = async (playlistId: string, trackKeys: readonly string[]): Promise<Track[]> => {
+    hydrate();
+    const pl = playlistsMap.get(playlistId);
+    if (!pl || trackKeys.length === 0) return [];
+    const drop = new Set(trackKeys);
+    const removed = pl.tracks.filter((t) => drop.has(t.key));
+    if (removed.length === 0) return [];
+    pl.tracks = pl.tracks.filter((t) => !drop.has(t.key));
+    playlistsMap.set(playlistId, { ...pl });
+    persist();
+    emit();
+    void mutate(`playlist-local-${playlistId}`);
+
+    const remoteId = pl.spotifyId ?? (playlistId.startsWith("spotify:playlist:") ? playlistId.replace(/^spotify:playlist:/, "") : null);
+    const uris = Array.from(new Set(removed.map((t) => t.uri).filter((u): u is string => Boolean(u))));
+    if (remoteId && uris.length > 0) {
+      for (let i = 0; i < uris.length; i += 100) {
+        await sp(`playlists/${remoteId}/items`, {
+          method: "DELETE",
+          body: JSON.stringify({ items: uris.slice(i, i + 100).map((uri) => ({ uri })) }),
+        }).catch(() => null);
+      }
+    }
+    return removed;
+  };
+
   /** Reordena las canciones (drag & drop): solo acepta permutaciones, nunca perdidas. */
   const setPlaylistTrackOrder = async (id: string, next: Track[]) => {
     hydrate();
@@ -939,6 +966,7 @@ export function useLocalPlaylists() {
     addTrackToPlaylist,
     addTracksToPlaylist,
     removeTrackFromPlaylist,
+    removeTracksFromPlaylist,
     setPlaylistTrackOrder,
   };
 }

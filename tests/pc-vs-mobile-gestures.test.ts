@@ -28,6 +28,7 @@ describe("gestos del teléfono no se activan con el mouse en PC", () => {
   });
 
   it("mantener pulsada una canción es solo táctil (en PC se usa el clic derecho)", () => {
-    expect(read("src/components/ui.tsx")).toContain('if (!onLongPress || e.pointerType === "mouse") return;');
+    // En el modo «Editar» tampoco: ahí el dedo arrastra con ≡.
+    expect(read("src/components/ui.tsx")).toContain('if (!onLongPress || editMode || e.pointerType === "mouse") return;');
   });
 });

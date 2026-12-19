@@ -19,12 +19,46 @@ describe("vista de playlist estilo Spotify", () => {
     expect(view).not.toContain("<DetailHeader");
   });
 
-  it("píldoras: Agregar, Nombre y datos y las acciones existentes", () => {
-    expect(view).toContain("<Plus className=\"h-4 w-4\" /> Agregar");
-    expect(view).toContain("Nombre y datos");
+  it("píldoras: Agregar, Editar, Nombre y datos, Ordenar, Seleccionar y las acciones existentes", () => {
+    expect(view).toContain('<CollectionChip icon={Plus} label="Agregar"');
+    expect(view).toContain('label={editMode ? "Listo" : "Editar"}');
+    expect(view).toContain('label="Nombre y datos"');
+    expect(view).toContain('label="Seleccionar"');
+    expect(view).toContain("<SortSheet");
+    expect(view).toContain("playlistSortChoices(");
+    expect(view).not.toContain("<SortSelect");
     expect(view).toContain("Invitar colaboradores");
     expect(view).toContain("Sincronizar con Spotify");
     expect(view).toContain('<PlaylistModeBar tracks={modeBarTracks} contextId={id}');
+  });
+
+  it("aleatorio junto al play y compartir junto a la descarga", () => {
+    expect(view).toContain("<ShuffleToggle tracks={modeBarTracks} contextId={id}");
+    expect(view).toContain('aria-label="Compartir playlist"');
+    expect(view).toContain("<h1\n                ref={titleRef}");
+  });
+
+  it("«Editar»: ⊖ para quitar y ≡ para ordenar, cada cambio al momento", () => {
+    expect(view).toContain("editMode={editMode}");
+    expect(view).toContain("(editMode || webDesktop) ? setManualOrder : undefined");
+    expect(view).toContain("Cada cambio se guarda al momento.");
+  });
+
+  it("«Nombre y datos» abre la hoja con portada, nombre, descripción y eliminar", () => {
+    expect(view).toContain("<PlaylistDetailsSheet");
+    expect(view).toContain("onSave={() => void handleSaveEdit()}");
+    const details = readFileSync("src/components/PlaylistDetailsSheet.tsx", "utf8");
+    for (const text of ["Cancelar", "Guardar", "Cambiar portada", "Eliminar playlist", "Descripción"]) {
+      expect(details).toContain(text);
+    }
+  });
+
+  it("«Seleccionar»: agregar a otra playlist, a la fila o quitar de esta", () => {
+    expect(view).toContain("<SelectionBar");
+    expect(view).toContain('label: "Agregar a playlist"');
+    expect(view).toContain('label: "Agregar a la fila"');
+    expect(view).toContain('ariaLabel: "Quitar de esta playlist"');
+    expect(view).toContain("removeTracksFromPlaylist(");
   });
 
   it("el «⋮» abre PlaylistSheet con las opciones reales de ONDA", () => {

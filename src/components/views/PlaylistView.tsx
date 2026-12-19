@@ -3,13 +3,13 @@
 import { setAutoDownload, useAutoDownloads } from "@/lib/auto-download";
 import { GENRE_CHIPS_MIN_TRACKS, useGenreChips } from "@/hooks/useGenreChips";
 import { genreLabel } from "@/lib/artist-genres";
-import { AlertCircle, AudioWaveform, Check, CloudUpload, Edit3, Link2, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { AlertCircle, ArrowUpDown, AudioWaveform, CloudUpload, Edit3, Link2, ListChecks, ListOrdered, Loader2, Lock, MoreVertical, Plus, RefreshCw, Search, Share2, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { enhanceCount, enhanceInterleave, setEnhanced, useEnhanced } from "@/lib/playlist-enhance";
 import { fetchPlaylistRecommendations } from "@/lib/playlist-recommendations";
 import PlaylistMixPanel, { usePlaylistMixEnabled } from "@/components/PlaylistMixPanel";
 import PlaylistRecommendations from "@/components/PlaylistRecommendations";
 import { isTasteExcluded, playableQueue, setTasteExcluded, useListeningControls } from "@/lib/listening-controls";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { usePlayer } from "@/hooks/player";
 import { useDominantColor } from "@/hooks/useDominantColor";
@@ -24,7 +24,20 @@ import { ApiError, setQueryParam, sp, spAllFastStreaming } from "@/lib/api";
 import { invalidateSpFast, refreshSpFast, transformSpFast, useSpAllFast } from "@/lib/use-sp-fast";
 import AddSongsScreen from "@/components/AddSongsScreen";
 import { DownloadButton } from "@/components/DownloadButton";
-import PlaylistSheet, { type PlaylistSheetAction } from "@/components/PlaylistSheet";
+import PlaylistSheet, { sharePlaylist, type PlaylistSheetAction } from "@/components/PlaylistSheet";
+import PlaylistDetailsSheet from "@/components/PlaylistDetailsSheet";
+import AddTracksSheet from "@/components/AddTracksSheet";
+import {
+  CollectionChip,
+  FilterBar,
+  SelectionBar,
+  ShuffleToggle,
+  SortSheet,
+  playlistSortChoices,
+  sortChoiceLabel,
+} from "@/components/CollectionControls";
+import { useCollapsingTitle } from "@/lib/page-title";
+import { useWebDesktop } from "@/lib/surface";
 import SnakeGame from "@/components/SnakeGame";
 import { fileToCoverDataUrl } from "@/lib/cover-image";
 import { queueDownloads } from "@/lib/downloads";
@@ -45,13 +58,14 @@ import {
   HeaderSkeleton,
   PlayButton,
   PlaylistModeBar,
-  SortSelect,
   TableSkeleton,
   TrackTable,
   sortTracks,
-  trackSortOptions,
   type TrackSortBy,
 } from "@/components/ui";
+
+type ListMode = "browse" | "edit" | "select";
+const NO_KEYS: ReadonlySet<string> = new Set();
 
 interface Entry {
   added_at?: string;
@@ -134,7 +148,8 @@ export default function PlaylistView({
 }) {
   const player = usePlayer();
   const isLocal = id.startsWith("local_pl_");
-  const { updatePlaylist, deletePlaylist, addTrackToPlaylist, removeTrackFromPlaylist, setPlaylistTrackOrder, syncPlaylistToSpotify } = useLocalPlaylists();
+  const { updatePlaylist, deletePlaylist, addTrackToPlaylist, addTracksToPlaylist, removeTrackFromPlaylist, removeTracksFromPlaylist, setPlaylistTrackOrder, syncPlaylistToSpotify } = useLocalPlaylists();
+  const webDesktop = useWebDesktop();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [creatingInvite, setCreatingInvite] = useState(false);
@@ -243,6 +258,25 @@ export default function PlaylistView({
   const hasYouTubeOnlyTracks = tracks.some(isYouTubeOnlyTrack);
   const sourceCounts = useMemo(() => countPlaylistTrackSources(tracks), [tracks]);
   const isCtx = player.contextId === id;
+  /* Modos de la lista, como en Spotify: «Editar» (⊖ quita, ≡ ordena) y
+     «Seleccionar» (casillas + barra con acciones para varias a la vez). */
+  const [listModeState, setListModeState] = useState<{ id: string; mode: ListMode; keys: ReadonlySet<string> }>(
+    () => ({ id, mode: "browse", keys: NO_KEYS }),
+  );
+  const listMode: ListMode = listModeState.id === id ? listModeState.mode : "browse";
+  const selectedKeys = listModeState.id === id ? listModeState.keys : NO_KEYS;
+  const editMode = listMode === "edit";
+  const selecting = listMode === "select";
+  const setListMode = (mode: ListMode, keys: ReadonlySet<string> = NO_KEYS) => setListModeState({ id, mode, keys });
+  const toggleSelected = (key: string) =>
+    setListModeState((previous) => {
+      const keys = new Set(previous.id === id ? previous.keys : NO_KEYS);
+      if (keys.has(key)) keys.delete(key);
+      else keys.add(key);
+      return { id, mode: "select", keys };
+    });
+  // Con un modo aleatorio activo la tabla muestra la cola viva; al editar, el orden real.
+  const showingQueue = !editMode && isCtx && player.shuffleMode !== "off" && player.queue.length > 0;
   const query = filter.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   // Cuando hay un modo aleatorio/inteligente/temático activo en esta playlist,
   // mostramos la cola viva en la tabla sin crear ninguna playlist aparte.
@@ -253,15 +287,14 @@ export default function PlaylistView({
   const genreChipsEnabled = tracks.length >= GENRE_CHIPS_MIN_TRACKS;
   const { chips: genreChips, genresByTrack } = useGenreChips(tracks, genreFilter, genreChipsEnabled);
   const displayedTracks: Track[] = useMemo(() => {
-    const base =
-      isCtx && player.shuffleMode !== "off" && player.queue.length > 0 ? player.queue : tracks;
+    const base = showingQueue ? player.queue : tracks;
 
     const bySource = filterPlaylistTracksBySource(base, sourceFilter);
     const byQuery = query ? bySource.filter((t) => matchesPlaybackFilter(t, query)) : bySource;
     if (!genreFilter) return byQuery;
     const byKey = new Map(tracks.map((t) => [t.key, genresByTrack.get(t) ?? []]));
     return byQuery.filter((t) => (byKey.get(t.key) ?? []).includes(genreFilter));
-  }, [isCtx, player.shuffleMode, player.queue, tracks, query, sourceFilter, genreFilter, genresByTrack]);
+  }, [showingQueue, player.queue, tracks, query, sourceFilter, genreFilter, genresByTrack]);
   const shownCount = filter || sourceFilter !== "all" || genreFilter ? displayedTracks.length : tracks.length;
 
   // Orden visual por parámetros predefinidos. NO destructivo: no toca el
@@ -271,16 +304,21 @@ export default function PlaylistView({
   // Reordenar con arrastre: solo con el orden real visible (sin filtro, sin
   // cola barajada y sin orden aplicado). En remoto, Spotify decide el permiso
   // al confirmar (403 = revertir).
-  const showingQueue = isCtx && player.shuffleMode !== "off" && player.queue.length > 0;
   const canReorder = !isManagedDaily && !filter && !genreFilter && sourceFilter === "all" && !showingQueue && sortBy === "original";
   const addedAtByTrack = useMemo(() => {
     const m = new Map<Track, string | null | undefined>();
     if (!isLocal) tracks.forEach((t, idx) => m.set(t, remoteAddedAts[idx]));
     return m;
   }, [tracks, isLocal, remoteAddedAts]);
+  // «Agregados recientemente»: fecha real en Spotify; en las de ONDA, el orden en que se agregaron.
+  const localOrder = useMemo(() => new Map(tracks.map((t, index) => [t.key, index])), [tracks]);
+  const dateOf = useCallback(
+    (t: Track) => (isLocal ? localOrder.get(t.key) ?? -1 : Date.parse(addedAtByTrack.get(t) ?? "") || 0),
+    [isLocal, localOrder, addedAtByTrack],
+  );
   const sortedTracks = useMemo(
-    () => sortTracks(displayedTracks, sortBy, (t) => Date.parse(addedAtByTrack.get(t) ?? "") || 0),
-    [displayedTracks, sortBy, addedAtByTrack],
+    () => sortTracks(displayedTracks, sortBy, dateOf),
+    [displayedTracks, sortBy, dateOf],
   );
 
   /* Base de los modos: el orden REAL de la playlist con el mismo filtro y orden
@@ -292,12 +330,8 @@ export default function PlaylistView({
     if (!query && sourceFilter === "all" && sortBy === "original" && manualOrder) return manualOrder;
     const bySource = filterPlaylistTracksBySource(tracks, sourceFilter);
     const filtered = query ? bySource.filter((t) => matchesPlaybackFilter(t, query)) : bySource;
-    return sortTracks(
-      filtered,
-      sortBy,
-      (t) => Date.parse(addedAtByTrack.get(t) ?? "") || 0,
-    );
-  }, [tracks, query, sourceFilter, sortBy, manualOrder, addedAtByTrack]);
+    return sortTracks(filtered, sortBy, dateOf);
+  }, [tracks, query, sourceFilter, sortBy, manualOrder, dateOf]);
   const tableTracks = sortBy === "original" && canReorder ? (manualOrder ?? displayedTracks) : sortedTracks;
 
   // addedAts alineados con lo visible (las fechas viajan con su cancion al
@@ -308,7 +342,8 @@ export default function PlaylistView({
       : manualOrder || sortBy !== "original"
         ? tableTracks.map((t) => addedAtByTrack.get(t))
         : remoteAddedAts;
-  const sortOptions = trackSortOptions(!isLocal && !showingQueue);
+  const sortChoices = playlistSortChoices(!showingQueue);
+  const sortLabel = sortChoiceLabel(sortChoices, sortBy);
   const total = displayedTracks.reduce((a, t) => a + t.durationMs, 0);
   const restricted = !isLocal && (loaded?.restricted === true || (itemsDone && remoteTracks.length === 0 && playlistCount(meta ?? ({} as SpPlaylist)) > 0));
 
@@ -560,7 +595,7 @@ export default function PlaylistView({
   const enhanceDismissed = useRef(new Set<string>());
   const autoDownloadOn = useAutoDownloads().includes(id);
   const canEnhance = !isManagedDaily && (isLocal || Boolean(meta)) && tracks.length > 0 && (isLocal || itemsDone);
-  const enhanceActive = enhanced && canEnhance && !mixView && !filter && !genreFilter && sourceFilter === "all" && !showingQueue && sortBy === "original";
+  const enhanceActive = enhanced && canEnhance && !mixView && !filter && !genreFilter && sourceFilter === "all" && !showingQueue && sortBy === "original" && listMode === "browse";
   useEffect(() => {
     if (!enhanced || !canEnhance) { setEnhanceTracks([]); return; }
     let cancelled = false;
@@ -601,6 +636,106 @@ export default function PlaylistView({
   const dismissEnhanced = (t: Track) => {
     enhanceDismissed.current.add(t.key);
     setEnhanceTracks((list) => list.filter((x) => x.key !== t.key));
+  };
+
+  /* ---------------- Editar / Seleccionar / Filtrar / Ordenar ---------------- */
+  const [filterOpenFor, setFilterOpenFor] = useState<string | null>(null);
+  const filterOpen = filterOpenFor === id;
+  const [sortOpen, setSortOpen] = useState(false);
+  const [addSelectedOpen, setAddSelectedOpen] = useState(false);
+  // Al bajar, el título pasa a la barra de arriba (como Spotify).
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  useCollapsingTitle(titleRef, isLocal || meta ? playlistTitle : "", color);
+  const startEditing = () => {
+    // Para quitar y ordenar se ve el orden real: sin búsqueda, filtros ni orden aplicado.
+    setFilter("");
+    setGenreFilter(null);
+    setSourceFilter("all");
+    setSortBy("original");
+    setManualOrder(null);
+    setMixViewId(null);
+    setFilterOpenFor(null);
+    setListMode("edit");
+  };
+  const toggleSelecting = () => {
+    if (selecting) {
+      setListMode("browse");
+      return;
+    }
+    setFilterOpenFor(null);
+    setListMode("select");
+  };
+  const tableList = enhanceActive ? enhancedTable : tableTracks;
+  const selectedTracks = useMemo(
+    () => (selectedKeys.size ? tableList.filter((t) => selectedKeys.has(t.key)) : []),
+    [tableList, selectedKeys],
+  );
+  const allSelected = tableList.length > 0 && selectedTracks.length >= tableList.length;
+  const toggleAll = () => setListMode("select", allSelected ? NO_KEYS : new Set(tableList.map((t) => t.key)));
+  const queueSelected = () => {
+    if (!selectedTracks.length) return;
+    player.addTracksToQueue(selectedTracks);
+    toast(selectedTracks.length === 1 ? "Se agregó a la fila" : `Se agregaron ${selectedTracks.length} a la fila`);
+    setListMode("browse");
+  };
+  const removeSelected = async () => {
+    const list = selectedTracks;
+    if (!list.length) return;
+    setListMode("browse");
+    if (isLocal) {
+      const removed = await removeTracksFromPlaylist(id, list.map((t) => t.key));
+      if (removed.length) {
+        toast(
+          removed.length === 1 ? `«${removed[0]!.title}» quitada de la playlist` : `${removed.length} canciones quitadas de la playlist`,
+          { action: { label: "Deshacer", fn: () => void addTracksToPlaylist(id, removed).catch(() => undefined) } },
+        );
+      }
+      return;
+    }
+    const uris = Array.from(new Set(list.map((t) => t.uri).filter((u): u is string => Boolean(u))));
+    if (!uris.length) return;
+    setRemoveError(null);
+    const drop = new Set(list.map((t) => t.key));
+    transformSpFast<Entry>(itemsKey, (entries) =>
+      entries.filter((e) => !isTrackEntry(e) || !drop.has(toTrack((e.item ?? e.track)!).key)),
+    );
+    try {
+      for (let i = 0; i < uris.length; i += 100) {
+        await sp(`playlists/${id}/items`, {
+          method: "DELETE",
+          body: JSON.stringify({ items: uris.slice(i, i + 100).map((uri) => ({ uri })) }),
+        });
+      }
+      toast(uris.length === 1 ? "Canción quitada de la playlist" : `${uris.length} canciones quitadas de la playlist`, {
+        action: {
+          label: "Deshacer",
+          fn: () =>
+            void (async () => {
+              for (let i = 0; i < uris.length; i += 100) {
+                await sp(`playlists/${id}/items`, { method: "POST", body: JSON.stringify({ uris: uris.slice(i, i + 100) }) });
+              }
+              refreshSpFast(itemsKey);
+            })().catch(() => toast("No se pudieron volver a agregar.")),
+        },
+      });
+    } catch (e) {
+      const status = (e as ApiError).status;
+      invalidateSpFast(itemsKey);
+      setRemoveError(
+        status === 403
+          ? "Spotify no permite quitar canciones de esta playlist (solo las tuyas o colaborativas)."
+          : `No se pudieron quitar de Spotify: ${(e as Error).message || "inténtalo de nuevo."}`,
+      );
+    }
+  };
+  const pickCover = (file: File) => {
+    void fileToCoverDataUrl(file)
+      .then((cover) => updatePlaylist(id, { image: cover }))
+      .then(() => toast(localData?.spotifyId ? "Portada cambiada en ONDA (Spotify conserva la suya)." : "Portada cambiada."))
+      .catch((error: unknown) => toast(error instanceof Error ? error.message : "No se pudo cambiar la portada."));
+  };
+  const removeCover = () => {
+    void updatePlaylist(id, { image: localData?.tracks.find((t) => t.image)?.image ?? null }).then(() => toast("Portada personalizada quitada."));
   };
 
   const removeTrackHere = async (t: Track) => {
@@ -712,15 +847,15 @@ export default function PlaylistView({
         <div className="px-4 pb-6 pt-14 md:px-6"><HeaderSkeleton /></div>
       ) : (
         <div
-          /* Teléfono: diseño de la app de Spotify (búsqueda arriba, portada centrada).
-             PC (md+): diseño de Spotify web — portada a la izquierda y título enorme,
-             play primero y la búsqueda/orden debajo. Mismo DOM, reordenado con `order`. */
+          /* Teléfono: diseño de la app de Spotify adaptado a ONDA (búsqueda arriba,
+             portada centrada, acciones y píldoras). PC (md+): portada a la izquierda
+             y título enorme, play primero. Mismo DOM, reordenado con `order`. */
           className="flex flex-col px-4 pb-1 pt-4 md:px-6 md:pt-10"
           style={{ background: `linear-gradient(180deg, ${color ?? "#535353"} 0%, rgba(18,18,18,0) 140%)` }}
         >
           {/* Fila superior: búsqueda en la playlist (ancha y legible) + menú «⋮» */}
           <div className="order-1 flex items-center gap-2 md:order-4 md:mt-5">
-            {tracks.length > 0 && (
+            {tracks.length > 0 && !editMode && (
               <label
                 className="group flex h-12 min-w-0 flex-1 cursor-text items-center gap-3 rounded-xl border border-white/20 bg-black/45 px-4 shadow-[0_6px_20px_rgba(0,0,0,0.25)] backdrop-blur-md transition-colors focus-within:border-white/70 focus-within:bg-black/60 md:max-w-xl"
               >
@@ -758,172 +893,82 @@ export default function PlaylistView({
             </button>
           </div>
           {tracks.length > 0 && (
-            <div className="order-2 mt-2.5 flex items-center justify-between gap-3 md:order-5">
-              <p className="min-w-0 truncate text-xs font-medium text-white/75" aria-live="polite">
-                {filter || sourceFilter !== "all" || genreFilter
-                  ? `${displayedTracks.length} de ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`
-                  : ""}
-              </p>
-              <SortSelect
-                value={sortBy}
-                onChange={(v) => setSortBy(v as TrackSortBy)}
-                options={sortOptions}
-                ariaLabel="Ordenar playlist por"
+            <p className="order-2 mt-2 min-h-[1rem] min-w-0 truncate text-xs font-medium text-white/75 md:order-5" aria-live="polite">
+              {filter || sourceFilter !== "all" || genreFilter
+                ? `${displayedTracks.length} de ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`
+                : ""}
+            </p>
+          )}
+
+          {/* Portada: centrada en el teléfono, a la izquierda del título en PC. */}
+          <div className="order-4 md:order-1 md:flex md:items-end md:gap-6">
+            <div className="md:shrink-0">
+              <Cover
+                src={image}
+                alt={playlistTitle}
+                className="mx-auto mt-6 h-44 w-44 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:mx-0 md:mt-0 md:h-56 md:w-56 xl:h-60 xl:w-60"
+                rounded="rounded-[4px]"
               />
             </div>
-          )}
-
-          {genreChipsEnabled && genreChips.length > 1 && (
-            <div className="no-scrollbar order-3 -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:order-6 md:-mx-6 md:px-6" aria-label="Filtrar por género">
-              {genreChips.map((genre) => {
-                const active = genreFilter === genre;
-                return (
-                  <button
-                    key={genre}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setGenreFilter(active ? null : genre)}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-white/20"}`}
-                  >
-                    {genreLabel(genre)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Portada: centrada en el teléfono, a la izquierda del título en PC (como Spotify). */}
-          <div className="order-4 md:order-1 md:flex md:items-end md:gap-6">
-          <div className="md:shrink-0">
-          <Cover
-            src={image}
-            alt={playlistTitle}
-            className="mx-auto mt-6 h-44 w-44 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:mx-0 md:mt-0 md:h-56 md:w-56 xl:h-60 xl:w-60"
-            rounded="rounded-[4px]"
-          />
-          {editingTitle && isLocal && !isManagedDaily && (
-            <div className="mt-3 flex justify-center gap-2">
-              <label className="cursor-pointer rounded-full border border-white/30 px-4 py-1.5 text-xs font-bold hover:border-white">
-                Cambiar portada
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!file) return;
-                    void fileToCoverDataUrl(file)
-                      .then((cover) => updatePlaylist(id, { image: cover }))
-                      .then(() => toast(localData?.spotifyId ? "Portada cambiada en ONDA (Spotify conserva la suya)." : "Portada cambiada."))
-                      .catch((error: unknown) => toast(error instanceof Error ? error.message : "No se pudo cambiar la portada."));
-                  }}
-                />
-              </label>
-              {image?.startsWith("data:image/") && (
-                <button
-                  type="button"
-                  onClick={() => void updatePlaylist(id, { image: localData?.tracks.find((t) => t.image)?.image ?? null }).then(() => toast("Portada personalizada quitada."))}
-                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-sub hover:text-white"
-                >
-                  Quitar
-                </button>
-              )}
-            </div>
-          )}
-
-          </div>
-          <div className="min-w-0 md:flex-1 md:pb-1">
-          <p className="mt-6 text-xs font-medium text-white/70 md:mt-0 md:text-sm md:text-white">{playlistKind}</p>
-          <div className="mt-1">
-            {editingTitle ? (
-              <div className="flex flex-col gap-2">
-                <input
-                  autoFocus
-                  value={titleInput}
-                  onChange={(e) => setTitleInput(e.target.value)}
-                  placeholder="Nombre de la playlist"
-                  className="rounded-lg border border-white/30 bg-black/60 px-3 py-1.5 text-2xl font-black text-white outline-none focus:border-green md:text-4xl"
-                />
-                <input
-                  value={descInput}
-                  onChange={(e) => setDescInput(e.target.value)}
-                  placeholder="Descripción opcional…"
-                  className="rounded-lg border border-white/20 bg-black/50 px-3 py-1 text-xs text-white outline-none focus:border-green"
-                />
-                <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveEdit()}
-                    disabled={savingEdit}
-                    className="inline-flex items-center gap-1 rounded-full bg-green px-4 py-1 text-xs font-bold text-black hover:bg-green-hi disabled:opacity-60"
-                  >
-                    {savingEdit ? (
-                      "Guardando…"
-                    ) : (
-                      <>
-                        <Check className="h-3.5 w-3.5" /> Guardar
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingTitle(false)}
-                    className="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-sub hover:text-white"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-                {editError && <p className="text-xs font-medium text-red-300">{editError}</p>}
-              </div>
-            ) : (
-              <h1 className="break-words text-[28px] font-extrabold leading-tight tracking-tight md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]">
+            <div className="min-w-0 md:flex-1 md:pb-1">
+              <p className="mt-6 text-xs font-medium text-white/70 md:mt-0 md:text-sm md:text-white">{playlistKind}</p>
+              <h1
+                ref={titleRef}
+                className="mt-1 break-words text-[28px] font-extrabold leading-tight tracking-tight md:text-[clamp(2.5rem,5.5vw,5.75rem)] md:font-black md:leading-[1.05]"
+              >
                 {playlistTitle}
               </h1>
-            )}
-          </div>
-          <div className="mt-1.5 text-sm text-sub">
-              {playlistDesc && !editingTitle && (
-                <p className="mb-2 line-clamp-2 max-w-2xl whitespace-pre-wrap text-sub">{playlistDesc}</p>
-              )}
-              <b className="text-white">{playlistOwner}</b>
-              {` · ${shownCount} ${shownCount === 1 ? "canción" : "canciones"}`}
-              {total > 0 && `, ${humanDuration(total)}`}
-              {isLocal && hasYouTubeOnlyTracks && (
-                <span className="mt-2 block text-xs text-amber-200">
-                  Incluye canciones de YouTube; esta playlist se guarda solo en ONDA y no se sincroniza con Spotify.
-                </span>
-              )}
-              {isLocal && !localData?.spotifyId && !isManagedDaily && !hasYouTubeOnlyTracks && (
-                <span className="mt-2 block text-xs text-amber-200">Playlist local — aún no está sincronizada con Spotify.</span>
-              )}
-              {isManagedDaily && (
-                <span className="mt-2 block text-xs text-sub">Se renueva a diario al abrir ONDA. No modifica Spotify.</span>
-              )}
-              {localData?.autoRefresh?.intervalDays != null && (
-                <span className="mt-2 block text-xs text-sub">
-                  DJ Livi la actualiza cada {localData.autoRefresh.intervalDays} {localData.autoRefresh.intervalDays === 1 ? "día" : "días"} al abrir ONDA en este navegador.
-                </span>
-              )}
-              {localData?.autoRefresh?.lastError && (
-                <span className="mt-1 block text-xs text-amber-200">No se pudo actualizar automáticamente: {localData.autoRefresh.lastError}</span>
-              )}
-              {localData?.spotifySyncError && (
-                <span className="mt-1 block text-xs text-amber-200">{localData.spotifySyncError}</span>
-              )}
-              {syncMessage && <span className="mt-1 block text-xs text-green-hi">{syncMessage}</span>}
-          </div>
-          </div>
+              <div className="mt-1.5 text-sm text-sub">
+                {playlistDesc && (
+                  <p className="mb-2 line-clamp-2 max-w-2xl whitespace-pre-wrap text-sub">{playlistDesc}</p>
+                )}
+                <b className="text-white">{playlistOwner}</b>
+                {` · ${shownCount} ${shownCount === 1 ? "canción" : "canciones"}`}
+                {total > 0 && `, ${humanDuration(total)}`}
+                {isLocal && hasYouTubeOnlyTracks && (
+                  <span className="mt-2 block text-xs text-amber-200">
+                    Incluye canciones de YouTube; esta playlist se guarda solo en ONDA y no se sincroniza con Spotify.
+                  </span>
+                )}
+                {isLocal && !localData?.spotifyId && !isManagedDaily && !hasYouTubeOnlyTracks && (
+                  <span className="mt-2 block text-xs text-amber-200">Playlist local — aún no está sincronizada con Spotify.</span>
+                )}
+                {isManagedDaily && (
+                  <span className="mt-2 block text-xs text-sub">Se renueva a diario al abrir ONDA. No modifica Spotify.</span>
+                )}
+                {localData?.autoRefresh?.intervalDays != null && (
+                  <span className="mt-2 block text-xs text-sub">
+                    DJ Livi la actualiza cada {localData.autoRefresh.intervalDays} {localData.autoRefresh.intervalDays === 1 ? "día" : "días"} al abrir ONDA en este navegador.
+                  </span>
+                )}
+                {localData?.autoRefresh?.lastError && (
+                  <span className="mt-1 block text-xs text-amber-200">No se pudo actualizar automáticamente: {localData.autoRefresh.lastError}</span>
+                )}
+                {localData?.spotifySyncError && (
+                  <span className="mt-1 block text-xs text-amber-200">{localData.spotifySyncError}</span>
+                )}
+                {syncMessage && <span className="mt-1 block text-xs text-green-hi">{syncMessage}</span>}
+              </div>
+            </div>
           </div>
 
           {tracks.length > 0 && (
             <>
-              {/* Acciones: teléfono — descarga a la izquierda y play a la derecha; PC — play primero, como Spotify web. */}
+              {/* Acciones: descarga y compartir a la izquierda; aleatorio y play a la derecha (en PC, play primero). */}
               <div className="order-5 mt-3 flex items-center justify-between gap-3 md:order-2 md:mt-6 md:flex-row-reverse md:justify-end md:gap-5">
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
                   {(isLocal || meta) && (
                     <DownloadButton tracks={tracks} playlist={{ id, name: playlistTitle, image }} compact />
                   )}
+                  <button
+                    type="button"
+                    onClick={() => sharePlaylist(playlistTitle, isLocal ? localData?.spotifyId ?? null : id)}
+                    aria-label="Compartir playlist"
+                    title="Compartir playlist"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white active:scale-90"
+                  >
+                    <Share2 className="h-5 w-5" />
+                  </button>
                   {isLocal && isAndroid() && (
                     <button
                       type="button"
@@ -938,7 +983,7 @@ export default function PlaylistView({
                       {autoDownloadOn ? "Auto ✓" : "Auto"}
                     </button>
                   )}
-                  {canEnhance && (
+                  {canEnhance && !editMode && (
                     <button
                       type="button"
                       onClick={toggleEnhance}
@@ -964,45 +1009,61 @@ export default function PlaylistView({
                     </button>
                   )}
                 </div>
-                <PlayButton
-                  className="h-14 w-14 shrink-0"
-                  playing={isCtx && !player.paused}
-                  onClick={() => (isCtx ? player.toggle() : playFrom(sortedTracks, 0))}
-                />
+                <div className="flex shrink-0 items-center gap-1 md:flex-row-reverse md:gap-4">
+                  <ShuffleToggle tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} />
+                  <PlayButton
+                    className="h-14 w-14 shrink-0"
+                    playing={isCtx && !player.paused}
+                    onClick={() => (isCtx ? player.toggle() : playFrom(sortedTracks, 0))}
+                  />
+                </div>
               </div>
 
-              {/* Píldoras deslizables: Agregar / Nombre y datos / colaboración */}
+              {/* Píldoras deslizables, como en Spotify: Agregar · Editar · Nombre y datos · Ordenar · Seleccionar · Filtrar */}
               <div className="no-scrollbar order-6 -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 md:order-3 md:-mx-6 md:px-6">
-                <button
-                  type="button"
-                  onClick={() => setMixViewId(mixView ? null : id)}
-                  aria-pressed={mixView}
-                  title="Transiciones entre canciones, al estilo DJ"
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors ${
-                    mixView ? "bg-white text-black" : mixEnabled ? "bg-gradient-to-r from-[#5b8def] to-[#b06ee8] text-white" : "bg-white/10 text-white hover:bg-white/20"
-                  }`}
-                >
-                  <AudioWaveform className="h-4 w-4" /> {mixView ? "Listo" : "Mix"}
-                </button>
-                {!isManagedDaily && (
+                {!isManagedDaily && !editMode && (
+                  <CollectionChip icon={Plus} label="Agregar" onClick={() => setAddSongsOpen(true)} />
+                )}
+                {canEditPlaylist && (
+                  <CollectionChip
+                    icon={ListOrdered}
+                    label={editMode ? "Listo" : "Editar"}
+                    pressed={editMode}
+                    title="Quitar canciones y cambiar su orden"
+                    onClick={() => (editMode ? setListMode("browse") : startEditing())}
+                  />
+                )}
+                {canEditPlaylist && !editMode && <CollectionChip icon={Edit3} label="Nombre y datos" onClick={openEdit} />}
+                {!editMode && (
+                  <CollectionChip
+                    icon={ArrowUpDown}
+                    label={sortLabel ? `Ordenar: ${sortLabel}` : "Ordenar"}
+                    onClick={() => setSortOpen(true)}
+                  />
+                )}
+                {!editMode && <CollectionChip icon={ListChecks} label="Seleccionar" pressed={selecting} onClick={toggleSelecting} />}
+                {genreChipsEnabled && !editMode && (
+                  <CollectionChip
+                    icon={SlidersHorizontal}
+                    label={genreFilter ? `Filtrar: ${genreLabel(genreFilter)}` : "Filtrar"}
+                    pressed={filterOpen || Boolean(genreFilter)}
+                    onClick={() => setFilterOpenFor(filterOpen ? null : id)}
+                  />
+                )}
+                {!editMode && (
                   <button
                     type="button"
-                    onClick={() => setAddSongsOpen(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-white/20"
+                    onClick={() => setMixViewId(mixView ? null : id)}
+                    aria-pressed={mixView}
+                    title="Transiciones entre canciones, al estilo DJ"
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors ${
+                      mixView ? "bg-white text-black" : mixEnabled ? "bg-gradient-to-r from-[#5b8def] to-[#b06ee8] text-white" : "bg-white/10 text-white hover:bg-white/20"
+                    }`}
                   >
-                    <Plus className="h-4 w-4" /> Agregar
+                    <AudioWaveform className="h-4 w-4" /> {mixView ? "Listo" : "Mix"}
                   </button>
                 )}
-                {canEditPlaylist && !editingTitle && (
-                  <button
-                    type="button"
-                    onClick={openEdit}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-white/20"
-                  >
-                    <Edit3 className="h-4 w-4" /> Nombre y datos
-                  </button>
-                )}
-                {((isLocal && localData?.collaborative && localData.spotifyId) || (!isLocal && meta?.collaborative)) && (
+                {!editMode && ((isLocal && localData?.collaborative && localData.spotifyId) || (!isLocal && meta?.collaborative)) && (
                   <button
                     type="button"
                     disabled={creatingInvite}
@@ -1014,7 +1075,7 @@ export default function PlaylistView({
                     {creatingInvite ? "Preparando…" : "Invitar colaboradores"}
                   </button>
                 )}
-                {isLocal && !isManagedDaily && !localData?.spotifyId && !hasYouTubeOnlyTracks && (
+                {!editMode && isLocal && !isManagedDaily && !localData?.spotifyId && !hasYouTubeOnlyTracks && (
                   <button
                     type="button"
                     disabled={syncing}
@@ -1026,7 +1087,7 @@ export default function PlaylistView({
                     {syncing ? "Sincronizando…" : "Sincronizar con Spotify"}
                   </button>
                 )}
-                {isLocal && (
+                {!editMode && isLocal && (
                   <label className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-white/10 px-3 text-xs font-semibold text-sub">
                     <span className="sr-only">Filtrar canciones por fuente</span>
                     <select
@@ -1046,9 +1107,15 @@ export default function PlaylistView({
                 )}
               </div>
 
-              <div className="order-7 mt-2 pb-3">
-                <PlaylistModeBar tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} />
-              </div>
+              {editMode ? (
+                <p className="order-7 mt-3 rounded-xl bg-black/30 px-3.5 py-2.5 text-xs leading-relaxed text-white/80">
+                  Toca ⊖ para quitar una canción y arrastra ≡ para cambiar su lugar. Cada cambio se guarda al momento.
+                </p>
+              ) : (
+                <div className="order-7 mt-2 pb-3">
+                  <PlaylistModeBar tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} />
+                </div>
+              )}
             </>
           )}
         </div>
@@ -1100,6 +1167,51 @@ export default function PlaylistView({
         />
       )}
 
+      {editingTitle && (
+        <PlaylistDetailsSheet
+          name={titleInput}
+          description={descInput}
+          onNameChange={setTitleInput}
+          onDescriptionChange={setDescInput}
+          image={image}
+          onPickCover={isLocal && !isManagedDaily ? pickCover : undefined}
+          onRemoveCover={isLocal && !isManagedDaily && image?.startsWith("data:image/") ? removeCover : undefined}
+          saving={savingEdit}
+          error={editError}
+          note={
+            !isLocal
+              ? "Los cambios se guardan en Spotify."
+              : localData?.spotifyId
+                ? "Se guarda en ONDA y en Spotify. La portada solo cambia en ONDA."
+                : undefined
+          }
+          onSave={() => void handleSaveEdit()}
+          onCancel={() => setEditingTitle(false)}
+          onDelete={isLocal && !isManagedDaily ? () => void handleDelete() : undefined}
+        />
+      )}
+
+      {sortOpen && (
+        <SortSheet
+          value={sortBy}
+          choices={sortChoices}
+          onChange={(value) => {
+            setSortBy(value);
+            setManualOrder(null);
+          }}
+          onClose={() => setSortOpen(false)}
+        />
+      )}
+
+      {addSelectedOpen && (
+        <AddTracksSheet
+          tracks={selectedTracks}
+          excludePlaylistId={id}
+          onClose={() => setAddSelectedOpen(false)}
+          onDone={() => setListMode("browse")}
+        />
+      )}
+
       {!isLocal && itemsErr ? (
         <ErrorState title="No pudimos cargar las canciones" text="Vuelve a intentarlo en unos segundos." />
       ) : !isLocal && !itemsDone && remoteTracks.length === 0 ? (
@@ -1139,10 +1251,12 @@ export default function PlaylistView({
           <p className="font-bold text-white">
             {query
               ? `Sin resultados para «${filter}»`
-              : `No hay canciones de ${sourceFilter === "youtube" ? "YouTube" : "Spotify"} en esta playlist.`}
+              : genreFilter
+                ? `No hay canciones de ${genreLabel(genreFilter)} en esta playlist.`
+                : `No hay canciones de ${sourceFilter === "youtube" ? "YouTube" : "Spotify"} en esta playlist.`}
           </p>
           <p className="mt-1 text-xs text-sub">
-            {query ? "Prueba con otro título, artista o álbum." : "Cambia el filtro de fuente para ver las demás canciones."}
+            {query ? "Prueba con otro título, artista o álbum." : "Cambia el filtro para ver las demás canciones."}
           </p>
         </div>
       ) : (
@@ -1156,33 +1270,81 @@ export default function PlaylistView({
           {mixView && !filter && sourceFilter === "all" ? (
             <PlaylistMixPanel playlistId={id} tracks={tableTracks} onPlayRow={(i) => playFrom(tableTracks, i)} />
           ) : (
-          <TrackTable
-            playlistId={id}
-            tracks={enhanceActive ? enhancedTable : tableTracks}
-            onAddRecommended={enhanceActive ? (t) => void addEnhanced(t) : undefined}
-          addedAts={enhanceActive ? undefined : visibleAddedAts}
-          showDate={!isLocal && !(isCtx && player.shuffleMode !== "off")}
-          onPlayRow={(i) => {
-            if (!filter && sourceFilter === "all" && isCtx && player.shuffleMode !== "off" && player.queue.length > 0) {
-              player.playAt(i);
-            } else {
-              playFrom(enhanceActive ? enhancedTable : tableTracks, i);
-            }
-          }}
-          onOpenAlbum={(a) => navigate({ type: "album", id: a })}
-          onOpenArtist={(a) => navigate({ type: "artist", id: a })}
-          onRemoveTrack={isManagedDaily ? undefined : (t) => {
-            if (enhanceActive && t.isRecommended) { dismissEnhanced(t); return; }
-            void (isLocal ? handleRemoveTrack(t) : handleRemoveSpotify(t));
-          }}
-          onReorder={canReorder && !enhanceActive ? setManualOrder : undefined}
-          onReorderEnd={canReorder && !enhanceActive ? () => void commitReorder() : undefined}
-          />
+            <TrackTable
+              playlistId={id}
+              tracks={tableList}
+              onAddRecommended={enhanceActive ? (t) => void addEnhanced(t) : undefined}
+              addedAts={enhanceActive ? undefined : visibleAddedAts}
+              showDate={!isLocal && !(isCtx && player.shuffleMode !== "off")}
+              onPlayRow={(i) => {
+                if (!filter && sourceFilter === "all" && isCtx && player.shuffleMode !== "off" && player.queue.length > 0) {
+                  player.playAt(i);
+                } else {
+                  playFrom(tableList, i);
+                }
+              }}
+              onOpenAlbum={(a) => navigate({ type: "album", id: a })}
+              onOpenArtist={(a) => navigate({ type: "artist", id: a })}
+              onRemoveTrack={isManagedDaily ? undefined : (t) => {
+                if (enhanceActive && t.isRecommended) { dismissEnhanced(t); return; }
+                void (isLocal ? handleRemoveTrack(t) : handleRemoveSpotify(t));
+              }}
+              editMode={editMode}
+              /* Ordenar arrastrando: en «Editar» (y en PC también sin entrar a editar). */
+              onReorder={canReorder && !enhanceActive && (editMode || webDesktop) ? setManualOrder : undefined}
+              onReorderEnd={canReorder && !enhanceActive && (editMode || webDesktop) ? () => void commitReorder() : undefined}
+              selectMode={selecting}
+              selectedKeys={selectedKeys}
+              onToggleSelect={(t) => toggleSelected(t.key)}
+              /* Mantener pulsada una canción empieza a seleccionar (en PC queda el arrastre a playlists). */
+              onLongPress={editMode || webDesktop ? undefined : (t) => setListMode("select", new Set([t.key]))}
+            />
           )}
-          {!mixView && !filter && sourceFilter === "all" && !isManagedDaily && canEditPlaylist && tracks.length > 0 && (
+          {!mixView && listMode === "browse" && !filter && sourceFilter === "all" && !isManagedDaily && canEditPlaylist && tracks.length > 0 && (
             <PlaylistRecommendations recentFirst={addSeeds} ready={isLocal || itemsDone} onAdd={addTrackHere} />
           )}
         </>
+      )}
+
+      {/* Barras flotantes sobre el reproductor: selección, filtros o edición. */}
+      {selecting && (
+        <SelectionBar
+          count={selectedTracks.length}
+          total={tableList.length}
+          onExit={() => setListMode("browse")}
+          onToggleAll={toggleAll}
+          actions={[
+            { id: "playlist", label: "Agregar a playlist", onClick: () => setAddSelectedOpen(true) },
+            { id: "queue", label: "Agregar a la fila", onClick: queueSelected },
+            ...(canEditPlaylist
+              ? [{ id: "remove", label: "Eliminar", ariaLabel: "Quitar de esta playlist", danger: true, onClick: () => void removeSelected() }]
+              : []),
+          ]}
+        />
+      )}
+      {filterOpen && !selecting && !editMode && genreChipsEnabled && (
+        <FilterBar
+          chips={genreChips}
+          active={genreFilter}
+          labelOf={genreLabel}
+          onPick={setGenreFilter}
+          onClose={() => {
+            setGenreFilter(null);
+            setFilterOpenFor(null);
+          }}
+        />
+      )}
+      {editMode && (
+        <div className="sticky bottom-3 z-20 mx-3 mt-3 flex items-center gap-3 rounded-full border border-white/10 bg-[#2a2a2a]/95 py-1.5 pl-4 pr-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-[fade-up_.2s_ease-out] md:mx-6">
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-white/80">Editando «{playlistTitle}»</p>
+          <button
+            type="button"
+            onClick={() => setListMode("browse")}
+            className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-black hover:bg-white/85"
+          >
+            Listo
+          </button>
+        </div>
       )}
     </div>
   );
