@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   removeTrackOffline: vi.fn(async (_key: string) => {}),
+  removeTracksFromQueue: vi.fn(async (_keys: readonly string[]) => 0),
+  flash: vi.fn(),
   offlineEntries: null as unknown[] | null,
 }));
 
@@ -51,8 +53,9 @@ vi.mock("@/hooks/player", () => ({
     current: null,
     paused: false,
     prefetch: vi.fn(),
-    flash: vi.fn(),
+    flash: mocks.flash,
     play: vi.fn(),
+    removeTracksFromQueue: mocks.removeTracksFromQueue,
   }),
 }));
 vi.mock("@/hooks/useLikes", () => ({
@@ -87,6 +90,9 @@ describe("Descargas: eliminar una y selección múltiple por pulsación larga", 
   beforeEach(() => {
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
     mocks.removeTrackOffline.mockClear();
+    mocks.removeTracksFromQueue.mockClear();
+    mocks.removeTracksFromQueue.mockResolvedValue(0);
+    mocks.flash.mockClear();
     mocks.offlineEntries = null;
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -113,6 +119,24 @@ describe("Descargas: eliminar una y selección múltiple por pulsación larga", 
     expect(trash!.className).not.toContain("opacity-0");
     act(() => { trash!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(container.textContent).toContain("¿Eliminar esta descarga?");
+  });
+
+  it("borrar una descarga también la quita de la cola", async () => {
+    mocks.removeTracksFromQueue.mockResolvedValue(1);
+    act(() => { root.render(<OfflineView />); });
+    const trash = container.querySelector("button[aria-label='Eliminar archivo descargado']") as HTMLButtonElement;
+    act(() => { trash.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    const confirmBtn = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Eliminar")!;
+    await act(async () => {
+      confirmBtn.click();
+      await Promise.resolve();
+    });
+    expect(mocks.removeTrackOffline).toHaveBeenCalledTimes(1);
+    const deleted = mocks.removeTrackOffline.mock.calls[0][0];
+    expect(mocks.removeTracksFromQueue).toHaveBeenCalledWith([deleted]);
+    // Sale de la cola antes de borrar el archivo: la que sonaba no se corta a medias.
+    expect(mocks.removeTracksFromQueue.mock.invocationCallOrder[0]).toBeLessThan(mocks.removeTrackOffline.mock.invocationCallOrder[0]);
+    expect(mocks.flash).toHaveBeenCalledWith("Descarga eliminada; también se quitó de la cola.");
   });
 
   it("muestra los álbumes descargados en una sección propia y conserva el detalle", () => {
@@ -160,6 +184,8 @@ describe("Descargas: eliminar una y selección múltiple por pulsación larga", 
     expect(mocks.removeTrackOffline).toHaveBeenCalledTimes(3);
     const deletedKeys = mocks.removeTrackOffline.mock.calls.map((c) => c[0]);
     expect(deletedKeys).toEqual(expect.arrayContaining(["k1", "k2", "k3"]));
+    expect(mocks.removeTracksFromQueue).toHaveBeenCalledTimes(1);
+    expect([...mocks.removeTracksFromQueue.mock.calls[0][0]].sort()).toEqual(["k1", "k2", "k3"]);
     vi.useRealTimers();
   });
 });

@@ -160,13 +160,24 @@ export default function OfflineView() {
     player.play(sourceTracks, index, contextId);
   };
   const playIdx = (index: number) => playEntries(pageEntries, index, selectedGroup ? `offline-collection:${selectedGroup.playlist.id}` : "offline");
+  // Lo que se borra de Descargas tampoco sigue en la cola: se quita antes de
+  // borrar el archivo, así la que sonaba pasa a la siguiente sin cortarse a medias.
   const removeAll = async () => {
-    for (const entry of entries) await removeTrackOffline(entry.key);
-    player.flash("Descargas eliminadas.");
+    const keys = entries.map((entry) => entry.key);
+    const fromQueue = await player.removeTracksFromQueue(keys);
+    for (const key of keys) await removeTrackOffline(key);
+    player.flash(fromQueue ? "Descargas eliminadas; también salieron de la cola." : "Descargas eliminadas.");
   };
   const removeSelected = async (keys: string[]) => {
+    const fromQueue = await player.removeTracksFromQueue(keys);
     for (const key of keys) await removeTrackOffline(key);
-    player.flash(keys.length === 1 ? "Descarga eliminada." : `${keys.length} descargas eliminadas.`);
+    const done = keys.length === 1 ? "Descarga eliminada" : `${keys.length} descargas eliminadas`;
+    player.flash(fromQueue ? `${done}; también salieron de la cola.` : `${done}.`);
+  };
+  const removeOne = async (key: string) => {
+    const fromQueue = await player.removeTracksFromQueue([key]);
+    await removeTrackOffline(key);
+    if (fromQueue) player.flash("Descarga eliminada; también se quitó de la cola.");
   };
   const exitSelection = () => {
     setSelecting(false);
@@ -195,7 +206,7 @@ export default function OfflineView() {
     if (!target) return;
     if (target.kind === "all") report(removeAll());
     else if (target.kind === "many") report(removeSelected(target.keys).then(() => exitSelection()));
-    else report(removeTrackOffline(target.key));
+    else report(removeOne(target.key));
   };
   const removeFromPlaylist = (track: Track) => {
     if (!selectedGroup || selectedIsVirtual) return;

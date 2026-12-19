@@ -115,7 +115,7 @@ export interface OndaPlugin {
   stopJamHost(options: { code: string; hostToken: string }): Promise<void>;
   startJamGuest(options: { code: string; guestToken: string; backend: string; name: string }): Promise<void>;
   stopJamGuest(options: { code: string; guestToken: string }): Promise<void>;
-  control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve"; value?: number; key?: string }): Promise<void>;
+  control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve" | "clearQueue"; value?: number; key?: string }): Promise<void>;
   getRadio(options: { track: Track; backend: string }): Promise<{ tracks: Track[] }>;
   /** Videos similares al video dado (mix RD de YouTube, cliente WEB), para la sección Videos. */
   getVideoRadio(options: { videoId: string }): Promise<{ tracks: Track[] }>;

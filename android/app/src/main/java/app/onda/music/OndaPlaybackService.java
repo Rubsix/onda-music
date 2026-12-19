@@ -1174,6 +1174,16 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     startupAt = SystemClock.elapsedRealtime(); startupMs = -1; playerContext.metrics.begin(item.mediaId);
                 }
                 playbackError = null; retriedKey = null; player.prepare(); player.play(); break;
+            case "clearQueue":
+                // Se borraron (p. ej. de Descargas) todas las canciones que quedaban en la cola.
+                clearLiviSpeechResume();
+                player.pause();
+                player.clearMediaItems();
+                queue.clear(); queueRevision++;
+                contextId = null; lastRadioSeed = null; playbackError = null; retriedKey = null;
+                mixPreview = false; previewQueue = null; cancelPreviewRestore();
+                save(true);
+                break;
             default: throw new IllegalArgumentException("Control no válido.");
         }
         save(false);

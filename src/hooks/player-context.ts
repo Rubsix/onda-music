@@ -67,6 +67,14 @@ export interface PlayerApi {
   addTracksToQueue(tracks: Track[]): void;
   /** Quita una pista futura de la cola sin interrumpir la actual. */
   removeFromQueue(index: number): void;
+  /**
+   * Quita de la cola todas las veces que aparecen esas canciones (por ejemplo,
+   * al borrar descargas). Si se quita la que suena, pasa a la siguiente que
+   * quede. La pantalla cambia al instante; la promesa se cumple cuando el
+   * reproductor ya las soltó (así se puede borrar el archivo) con cuántas
+   * entradas quitó.
+   */
+  removeTracksFromQueue(keys: readonly string[]): Promise<number>;
   /** Vacía lo que sigue a la canción actual. */
   clearUpcoming(): void;
   dedupeQueue(): void;

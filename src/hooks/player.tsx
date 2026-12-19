@@ -43,6 +43,7 @@ import {
   recordTrackPlay,
 } from "@/lib/taste-profile";
 import { removeTrackOffline, saveTrackOffline } from "@/lib/offline";
+import { removeKeysFromQueue } from "@/lib/queue-removal";
 import { sp } from "@/lib/api";
 import { apiFetch } from "@/lib/backend";
 import { PlayerContext, PlayerControlsContext, type PlayerApi, type RestoredSession } from "@/hooks/player-context";
@@ -3279,6 +3280,34 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
     try { backend.playVideo?.(); } catch { /* el evento de estado confirmará */ }
   }, [completeFadeNow, manualPlaybackRequired]);
 
+  const removeTracksFromQueue = useCallback(async (keys: readonly string[]): Promise<number> => {
+    const s = S.current;
+    const gone = new Set(keys);
+    const result = removeKeysFromQueue(s.queue, s.queueIndex, gone, s.repeatMode === 1);
+    if (!result.removed) return 0;
+    // Al apagar el aleatorio tampoco deben volver.
+    baseQueueRef.current = baseQueueRef.current.filter((track) => !gone.has(track.key));
+    setQueue(result.queue);
+    setQueueIndex(result.index);
+    if (!result.currentRemoved) return result.removed;
+    if (result.queue.length && !result.ended) {
+      void loadTrack(result.queue[result.index]);
+      return result.removed;
+    }
+    // No queda nada por delante: parar sin volver a cargar la que se borró.
+    completeFadeNow();
+    userPauseRef.current = true;
+    try {
+      (activeRef.current === 0 ? ytRef.current : cfRef.current)?.pauseVideo();
+    } catch {
+      /* noop */
+    }
+    setPaused(true);
+    setBuffering(false);
+    setCurrent(null);
+    return result.removed;
+  }, [completeFadeNow, loadTrack]);
+
   const controlsValue = useMemo<Omit<PlayerApi, "positionMs">>(
     () => ({
       ready,
@@ -3456,9 +3485,12 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       removeOfflineCurrent: async () => {
         const t = S.current.current;
         if (!t) return;
+        // Primero sale de la cola (pasa a la siguiente) y luego se borra el archivo.
+        await removeTracksFromQueue([t.key]);
         await removeTrackOffline(t.key);
-        flash("Quitada de sin conexión.");
+        flash("Quitada de sin conexión y de la cola.");
       },
+      removeTracksFromQueue,
       addToQueue: (t) => {
         const s = S.current;
         const q = [...s.queue];
@@ -3682,6 +3714,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       playInGesture,
       restoredSession,
       resumeRestored,
+      removeTracksFromQueue,
     ],
   );
   const value = useMemo<PlayerApi>(() => ({ ...controlsValue, positionMs }), [controlsValue, positionMs]);

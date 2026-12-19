@@ -13,6 +13,7 @@ import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { sp } from "@/lib/api";
 import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline } from "@/lib/offline";
+import { removeKeysFromQueue } from "@/lib/queue-removal";
 import { buildSmartContinuation as buildSmartContinuationTracks } from "@/lib/smart-continuation";
 import { toTrack, type ShuffleMode, type SpTrack, type Track } from "@/lib/types";
 import { fallbackSeeds, mergeRadioSources } from "@/lib/radio-sources";
@@ -543,6 +544,35 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     return Math.max(0, frozen ? ms : ms + (Date.now() - at));
   }, []);
 
+  const removeTracksFromQueue = useCallback((keys: readonly string[]): Promise<number> => {
+    const snapshot = stateRef.current;
+    const gone = new Set(keys);
+    const result = removeKeysFromQueue(snapshot.queue, snapshot.queueIndex, gone, snapshot.repeatMode === 1);
+    if (!result.removed) return Promise.resolve(0);
+    // Al apagar el aleatorio tampoco deben volver.
+    original.current = original.current.filter((track) => !gone.has(track.key));
+    // Las órdenes al nativo van en fila: cuando se cumple la última, ya las soltó.
+    const settled = () => commandChain.current.catch(() => undefined).then(() => result.removed);
+    if (!result.currentRemoved) {
+      // La que suena sigue: Media3 la conserva sin cortar el audio.
+      updateQueue(result.queue, result.index);
+      return settled();
+    }
+    // Como al elegir una canción: la pantalla cambia ya y los avisos del nativo
+    // que aún traen la cola vieja no la deshacen mientras procesa la nueva.
+    const play = !snapshot.paused && !result.ended && result.queue.length > 0;
+    receive({ queue: result.queue, queueIndex: result.index, positionMs: 0, durationMs: 0, paused: !play, playing: false, buffering: play, error: null });
+    const token = Symbol("removeTracks");
+    pendingQueueRef.current = token;
+    const release = () => { if (pendingQueueRef.current === token) pendingQueueRef.current = null; };
+    // Si no queda nada, la cola se vacía; si no, sigue con la próxima (en pausa si
+    // estaba en pausa o si ya no queda nada por delante).
+    void run(() => (result.queue.length
+      ? Onda.setQueue({ tracks: result.queue, index: result.index, play, backend: getBackendUrl(), contextId: snapshot.contextId })
+      : Onda.control({ action: "clearQueue" })).finally(release));
+    return settled();
+  }, [receive, run, updateQueue]);
+
   const controlsValue = useMemo<Omit<PlayerApi, "positionMs">>(() => ({
     ready,
     queue: state.queue,
@@ -648,6 +678,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
       updateQueue(queue, snapshot.queueIndex);
       flash(`«${removed.title}» se quitó de la cola.`);
     },
+    removeTracksFromQueue,
     clearUpcoming: () => {
       const snapshot = stateRef.current;
       if (snapshot.queue.length <= snapshot.queueIndex + 1) return;
@@ -680,8 +711,10 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     removeOfflineCurrent: async () => {
       const track = stateRef.current.queue[stateRef.current.queueIndex];
       if (!track) return;
+      // Primero sale de la cola (pasa a la siguiente) y luego se borra el archivo.
+      await removeTracksFromQueue([track.key]);
       await removeTrackOffline(track.key);
-      flash("Descarga eliminada de este dispositivo.");
+      flash("Descarga eliminada de este dispositivo y de la cola.");
     },
     retryCurrent: async () => { control("retry"); },
     startRadio: async () => { try { await startRadio(); } catch { flash("No pudimos conectar con el servicio de radio."); } },
@@ -719,6 +752,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     control,
     setShuffleMode,
     updateQueue,
+    removeTracksFromQueue,
     startRadio,
     flash,
   ]);
