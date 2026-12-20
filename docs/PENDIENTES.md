@@ -6,10 +6,11 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 
 | Código | Qué se necesita |
 |---|---|
-| D-01 | La tarea principal: el usuario la va a escribir. |
 | D-02 | Si se pueden eliminar las dependencias y el código sin uso de P-07. |
 | D-03 | Qué límites de peticiones se quieren en las rutas de P-03, para no frenar el uso normal. |
 | D-04 | Si se instala JDK 21 y el SDK de Android en este PC. Sin ellos, Java solo se prueba en GitHub Actions. |
+| D-05 | Cuándo publicar la corrección de la restricción de edad (`[apk-test]` o `[apk]`). Hasta entonces, los teléfonos siguen mostrando el falso aviso de bloqueo. |
+| D-06 | Si se corrige Sonora, donde apareció otro fallo. Está descrito en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
 
 ## Prioridad alta
 
@@ -25,7 +26,24 @@ Android pide `/api/yt/audio` y `/api/yt/stream` con `fresh=1` y, en descargas, c
 
 **Arreglo:** saltar la caché con `fresh=1`, respetar `quality` y no servir una copia más allá de la vida del enlace.
 
+### P-10. Los respaldos de audio de Android no funcionan
+
+Si fallan las rutas de NewPipe, no queda ninguna que sirva. Comprobado el 19 de diciembre de 2026 desde una sola red:
+
+- `NativeYoutube.audio` prueba `ANDROID`, que responde sin enlaces directos, y `TVHTML5`, que recibe «confirma que no eres un bot». Son dos peticiones perdidas por cada fallo.
+- El servidor publicado respondió 502 en las dos canciones probadas: YouTube rechazó a sus siete clientes.
+
+**Arreglo:** quitar `NativeYoutube.audio` o darle un cliente que funcione, y enviar `visitorData` desde el servidor. Lo segundo puede no bastar, porque su IP es de un centro de datos.
+
 ## Prioridad media
+
+### P-11. Peticiones a YouTube que se pueden ahorrar
+
+- Las búsquedas de `NativeYoutube` van sin `visitorData`.
+- Con NewPipe 0.27.2, el extractor completo pide el audio con el mismo cliente que la ruta rápida. Si esta recibe un rechazo, el completo lo repite.
+- ONDA precarga las cuatro canciones siguientes y la anterior; Sonora, solo dos.
+
+Medir en un teléfono cuántas peticiones hace cada canción antes de cambiar nada.
 
 ### P-03. Rutas sin límite de peticiones
 
@@ -71,4 +89,5 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 ## Resuelto
 
-Nada todavía.
+- **D-01 · Tarea principal** (19 de diciembre de 2026): averiguar por qué ONDA recibe la restricción de YouTube y Sonora no. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
+- **Falso aviso de bloqueo por edad** (19 de diciembre de 2026): corregido en `neutron`. Falta publicarlo (D-05).

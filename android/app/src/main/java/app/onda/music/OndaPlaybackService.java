@@ -653,9 +653,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 boolean startupPending = startupMetrics != null && startupMetrics.readyMs == null;
                 // «No está en YouTube» es definitivo: repetir la búsqueda eran otros ~4 s en silencio.
                 boolean notFound = AudioFailure.isNotFound(error);
+                // La restricción de edad es de ese video: ni un reintento ni otra ruta la cambian.
+                boolean ageRestricted = AudioFailure.isAgeRestricted(error);
                 // YouTube rechazando la red tampoco cambia en un reintento inmediato.
                 boolean blocked = SongResolver.isProviderBlocked(error);
-                if ((expired || startupPending) && !notFound && !blocked && item != null && !item.mediaId.equals(retriedKey)) {
+                if ((expired || startupPending) && !notFound && !ageRestricted && !blocked && item != null && !item.mediaId.equals(retriedKey)) {
                     // Cualquier fallo antes del primer audio recibe una re-resolución limpia; cubre URL vencida y cortes breves de red.
                     retriedKey = item.mediaId;
                     context.metrics.retry(item.mediaId, failureCode(error, "playback"));
@@ -668,7 +670,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     if (nested instanceof HttpDataSource.InvalidResponseCodeException) failure = AudioFailure.http(((HttpDataSource.InvalidResponseCodeException) nested).responseCode, "playback");
                 }
                 if (blocked && skipToSavedSong(item == null ? null : item.mediaId)) return;
-                if (labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)) return;
+                if (labAlarmSkipFailed(notFound, ageRestricted, item == null ? null : item.mediaId)) return;
                 playbackError = failure.getMessage();
                 playbackErrorCode = blocked ? "AUDIO_PROVIDER_BLOCKED" : failure.code;
                 player.pause();
@@ -2663,12 +2665,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
      * Laboratorio cualquier fallo, y en cualquier cola una canción que no está en YouTube (como hace
      * Spotify con las no disponibles). Antes la música se detenía con un error tras ~7 s de silencio.
      */
-    private boolean labAlarmSkipFailed(boolean notFound, String failedKey) {
+    private boolean labAlarmSkipFailed(boolean notFound, boolean ageRestricted, String failedKey) {
         if (player == null) return false;
         boolean alarm = labAlarmRinging != 0 && labAlarmRinging == labAlarmGeneration;
         // Las listas del Laboratorio (enfoque, dormir, clima, manejar…) salen de búsquedas: una
         // canción sin audio no debe parar la música, se salta como en el despertador.
-        if (!alarm && !labSkipContext(contextId) && !notFound) return false;
+        if (!alarm && !labSkipContext(contextId) && !notFound && !ageRestricted) return false;
         // Solo cuenta fallos SEGUIDOS: si la última sonó un rato, se empieza de cero.
         long now = SystemClock.elapsedRealtime();
         if (now - labLastSkipAt > 60_000L) labAlarmSkips = 0;
@@ -2676,10 +2678,10 @@ public final class OndaPlaybackService extends MediaLibraryService {
         labAlarmSkips++;
         labLastSkipAt = now;
         playbackError = null;
-        if (notFound) {
+        if (notFound || ageRestricted) {
             JSONObject failed = failedKey == null ? null : resolver.tracks.get(failedKey);
             String title = failed == null ? "" : failed.optString("title", "");
-            skipNotice = (title.isEmpty() ? "Una canción" : "«" + title + "»") + " no está en YouTube: sigue la siguiente.";
+            skipNotice = (title.isEmpty() ? "Una canción" : "«" + title + "»") + (ageRestricted ? " pide confirmar la edad en YouTube: sigue la siguiente." : " no está en YouTube: sigue la siguiente.");
             skipNoticeAt = System.currentTimeMillis();
         }
         player.seekToNextMediaItem();

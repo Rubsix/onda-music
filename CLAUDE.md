@@ -17,6 +17,7 @@ Responde siempre en español, con tildes y signos correctos.
 | [docs/PENDIENTES.md](docs/PENDIENTES.md) | Trabajo por hacer, hallazgos y decisiones del usuario |
 | [docs/BITACORA.md](docs/BITACORA.md) | Qué se hizo, cuándo y cómo se comprobó |
 | [docs/MODO-NOCTURNO.md](docs/MODO-NOCTURNO.md) | Cómo trabajar de corrido sin el usuario |
+| [docs/DIAGNOSTICO-YOUTUBE.md](docs/DIAGNOSTICO-YOUTUBE.md) | Por qué YouTube rechaza peticiones y qué clientes funcionan |
 | [docs/ANDROID.md](docs/ANDROID.md) | Compilar, instalar y probar el APK |
 | [docs/UPDATES.md](docs/UPDATES.md) | Historial de versiones y actualización automática |
 

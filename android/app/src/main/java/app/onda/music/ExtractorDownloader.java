@@ -33,8 +33,12 @@ final class ExtractorDownloader extends Downloader {
         CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
     }
     static void forgetVisitors() { visitors.clear(); }
+    private static final java.util.regex.Pattern REASON = java.util.regex.Pattern.compile("\"reason\"\\s*:\\s*\"([^\"]*)\"");
+    /** Un video con restricción de edad también responde LOGIN_REQUIRED, pero la identidad sigue sirviendo. */
     static boolean rejectsVisitor(String body) {
-        return body != null && body.contains("\"playabilityStatus\"") && body.contains("\"LOGIN_REQUIRED\"");
+        if (body == null || !body.contains("\"playabilityStatus\"") || !body.contains("\"LOGIN_REQUIRED\"")) return false;
+        java.util.regex.Matcher reason = REASON.matcher(body);
+        return !reason.find() || !AudioFailure.isAgeCheck(reason.group(1));
     }
     /** Clave de caché para una petición «visitor_id» (cliente + versión), o null si no lo es. */
     static String visitorKey(String url, byte[] body) {

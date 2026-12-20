@@ -13,6 +13,28 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-19 · Por qué YouTube restringe la reproducción
+
+**Hecho:**
+
+- Se comparó ONDA con Sonora y se probaron los clientes de YouTube de ambos. El resultado está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
+- ONDA anunciaba un bloqueo de toda la red cuando una canción tenía restricción de edad. Ahora la salta, avisa del motivo y no frena las precargas.
+- En las descargas, una canción con restricción de edad muestra ese motivo y no un error genérico.
+- Tres pruebas fallaban en Windows por los saltos de línea CRLF. Ahora los normalizan al leer.
+
+**Comprobado:**
+
+- Antes del cambio: lint sin errores (6 avisos) y tipos sin errores.
+- Tanda completa de pruebas con el PC muy cargado: 1101 pasaron, 24 fallaron y 6 archivos no arrancaron. Repetidos aparte, con un solo proceso y más tiempo, pasaron todos. Los fallos eran por lentitud, por CRLF y por una prueba que esperaba el código anterior al cambio.
+- Lint de las pruebas modificadas y tipos del proyecto, sin errores después del cambio.
+
+**Sin comprobar:**
+
+- Las clases y pruebas Java: las compila GitHub Actions tras el push.
+- El comportamiento en un teléfono.
+
+**Sigue:** revisar el resultado del CI, P-01 y P-02. Publicar la corrección espera a D-05.
+
 ## 2026-12-19 · Auditoría y documentación de trabajo
 
 **Hecho:**

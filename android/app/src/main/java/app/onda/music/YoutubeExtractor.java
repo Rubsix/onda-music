@@ -75,11 +75,12 @@ final class YoutubeExtractor {
             JsonObject status = response.getObject("playabilityStatus");
             String playability = status.getString("status", "");
             if (!"OK".equals(playability)) {
-                SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + status.getString("reason", "") + ")");
+                String reason = status.getString("reason", "");
+                SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + reason + ")");
+                AudioFailure failure = refusal(playability, reason);
                 // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
-                ExtractorDownloader.forgetVisitors();
-                if ("LOGIN_REQUIRED".equals(playability)) throw AudioFailure.providerBlocked("extract");
-                throw new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
+                if (!AudioFailure.isAgeRestricted(failure)) ExtractorDownloader.forgetVisitors();
+                throw failure;
             }
             List<SongResolver.Source> candidates = quickCandidates(id, response, cpn,
                     url -> YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, url));
@@ -87,6 +88,14 @@ final class YoutubeExtractor {
             return candidates;
         } catch (IOException error) { throw error; }
         catch (Exception error) { throw AudioFailure.from(error, "extract"); }
+    }
+    /** Qué significa una respuesta distinta de OK: límite del video, rechazo de la red o ruta sin audio. */
+    static AudioFailure refusal(String playability, String reason) {
+        if ("LOGIN_REQUIRED".equals(playability)) {
+            if (AudioFailure.isAgeCheck(reason)) return AudioFailure.ageRestricted("extract");
+            if (reason == null || reason.isEmpty() || AudioFailure.isBotCheck(reason)) return AudioFailure.providerBlocked("extract");
+        }
+        return new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
     }
     interface UrlFixer { String fix(String url) throws Exception; }
     /** Audio directo (sin cifrado ni DRM), pista original, mp4 primero y luego mayor bitrate; hasta 4. */

@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
    Spotify (portada centrada, búsqueda+ordenar arriba, «⋮» que abre la hoja
    de opciones de la playlist, descarga circular + play verde, píldoras). */
 
-const view = readFileSync("src/components/views/PlaylistView.tsx", "utf8");
+// En Windows, git puede dejar los archivos con CRLF: se normaliza para comparar varias líneas.
+const view = readFileSync("src/components/views/PlaylistView.tsx", "utf8").replace(/\r\n/g, "\n");
 const sheet = readFileSync("src/components/PlaylistSheet.tsx", "utf8");
 
 describe("vista de playlist estilo Spotify", () => {

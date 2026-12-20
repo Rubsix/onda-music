@@ -42,13 +42,34 @@ final class AudioFailure extends IOException {
             if (cause instanceof SocketTimeoutException) return new AudioFailure(stage, "AUDIO_TIMEOUT", "La fuente de audio tardó demasiado. Prueba otra red y reintenta.");
             if (cause instanceof UnknownHostException) return new AudioFailure(stage, "AUDIO_DNS", "No se pudo localizar la fuente de audio. Comprueba internet y el DNS.");
             String type = cause.getClass().getSimpleName();
-            if (type.contains("ReCaptcha") || type.contains("Bot")) return providerBlocked(stage);
-            if (type.contains("AgeRestricted") || type.contains("PaidContent") || type.contains("ContentNotAvailable")) return new AudioFailure(stage, "AUDIO_UNAVAILABLE", "Esta fuente no ofrece un audio público reproducible para la canción.");
+            // NewPipe solo reconoce estos avisos en inglés y la app los pide en español: se lee el texto.
+            String notice = cause.getMessage() != null && cause.getMessage().contains("LOGIN_REQUIRED") ? cause.getMessage() : "";
+            if (type.contains("AgeRestricted") || isAgeCheck(notice)) return ageRestricted(stage);
+            if (type.contains("ReCaptcha") || type.contains("Bot") || isBotCheck(notice)) return providerBlocked(stage);
+            if (type.contains("PaidContent") || type.contains("ContentNotAvailable")) return new AudioFailure(stage, "AUDIO_UNAVAILABLE", "Esta fuente no ofrece un audio público reproducible para la canción.");
         }
         return stage.equals("download") ? new AudioFailure(stage, "AUDIO_DOWNLOAD", "La descarga se interrumpió. Revisa la red y el almacenamiento.") : new AudioFailure(stage, "AUDIO_EXTRACTION", "No se pudo obtener audio de esta fuente. Reintenta o prueba otra canción.");
     }
     static AudioFailure providerBlocked(String stage) {
         return new AudioFailure(stage, "AUDIO_PROVIDER_BLOCKED", "YouTube está bloqueando esta red por un rato. Lo guardado en el teléfono sí suena.");
+    }
+    private static final java.util.regex.Pattern BOT_CHECK = java.util.regex.Pattern.compile("\\bbot\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern AGE_CHECK = java.util.regex.Pattern.compile("\\b(edad|age|inadecuado|inappropriate)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /**
+     * YouTube responde LOGIN_REQUIRED por dos motivos distintos: «confirma que no eres un bot» (rechaza
+     * la red) y «confirma tu edad» (solo ese video). Confundirlos hacía que una canción con restricción
+     * de edad se anunciara como bloqueo de toda la red y frenara las precargas 15 min.
+     */
+    static boolean isBotCheck(String reason) { return reason != null && BOT_CHECK.matcher(reason).find(); }
+    static boolean isAgeCheck(String reason) { return reason != null && AGE_CHECK.matcher(reason).find(); }
+    static AudioFailure ageRestricted(String stage) {
+        return new AudioFailure(stage, "AUDIO_AGE_RESTRICTED", "YouTube pide confirmar la edad para esta canción y no se puede reproducir aquí.");
+    }
+    /** Límite de ese video, no de la red: otra ruta o un reintento reciben la misma respuesta. */
+    static boolean isAgeRestricted(Throwable error) {
+        for (Throwable cause : chain(error))
+            if (cause instanceof AudioFailure && "AUDIO_AGE_RESTRICTED".equals(((AudioFailure) cause).code)) return true;
+        return false;
     }
     /**
      * Resumen de la cadena de causas para el registro del teléfono: tipos y mensajes, sin URLs
@@ -83,7 +104,7 @@ final class AudioFailure extends IOException {
         if (failure == null) return -1;
         switch (failure.code) {
             case "AUDIO_PROVIDER_BLOCKED": return 5;
-            case "AUDIO_NOT_FOUND": return 4;
+            case "AUDIO_NOT_FOUND": case "AUDIO_AGE_RESTRICTED": return 4;
             case "AUDIO_RATE_LIMIT": return 3;
             case "AUDIO_TIMEOUT": case "AUDIO_DNS": return 2;
             case "AUDIO_UNAVAILABLE": return 1;

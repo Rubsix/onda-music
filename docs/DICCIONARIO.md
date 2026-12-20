@@ -108,6 +108,8 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `DownloadStore.completedFile(…)` | `DownloadStore` | Archivo descargado de una canción, si existe. |
 | `SecureSessionStore` | clase | Cifra la sesión con Android Keystore. |
 | `RequestBudget` | clase | Frena las peticiones para que YouTube no bloquee la red. |
+| `refusal` | `YoutubeExtractor` | Traduce una respuesta distinta de `OK`: edad, bloqueo de la red o canción sin audio. |
+| `isAgeRestricted` | `AudioFailure` | Indica si el fallo es por restricción de edad. Es definitivo, pero solo para ese video. |
 | `AndroidUpdateManager` | clase | Descarga y verifica una actualización. |
 
 El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `OndaPlugin.java`. `isAndroid()` indica si se está dentro de la app.
