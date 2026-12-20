@@ -17,7 +17,7 @@ No basta con cambiar la apariencia de la página en Vercel para cambiar el dise�
 1. Cambia y prueba el código en la rama que uses para desarrollo. No hace falta fusionar producción para construir un APK de prueba.
 2. Para backend, despliega en Vercel la versión deseada. Mantén las rutas/campos que consume el APK; si rompes la API, versiona el contrato y conserva la versión anterior mientras actualizas clientes.
 3. Para móvil, aumenta `versionCode` y `versionName` en `android/app/build.gradle`.
-4. Push: GitHub Actions ejecuta pruebas/build/sync y entrega `ONDA-Android-debug`.
+4. Push: GitHub Actions ejecuta pruebas, build y sync. Para publicar el APK en Releases, el commit de la rama principal lleva `[apk]` o `[apk-test]`.
 5. Instala el APK nuevo encima del anterior **con el mismo application ID y la misma firma**. Android normalmente conserva sesiones, descargas y datos; los cambios de esquema necesitan migraciones, no borrar almacenamiento.
 
 La firma correcta y la compatibilidad/migraciones son tan importantes como que compile. Un `versionCode` nuevo no soluciona una firma distinta.
@@ -524,3 +524,7 @@ Mejoras sobre el sistema de precarga ya existente, sin cambios de red agresivos:
 
 - El buscador nativo ya no acepta una coincidencia solo porque comparte el título: exige cobertura mínima del artista, igual que el buscador web. Evita que nombres comunes como «Inevitable» se resuelvan hacia otro artista.
 - Se incrementa la versión del scorer para invalidar videoIds persistidos con la regla anterior.
+
+## Versiones posteriores
+
+Desde la 1.1, cada versión se describe en su Release de GitHub, con el texto del commit que la publicó. Este historial termina en la 1.0.82.

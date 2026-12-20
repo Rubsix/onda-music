@@ -43,24 +43,26 @@ También se lee `ONDA_BACKEND_URL` de `.env`. En la primera ejecución tras esta
 
 ## Build con GitHub Actions
 
-El workflow `Android APK` instala Node/JDK/SDK, construye web y móvil, ejecuta pruebas Java y Android lint, y sube:
+El workflow `Android APK` instala Node/JDK/SDK, construye web y móvil, y ejecuta pruebas Java, Android lint y una prueba en emulador. Lo que deja depende del caso:
 
-- **ONDA-Android-debug**: ZIP con `app-debug.apk`, conservado 14 días.
-- **Android-test-reports**: informes JUnit/lint, cuando existan.
+- **Un push a la rama principal con `[apk]` en el mensaje**: una Release con la app oficial y ONDA Test.
+- **Un push a la rama principal con `[apk-test]`**: una Release solo con ONDA Test.
+- **Una ejecución que falla**: los informes en el artefacto `Android-test-reports`, durante 3 días.
+- **Cualquier otro push**: solo el resultado, sin APK para descargar.
 
 Se ejecuta automáticamente al hacer push con cambios en las rutas indicadas por el workflow. No requiere secretos Spotify ni un backend publicado para compilar. Sin input manual, empaqueta `https://spotv3.vercel.app`; el input `backend_url` solo hace falta si quieres probar otro origen.
 
 ```bash
 gh run list --workflow android.yml --branch TU-RAMA
 gh run view ID-EJECUCION --log-failed
-gh run download ID-EJECUCION --name ONDA-Android-debug
+gh release download --pattern "*.apk"
 ```
 
-Esto **no publica una release, no firma para producción y no fusiona ramas**. Desde 1.0.2 la firma debug se restaura por rama desde un artefacto privado o el secret ONDA_DEBUG_KEYSTORE_BASE64. Las copias de artefactos pueden caducar: guarda una copia y configura el secret para estabilidad a largo plazo. Lee [UPDATES.md](UPDATES.md) antes de sustituir 1.0/1.0.1; sus claves anteriores eran efímeras. La firma de producción requiere un proceso separado.
+Un push a otra rama **no publica nada en los teléfonos**. Desde 1.0.2 la firma debug se restaura por rama desde un artefacto privado o el secret ONDA_DEBUG_KEYSTORE_BASE64. Las copias de artefactos pueden caducar: guarda una copia y configura el secret para estabilidad a largo plazo. Lee [UPDATES.md](UPDATES.md) antes de sustituir 1.0/1.0.1; sus claves anteriores eran efímeras. La firma de producción requiere un proceso separado.
 
 ## Instalar
 
-Descarga/descomprime el artefacto en tu teléfono, abre el APK y permite instalar desde esa fuente. O bien:
+Descarga el APK de la Release en tu teléfono, ábrelo y permite instalar desde esa fuente. O bien:
 
 ```bash
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk

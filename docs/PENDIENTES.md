@@ -42,12 +42,6 @@ No usan `checkRateLimit`: `yt/search`, `spotify/*`, `auth/login`, `lyrics`, `lab
 
 Depende de D-02.
 
-### P-08. Documentación antigua
-
-- `README.md` y `docs/ANDROID.md` mandan a descargar el artefacto `ONDA-Android-debug`, que el CI ya no genera. Ahora los APK están en Releases.
-- A `.env.example` le faltan variables en uso, como `AUDD_API_TOKEN` y `ONDA_NATIVE_ORIGINS`.
-- `docs/UPDATES.md` termina en la versión 1.0.82.
-
 ### P-09. Archivos demasiado grandes
 
 Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). Dividirlos por partes, con las pruebas en verde antes y después, y solo cuando una tarea ya los toque.
@@ -68,3 +62,4 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **P-06 · Caché de tokens de Spotify** (20 de diciembre de 2026): cada sesión se identifica con un hash de su valor completo, y la caché guarda 500 como máximo.
 - **P-12 · Modo aleatorio lento** (20 de diciembre de 2026): mezclar 4000 canciones de un artista pasó de 873 a 402 ms en el PC, con el mismo resultado. El tiempo crece en proporción a las canciones. Falta medirlo en un teléfono.
 - **Identidades de YouTube que cortan el audio** (20 de diciembre de 2026): ONDA las detecta y las cambia, en Android y en el servidor. Corregido en `neutron`. Falta publicarlo (D-05).
+- **P-08 · Documentación antigua** (20 de diciembre de 2026): el README y las guías explican que los APK se publican en Releases, y `.env.example` incluye las variables que faltaban.

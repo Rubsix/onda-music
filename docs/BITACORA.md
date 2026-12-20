@@ -31,7 +31,11 @@ Formato de una entrada:
 
 **Sin comprobar:** un teléfono, la red del autor y el servidor desplegado.
 
-**Sigue:** compilar un APK nuevo con esta corrección.
+**APK:** `apk/ONDA-Test-1.1.161.apk`, compilado desde `4a34bd1`. Lleva la misma firma que el 1.1.158 de este PC, así que se instala encima de él.
+
+**También:** se actualizaron el README y las guías de Android y versiones, que mandaban a descargar un APK que el CI ya no deja (P-08).
+
+**Sigue:** esperar la prueba en el teléfono. Los pendientes que quedan dependen de una decisión o de medir en un teléfono.
 
 ## 2026-12-20 · Tokens de Spotify y modo aleatorio (P-06 y P-12)
 
