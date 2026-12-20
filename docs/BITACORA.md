@@ -13,6 +13,16 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Cerrar sesión en Android (P-01)
+
+**Hecho:** `/api/auth/logout` acepta `POST`, comprueba el origen y borra las cookies con los mismos atributos con que se crearon. Antes la app recibía un error y la cookie de Spotify podía quedarse en el teléfono.
+
+**Comprobado:** 8 pruebas de las rutas de sesión, lint de la carpeta y tipos del proyecto, sin errores.
+
+**Sin comprobar:** el cierre de sesión en un teléfono contra el servidor desplegado.
+
+**Sigue:** P-02.
+
 ## 2026-12-19 · Por qué YouTube restringe la reproducción
 
 **Hecho:**

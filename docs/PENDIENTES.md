@@ -14,12 +14,6 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 
 ## Prioridad alta
 
-### P-01. Cerrar sesión en Android no borra la cookie del servidor
-
-`MusicApp.tsx` llama a `/api/auth/logout` con `POST`, pero la ruta solo define `GET`. La respuesta esperable es un error 405, y el código lo ignora. La cookie `sp_dc` podría seguir en la app después de salir.
-
-**Arreglo:** añadir `POST` con `hasSameOrigin`, compartir el borrado con `GET` y probar ambos.
-
 ### P-02. El servidor puede entregar enlaces de audio caducados
 
 Android pide `/api/yt/audio` y `/api/yt/stream` con `fresh=1` y, en descargas, con `quality`. El servidor ignora los dos. Además guarda la respuesta 4 horas y permite servir una copia antigua hasta 24 horas más, cuando los enlaces duran unas 6.
@@ -91,3 +85,4 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 - **D-01 · Tarea principal** (19 de diciembre de 2026): averiguar por qué ONDA recibe la restricción de YouTube y Sonora no. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
 - **Falso aviso de bloqueo por edad** (19 de diciembre de 2026): corregido en `neutron`. Falta publicarlo (D-05).
+- **P-01 · Cerrar sesión en Android no borraba la cookie** (20 de diciembre de 2026): faltaba la ruta `POST` y el borrado salía sin `SameSite=None; Secure`, así que el WebView lo habría descartado. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor; no hace falta un APK nuevo.
