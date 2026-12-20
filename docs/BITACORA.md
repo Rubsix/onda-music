@@ -13,6 +13,20 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Pruebas en todas las rutas de API
+
+**Hecho:**
+
+- `health`, `lab/weather`, `lyrics` y `recognize` ya tienen pruebas. Eran las últimas rutas sin ellas.
+- Los chubascos de nieve (códigos 85 y 86) ya cuentan como nieve en la música según el clima. Antes salía «Frío» o «Nublado».
+
+**Comprobado:**
+
+- Tanda completa: 1262 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+- El ajuste `offset` de las letras se suma, al revés que en el formato LRC. No se cambió: ninguna de 299 letras reales de LRCLIB lo usa y una prueba fija el comportamiento actual.
+
+**Sigue:** las ideas que quedan en los pendientes.
+
 ## 2026-12-20 · Letras a medio traducir
 
 **Hecho:**

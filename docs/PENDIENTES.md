@@ -48,7 +48,7 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 ## Ideas para las rondas nocturnas
 
-- Añadir pruebas a las rutas de API que no tienen: `health`, `lab/weather`, `lyrics` y `recognize`.
+- Si Spotify solo da la letra sin tiempos, mirar si LRCLIB la tiene sincronizada. Hoy se usa la de Spotify sin buscar más.
 - Revisar con `ui-ux-pro-max` el contraste, el tamaño de los botones y la lectura con teclado.
 
 ## Resuelto
