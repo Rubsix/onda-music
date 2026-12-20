@@ -51,7 +51,9 @@ describe("paridad web→app: nada de fetch relativo a /api en el shell compartid
     const route = read("src/app/api/turn-playlist/route.ts");
     expect(route).toContain('import { hasSameOrigin } from "@/lib/request-security"');
     expect(route).toContain("if (!hasSameOrigin(request))");
-    expect(read("src/lib/request-security.ts")).toContain('"https://onda.local"');
+    // La lista de orígenes de la app vive solo en cors.ts y la validación la usa.
+    expect(read("src/lib/request-security.ts")).toContain("return isNativeRequest(request);");
+    expect(read("src/lib/cors.ts")).toContain('DEFAULT_NATIVE_ORIGINS = ["https://onda.local"]');
   });
 
   it("el origen de invitaciones Jam es el dominio verificable (assetlinks publicado)", () => {

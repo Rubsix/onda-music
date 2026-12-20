@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { hasSameOrigin } from "@/lib/request-security";
 import { JamStorageError } from "@/lib/jam-persistence";
 import { answerParty, createParty, getParty } from "@/lib/wrapped-party-store";
 
@@ -17,6 +18,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // La app Android y su servicio de fondo envían siempre el origen de ONDA.
+  if (!hasSameOrigin(req)) {
+    return NextResponse.json({ ok: false, reason: "forbidden_origin", error: "Solicitud de otro origen rechazada." }, { status: 403 });
+  }
   const decision = await checkRateLimit(req, { name: "wrapped-party", limit: 40, windowSeconds: 60 });
   if (!decision.allowed) return rateLimitResponse(decision, { ok: false, reason: "rate_limited" });
   try {

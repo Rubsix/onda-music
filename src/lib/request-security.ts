@@ -1,10 +1,4 @@
-const APP_SHELL_ORIGINS = new Set([
-  "https://onda.local",
-  "http://localhost",
-  "https://localhost",
-  "capacitor://localhost",
-  "ionic://localhost",
-]);
+import { isNativeRequest } from "@/lib/cors";
 
 function requestOrigin(headers: Headers): string | null {
   const value = headers.get("origin");
@@ -16,10 +10,12 @@ function requestOrigin(headers: Headers): string | null {
   }
 }
 
-/** Credentials may travel in headers only from the packaged Capacitor shell. */
+/**
+ * Credentials may travel in headers only from the packaged Capacitor shell.
+ * Los orígenes de la app viven solo en `cors.ts`: con dos listas, uno podía pasar aquí y no en CORS.
+ */
 export function isTrustedNativeRequest(request: { headers: Headers }): boolean {
-  const origin = requestOrigin(request.headers);
-  return request.headers.get("x-onda-native") === "1" && Boolean(origin && APP_SHELL_ORIGINS.has(origin));
+  return isNativeRequest(request);
 }
 
 /** Reject cross-origin browser requests before they can mutate a user's account. */
