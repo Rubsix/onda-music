@@ -48,7 +48,6 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 ## Ideas para las rondas nocturnas
 
-- Si Spotify solo da la letra sin tiempos, mirar si LRCLIB la tiene sincronizada. Hoy se usa la de Spotify sin buscar más.
 - Medir el tamaño de los botones táctiles con una sesión abierta. Algunos botones de cerrar miden 32 px y lo recomendado son 44 px.
 
 ## Resuelto

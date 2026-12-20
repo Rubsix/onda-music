@@ -13,6 +13,25 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Letra sincronizada cuando Spotify solo da el texto
+
+**Hecho:**
+
+- Si Spotify da la letra sin tiempos, `/api/lyrics` busca la sincronizada en LRCLIB. Si no existe, tarda más de 4 segundos o falla, se queda la de Spotify.
+- Solo se busca cuando se conoce la duración, para no usar los tiempos de otra versión de la canción.
+- El teléfono ya no cambia una letra sincronizada guardada por otra sin tiempos.
+
+**Comprobado:**
+
+- Tanda completa: 1272 pruebas web y 228 Java sin fallos. Lint y tipos, sin errores.
+- En este PC, Vitest solo arranca si la carpeta se abre como `D:\`, con mayúscula. Con `d:\` falla con «Cannot read properties of undefined (reading 'config')».
+
+**Sin comprobar:** con cuántas canciones reales ayuda, porque hace falta una sesión de Spotify. La búsqueda en LRCLIB solo funcionará cuando se despliegue el servidor.
+
+**APK:** `apk/ONDA-Test-1.1.167.apk`, con esta corrección y la del botón Atrás. El usuario va a pasar a un amigo el 1.1.164 para probar en un teléfono lo de YouTube.
+
+**Sigue:** las ideas que quedan en los pendientes.
+
 ## 2026-12-20 · Atrás, teclado y lectura de textos
 
 **Hecho:**

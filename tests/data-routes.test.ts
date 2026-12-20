@@ -44,6 +44,23 @@ describe("GET /api/lyrics", () => {
     });
   });
 
+  it("si Spotify solo tiene texto, busca los tiempos y nunca pierde ese texto", async () => {
+    lyricsMock.mockResolvedValue({ synced: false, lines: [{ startMs: 0, words: "Texto" }] });
+    const plain = { provider: "Spotify", synced: false, lines: [{ startMs: 0, words: "Texto" }] };
+    fetchMock.mockResolvedValueOnce(Response.json({ syncedLyrics: "[00:01.50]Hola" }));
+    expect(await (await ask({ ...track, id: SPOTIFY_ID })).json()).toMatchObject({ provider: "LRCLIB", synced: true });
+    fetchMock.mockResolvedValueOnce(Response.json({ plainLyrics: "Otro texto" }));
+    expect(await (await ask({ ...track, id: SPOTIFY_ID })).json()).toEqual(plain);
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
+    expect(await (await ask({ ...track, id: SPOTIFY_ID })).json()).toEqual(plain);
+    fetchMock.mockRejectedValueOnce(new Error("sin red"));
+    expect(await (await ask({ ...track, id: SPOTIFY_ID })).json()).toEqual(plain);
+    // Sin duración no se puede saber si los tiempos son de esta versión.
+    fetchMock.mockClear();
+    expect(await (await ask({ ...track, duration: "0", id: SPOTIFY_ID })).json()).toEqual(plain);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("acepta letra sin tiempos, y responde 404 si no hay ninguna", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ plainLyrics: "Uno\n\nDos" }));
     expect(await (await ask(track)).json()).toMatchObject({ synced: false, lines: [{ words: "Uno" }, { words: "Dos" }] });
