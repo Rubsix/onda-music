@@ -36,24 +36,6 @@ Medir en un teléfono cuántas peticiones hace cada canción antes de cambiar na
 
 No usan `checkRateLimit`: `yt/search`, `spotify/*`, `auth/login`, `lyrics`, `lab/weather`, `music-sync`, `mail/audio`, `mail/preview` y `mail/voice-note`. Tampoco las lecturas de `jam` y `wrapped-party`. Depende de D-03.
 
-### P-04. Falta comprobar el origen en Jam y Wrapped en grupo
-
-Los `POST` de `jam` y `wrapped-party` no usan `hasSameOrigin`. Antes de añadirlo hay que confirmar que las peticiones del servicio nativo, que no salen del WebView, sigan funcionando.
-
-### P-05. Listas de orígenes de la app distintas
-
-`request-security.ts` acepta cinco orígenes y `cors.ts` solo `https://onda.local` más los configurados. Conviene una única lista.
-
-### P-06. Clave débil en la caché de tokens de Spotify
-
-`fetchWebPlayerToken` identifica cada sesión con los primeros 24 y los últimos 12 caracteres de `sp_dc`, y la caché no tiene tope. Es mejor usar un hash del valor completo y limitar las entradas.
-
-### P-12. El modo aleatorio es lento con un solo artista
-
-`perceivedShuffle` tardó al menos 2,2 segundos en mezclar 4000 canciones del mismo artista en el PC del usuario. En un teléfono podría congelar la pantalla. Su prueba permite 3 segundos, así que falla cuando el PC está cargado.
-
-**Arreglo:** medir cómo crece el tiempo con 1000, 2000 y 4000 canciones antes de tocar el algoritmo.
-
 ## Prioridad baja
 
 ### P-07. Código y dependencias sin uso
@@ -86,3 +68,6 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **Falso aviso de bloqueo por edad** (19 de diciembre de 2026): corregido en `neutron`. Falta publicarlo (D-05).
 - **P-01 · Cerrar sesión en Android no borraba la cookie** (20 de diciembre de 2026): faltaba la ruta `POST` y el borrado salía sin `SameSite=None; Secure`, así que el WebView lo habría descartado. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor; no hace falta un APK nuevo.
 - **P-02 · Enlaces de audio caducados** (20 de diciembre de 2026): el servidor ya respeta `fresh=1` y `quality`, y no reparte un enlace si puede caducar mientras la web lo guarda. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor.
+- **P-04 y P-05 · Origen de las peticiones** (20 de diciembre de 2026): las acciones de Jam y Wrapped en grupo rechazan peticiones de otras webs, y los orígenes de la app viven en una sola lista, en `cors.ts`. Corregido en `neutron`.
+- **P-06 · Caché de tokens de Spotify** (20 de diciembre de 2026): cada sesión se identifica con un hash de su valor completo, y la caché guarda 500 como máximo.
+- **P-12 · Modo aleatorio lento** (20 de diciembre de 2026): mezclar 4000 canciones de un artista pasó de 873 a 402 ms en el PC, con el mismo resultado. El tiempo crece en proporción a las canciones. Falta medirlo en un teléfono.

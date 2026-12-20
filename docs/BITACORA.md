@@ -13,6 +13,37 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Tokens de Spotify y modo aleatorio (P-06 y P-12)
+
+**Hecho:**
+
+- La caché de tokens usa un hash de la sesión completa. Antes usaba un trozo, y dos cuentas parecidas podían compartir token. También tiene un tope de 500.
+- `perceivedShuffle` recorre las canciones una vez por elección, no tres.
+
+**Comprobado:**
+
+- El aleatorio da el mismo orden que la versión anterior en 1728 combinaciones con las mismas semillas.
+- Medianas de 7 repeticiones alternadas con 4000 canciones: un solo artista, de 873 a 402 ms; un artista y un álbum, de 1127 a 475 ms; 200 artistas, sin cambio apreciable.
+- Tanda completa: 1206 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** los tiempos en un teléfono.
+
+**Sigue:** P-10 y P-11, que son los que afectan a los bloqueos de YouTube.
+
+## 2026-12-20 · Origen en Jam y Wrapped en grupo (P-04 y P-05)
+
+**Hecho:**
+
+- Los `POST` de `jam` y `wrapped-party` rechazan con 403 las peticiones de otras webs o sin origen.
+- `request-security.ts` usa la lista de orígenes de `cors.ts`. Antes tenía otra, con cuatro orígenes que CORS no aceptaba.
+- La app Android ya enviaba el origen desde el primer commit del repositorio, también en las peticiones de Jam en segundo plano. Una prueba nueva lo vigila.
+
+**Comprobado:** pruebas nuevas de origen para las dos rutas y la tanda completa de la entrada anterior.
+
+**Sin comprobar:** un Jam entre dos teléfonos contra el servidor desplegado.
+
+**Sigue:** P-06 y P-12.
+
 ## 2026-12-20 · Enlaces de audio caducados (P-02)
 
 **Hecho:**
