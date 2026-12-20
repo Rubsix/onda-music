@@ -128,6 +128,7 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `getTasteSnapshot()` | `taste-profile.ts` | Artistas y canciones favoritos del momento. |
 | `syncMusicCloudNow()` | `music-cloud-sync.ts` | Envía el estado local, recibe el combinado y lo aplica. |
 | `mergeMusicSyncStates(…)` | `music-sync-contract.ts` | Combina dos estados. Un dato nuevo sincronizado empieza aquí. |
+| `fitMusicSyncState(state)` | `music-sync-contract.ts` | Recorta la copia para que quepa en un envío: deja lo más reciente y avisa con `trimmed`. |
 | `queueDownloads(…)` / `removeTrackOffline(…)` | `downloads.ts`, `offline.ts` | Encolan o borran descargas. |
 
 ## DJ Livi, Jam y buzón

@@ -370,6 +370,49 @@ export function parseMusicSyncState(value: unknown): MusicSyncState | null {
   };
 }
 
+/** Vercel corta peticiones y respuestas en 4,5 MB: se deja margen para el resto del mensaje. */
+export const MAX_MUSIC_SYNC_BYTES = 4_200_000;
+const HISTORY_SHARE = 0.4;
+
+const jsonBytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** Se queda con los primeros elementos que caben; `bytes` es lo que ocupan con sus comas. */
+function takeFitting<T>(items: T[], budget: number, stopAtFirst: boolean): { kept: T[]; bytes: number } {
+  const kept: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const size = jsonBytes(item) + 1;
+    if (bytes + size > budget) {
+      if (stopAtFirst) break;
+      continue;
+    }
+    kept.push(item);
+    bytes += size;
+  }
+  return { kept, bytes };
+}
+
+/**
+ * Recorta el estado para que quepa en un envío. Ajustes, borrados y colas van siempre; de las
+ * playlists y las escuchas viajan las más recientes. No se pierde nada: las dos partes combinan
+ * lo que reciben, así que lo omitido sigue donde estaba.
+ */
+export function fitMusicSyncState(state: MusicSyncState, maxBytes = MAX_MUSIC_SYNC_BYTES): { state: MusicSyncState; trimmed: boolean } {
+  if (jsonBytes(state) <= maxBytes) return { state, trimmed: false };
+  const fixed = jsonBytes({ ...state, history: [], localPlaylists: { ...state.localPlaylists, playlists: [] } });
+  const available = Math.max(0, maxBytes - fixed);
+  const newestHistory = [...state.history].sort((a, b) => b.playedAt - a.playedAt);
+  const newestPlaylists = [...state.localPlaylists.playlists].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Las escuchas tienen una parte asegurada; lo que no usen las playlists también es suyo.
+  const reserved = Math.min(available * HISTORY_SHARE, jsonBytes(newestHistory));
+  const playlists = takeFitting(newestPlaylists, available - reserved, false);
+  const history = takeFitting(newestHistory, available - playlists.bytes, true);
+  return {
+    state: { ...state, history: history.kept, localPlaylists: { ...state.localPlaylists, playlists: playlists.kept } },
+    trimmed: true,
+  };
+}
+
 function entryIdentity(entry: ListeningEntry): string {
   return `${entry.track.key}\u0000${entry.playedAt}`;
 }

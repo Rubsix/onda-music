@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { hasSameOrigin } from "@/lib/request-security";
-import { mergeMusicSyncStates, parseMusicSyncState, EMPTY_MUSIC_SYNC_STATE } from "@/lib/music-sync-contract";
+import { fitMusicSyncState, mergeMusicSyncStates, parseMusicSyncState, EMPTY_MUSIC_SYNC_STATE } from "@/lib/music-sync-contract";
 import { resolveSpotuiSession, spotuiGetMe } from "@/lib/spotui-engine";
 
 export const dynamic = "force-dynamic";
@@ -83,7 +83,9 @@ export async function POST(request: NextRequest) {
         WHERE spotify_user_id=${accountId}`);
       return next;
     });
-    return json({ ok: true, state: merged, syncedAt: Date.now() });
+    // La nube guarda todo; el envío de vuelta se recorta para no pasar el límite de Vercel.
+    const { state, trimmed } = fitMusicSyncState(merged);
+    return json({ ok: true, state, trimmed, syncedAt: Date.now() });
   } catch {
     return json({ error: "No se pudo guardar la sincronización en la base de datos." }, 500);
   }

@@ -16,7 +16,7 @@ import {
 } from "@/lib/listening-history";
 import { mergeSavedQueues, getSavedQueues, getSavedQueueDeletionIds, mergeSavedQueueDeletionIds } from "@/lib/saved-queues";
 import { getClientSession } from "@/lib/session-client";
-import { EMPTY_MUSIC_SYNC_STATE, parseMusicSyncState, type MusicSyncState } from "@/lib/music-sync-contract";
+import { EMPTY_MUSIC_SYNC_STATE, fitMusicSyncState, parseMusicSyncState, type MusicSyncState } from "@/lib/music-sync-contract";
 import { addMusicDataChangedListener } from "@/lib/music-data-events";
 import { apiFetch } from "@/lib/backend";
 import { applySyncedListeningControls, getListeningControlsSync } from "@/lib/listening-controls";
@@ -131,19 +131,6 @@ export async function checkMusicCloudSyncAvailability(): Promise<MusicCloudSyncA
   return { available: data.available === true, authenticated: data.authenticated === true };
 }
 
-/** El servidor acepta hasta 5 MB: si las playlists no caben, van las más recientes (el resto sigue aquí). */
-const PLAYLISTS_BUDGET_CHARS = 3_500_000;
-function fitPlaylistsInBudget(value: MusicSyncState["localPlaylists"]): MusicSyncState["localPlaylists"] {
-  let used = 0;
-  const playlists = [...value.playlists].sort((a, b) => b.updatedAt - a.updatedAt).filter((playlist) => {
-    const size = JSON.stringify(playlist).length;
-    if (used + size > PLAYLISTS_BUDGET_CHARS) return false;
-    used += size;
-    return true;
-  });
-  return { playlists, deleted: value.deleted };
-}
-
 function buildLocalState(): MusicSyncState {
   return {
     ...EMPTY_MUSIC_SYNC_STATE,
@@ -157,7 +144,7 @@ function buildLocalState(): MusicSyncState {
     listeningControls: getListeningControlsSync(),
     libraryOrganization: getLibraryOrganizationSync(),
     mixConfig: getMixConfigSync(),
-    localPlaylists: fitPlaylistsInBudget(getLocalPlaylistsSync()),
+    localPlaylists: getLocalPlaylistsSync(),
     extras: getExtrasSync(),
   };
 }
@@ -194,20 +181,21 @@ export async function syncMusicCloudNow(): Promise<MusicSyncState> {
 
   setStatus({ state: "syncing", message: "Sincronizando tus datos…", lastSyncedAt: getStatus().lastSyncedAt });
   const task = (async () => {
+    const { state: outgoing, trimmed } = fitMusicSyncState(buildLocalState());
     const response = await apiFetch("/api/music-sync", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...sessionHeaders() },
-      body: JSON.stringify({ state: buildLocalState() }),
+      body: JSON.stringify({ state: outgoing }),
       cache: "no-store",
     });
-    const data = await response.json().catch(() => ({})) as { state?: unknown; error?: string; syncedAt?: number };
+    const data = await response.json().catch(() => ({})) as { state?: unknown; error?: string; syncedAt?: number; trimmed?: boolean };
     if (!response.ok) throw new Error(data.error || "No se pudo sincronizar con la nube.");
     const remote = parseMusicSyncState(data.state);
     if (!remote) throw new Error("La nube devolvió datos de sincronización incompatibles.");
     if (scope !== accountScope()) throw new Error("La cuenta cambió durante la sincronización. Vuelve a intentarlo.");
     applyRemoteState(remote);
     const syncedAt = typeof data.syncedAt === "number" ? data.syncedAt : Date.now();
-    setStatus({ state: "synced", message: `Sincronizado ${new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" }).format(syncedAt)}`, lastSyncedAt: syncedAt });
+    setStatus({ state: "synced", message: `Sincronizado ${new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit" }).format(syncedAt)}${trimmed || data.trimmed === true ? ". Lo más antiguo no cabe y queda en este dispositivo o en la nube" : ""}`, lastSyncedAt: syncedAt });
     return remote;
   })();
   inFlightByAccount.set(scope, task);

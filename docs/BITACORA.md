@@ -13,6 +13,27 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Copia en la nube con mucha música
+
+**Hecho:**
+
+- El teléfono reservaba 3,5 MB para playlists sin contar el historial, que lleno ocupa unos 2,9 MB. La suma superaba el límite de 5 MB del servidor y el de 4,5 MB de Vercel, y no se sincronizaba nada.
+- `fitMusicSyncState` mide el tamaño real y envía lo más reciente que cabe. Se usa al enviar y al responder. Los ajustes, los borrados y las colas guardadas van siempre.
+- La nube guarda la combinación completa. Como cada parte combina lo que recibe, lo omitido no se borra. La pantalla avisa cuando no cabe todo.
+- Se descartó una sospecha: con el código actual, una copia guardada siempre pasa la validación, así que no se sustituye por error.
+
+**Comprobado:**
+
+- Con 5.000 escuchas y 20 playlists de 400 canciones, la copia pasa de más de 5 MB a menos de 4,2 MB y el servidor la acepta.
+- `music-sync` ya tiene pruebas de combinación, tamaño, origen, cuenta y borrado.
+- Tanda completa: 1229 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+
+**Sin comprobar:** el límite de Vercel con un envío real y una base de datos de verdad.
+
+**Límite conocido:** un dispositivo nuevo no recibe las playlists más antiguas si la copia completa no cabe en una respuesta.
+
+**Sigue:** pruebas para las demás rutas de API que no tienen.
+
 ## 2026-12-20 · Otra canción del mismo disco y radio vacía
 
 **Hecho:**

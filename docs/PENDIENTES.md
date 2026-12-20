@@ -48,7 +48,7 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 ## Ideas para las rondas nocturnas
 
-- Añadir pruebas a las rutas de API que no tienen: `auth/callback`, `health`, `lab/weather`, `lyrics`, `mobile/apk`, `mobile/update`, `music-sync`, `recognize` y `translate`.
+- Añadir pruebas a las rutas de API que no tienen: `auth/callback`, `health`, `lab/weather`, `lyrics`, `mobile/apk`, `mobile/update`, `recognize` y `translate`.
 - Revisar con `ui-ux-pro-max` el contraste, el tamaño de los botones y la lectura con teclado.
 
 ## Resuelto
@@ -63,4 +63,5 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **Identidades de YouTube que cortan el audio** (20 de diciembre de 2026): ONDA las detecta y las cambia, en Android y en el servidor. Corregido en `neutron`. Falta publicarlo (D-05).
 - **Sonaba otra canción del mismo disco** (20 de diciembre de 2026): pasaba con canciones que se llaman como su álbum, en la web y en Android. Además, la web no restaba puntos a reacciones ni tutoriales. Las dos puntúan ya igual. Corregido en `neutron`. Falta publicarlo (D-05).
 - **Radio vacía durante una hora** (20 de diciembre de 2026): si YouTube fallaba, el servidor guardaba la lista vacía y la repartía a todos. Ahora solo guarda listas con canciones. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor (D-05).
+- **La copia en la nube dejaba de funcionar con mucha música** (20 de diciembre de 2026): un historial lleno y muchas playlists superaban el límite del servidor, que lo rechazaba todo. Ahora viaja lo más reciente que cabe y no se borra nada. Corregido en `neutron`. Hace falta publicar el APK y desplegar el servidor (D-05).
 - **P-08 · Documentación antigua** (20 de diciembre de 2026): el README y las guías explican que los APK se publican en Releases, y `.env.example` incluye las variables que faltaban.
