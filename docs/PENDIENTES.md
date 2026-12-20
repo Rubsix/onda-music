@@ -8,7 +8,6 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 |---|---|
 | D-02 | Si se pueden eliminar las dependencias y el código sin uso de P-07. |
 | D-03 | Qué límites de peticiones se quieren en las rutas de P-03, para no frenar el uso normal. |
-| D-04 | Si se instala JDK 21 y el SDK de Android en este PC. Sin ellos, Java solo se prueba en GitHub Actions. |
 | D-05 | Cuándo publicar la corrección de la restricción de edad (`[apk-test]` o `[apk]`). Hasta entonces, los teléfonos siguen mostrando el falso aviso de bloqueo. |
 | D-06 | Si se corrige Sonora, donde apareció otro fallo. Está descrito en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
 

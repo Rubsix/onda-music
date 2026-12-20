@@ -35,7 +35,7 @@ npm run build
 npm run android:sync    # compila mobile/ y lo copia a android/
 ```
 
-Las pruebas Java y el APK necesitan JDK 21 y el SDK de Android. Si el PC no los tiene, los valida GitHub Actions: dilo así, no como probado en local.
+Las pruebas Java y el APK necesitan JDK 21 y el SDK de Android. En el PC del usuario están en `C:\Program Files\Java\jdk-21` y `D:\Android\sdk`, pero el `java` del PATH es la versión 8: define `JAVA_HOME` y `ANDROID_HOME` antes de usar Gradle. Si algo solo se probó en GitHub Actions, dilo así.
 
 ## Git y publicación
 

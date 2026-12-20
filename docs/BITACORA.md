@@ -13,6 +13,21 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · APK de ONDA Test compilado en el PC
+
+**Hecho:** se compiló ONDA Test 1.1.158 desde `4cce2ca`, con las dos correcciones. Está en `apk/ONDA-Test-1.1.158.apk`, que Git ignora. Hubo que instalar el NDK 27.3.13750724 en `D:\Android\sdk`.
+
+**Comprobado:**
+
+- El paquete es `app.onda.music.test`, la firma es válida y la corrección de la restricción de edad está dentro.
+- El CI de `4cce2ca` terminó bien: 221 pruebas Java sin fallos y la prueba de reproducción sin conexión en el emulador.
+
+**Sin comprobar:** el APK en un teléfono.
+
+**A tener en cuenta:** lleva la firma de este PC, distinta de la del CI. No se instala encima de un ONDA Test publicado: hay que desinstalarlo antes, y eso borra sus datos. La app oficial no se toca. Por la misma razón, tampoco acepta las actualizaciones publicadas.
+
+**Sigue:** P-02.
+
 ## 2026-12-20 · Cerrar sesión en Android (P-01)
 
 **Hecho:** `/api/auth/logout` acepta `POST`, comprueba el origen y borra las cookies con los mismos atributos con que se crearon. Antes la app recibía un error y la cookie de Spotify podía quedarse en el teléfono.
@@ -63,7 +78,7 @@ Formato de una entrada:
 **Sin comprobar:**
 
 - El estado inicial de lint, tipos y pruebas: se estaba ejecutando al escribir esta entrada.
-- La compilación de Android y las pruebas Java: este PC tiene Java 8 y no tiene el SDK. Las valida GitHub Actions.
+- La compilación de Android y las pruebas Java. Aquí se anotó que el PC no tenía las herramientas, y era un error: solo se miró el `java` del PATH.
 - Los hallazgos salen de leer el código; ninguno se ha reproducido en un teléfono.
 
 **Sigue:** anotar el resultado de las comprobaciones y empezar la tarea que escriba el usuario.
