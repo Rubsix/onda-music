@@ -13,12 +13,6 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 
 ## Prioridad alta
 
-### P-02. El servidor puede entregar enlaces de audio caducados
-
-Android pide `/api/yt/audio` y `/api/yt/stream` con `fresh=1` y, en descargas, con `quality`. El servidor ignora los dos. Además guarda la respuesta 4 horas y permite servir una copia antigua hasta 24 horas más, cuando los enlaces duran unas 6.
-
-**Arreglo:** saltar la caché con `fresh=1`, respetar `quality` y no servir una copia más allá de la vida del enlace.
-
 ### P-10. Los respaldos de audio de Android no funcionan
 
 Si fallan las rutas de NewPipe, no queda ninguna que sirva. Comprobado el 19 de diciembre de 2026 desde una sola red:
@@ -54,6 +48,12 @@ Los `POST` de `jam` y `wrapped-party` no usan `hasSameOrigin`. Antes de añadirl
 
 `fetchWebPlayerToken` identifica cada sesión con los primeros 24 y los últimos 12 caracteres de `sp_dc`, y la caché no tiene tope. Es mejor usar un hash del valor completo y limitar las entradas.
 
+### P-12. El modo aleatorio es lento con un solo artista
+
+`perceivedShuffle` tardó al menos 2,2 segundos en mezclar 4000 canciones del mismo artista en el PC del usuario. En un teléfono podría congelar la pantalla. Su prueba permite 3 segundos, así que falla cuando el PC está cargado.
+
+**Arreglo:** medir cómo crece el tiempo con 1000, 2000 y 4000 canciones antes de tocar el algoritmo.
+
 ## Prioridad baja
 
 ### P-07. Código y dependencias sin uso
@@ -85,3 +85,4 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **D-01 · Tarea principal** (19 de diciembre de 2026): averiguar por qué ONDA recibe la restricción de YouTube y Sonora no. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
 - **Falso aviso de bloqueo por edad** (19 de diciembre de 2026): corregido en `neutron`. Falta publicarlo (D-05).
 - **P-01 · Cerrar sesión en Android no borraba la cookie** (20 de diciembre de 2026): faltaba la ruta `POST` y el borrado salía sin `SameSite=None; Secure`, así que el WebView lo habría descartado. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor; no hace falta un APK nuevo.
+- **P-02 · Enlaces de audio caducados** (20 de diciembre de 2026): el servidor ya respeta `fresh=1` y `quality`, y no reparte un enlace si puede caducar mientras la web lo guarda. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor.

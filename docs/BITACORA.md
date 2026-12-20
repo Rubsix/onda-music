@@ -13,6 +13,24 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Enlaces de audio caducados (P-02)
+
+**Hecho:**
+
+- Empezó el modo nocturno, con el PC en buen estado.
+- Las rutas `/api/yt/audio` y `/api/yt/stream` comparten una caché que lee la caducidad del enlace. El servidor lo guardaba 4 horas, la CDN hasta 28 y la web otras 4, cuando dura unas 6.
+- `fresh=1` saca un enlace nuevo y `quality` elige la calidad de la descarga. Antes se ignoraban.
+
+**Comprobado:**
+
+- Pruebas nuevas de la caché y de las dos rutas, lint y tipos, sin errores.
+- Tanda completa con el PC cargado: 1185 pruebas pasaron y una falló. Dos archivos no arrancaron y, repetidos aparte, pasaron.
+- La que falló mide la velocidad del modo aleatorio, que no se tocó. Repetida sola tardó entre 2,2 y 11,3 segundos según la carga, con un límite de 3 (P-12).
+
+**Sin comprobar:** el efecto en el servidor desplegado, que además sigue rechazado por YouTube (P-10).
+
+**Sigue:** P-04 y P-05, que van juntos.
+
 ## 2026-12-20 · APK de ONDA Test compilado en el PC
 
 **Hecho:** se compiló ONDA Test 1.1.158 desde `4cce2ca`, con las dos correcciones. Está en `apk/ONDA-Test-1.1.158.apk`, que Git ignora. Hubo que instalar el NDK 27.3.13750724 en `D:\Android\sdk`.

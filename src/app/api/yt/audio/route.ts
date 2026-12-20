@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AudioLinkCache, audioLinkHeaders, parseAudioLinkRequest, type AudioLinkRequest } from "@/lib/audio-link-cache";
+import type { DownloadQuality } from "@/lib/download-quality";
 import {
   androidClient,
   embeddedClient,
@@ -17,21 +19,17 @@ import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/yt/audio?videoId=<id> → { url, mime }
+ * GET /api/yt/audio?videoId=<id>[&fresh=1][&quality=low|standard|high] → { url, mime }
  * Extracción Innertube en servidor.
  * Orden: TV → EMBED → TVD → VIS → ANDROID → REMIX → WEB
  * (primero los clientes sin política PO conocida).
  * v2: descrifra firmas (motor por ejecución) + verifica 1 byte antes de servir.
  * v3: + signatureTimestamp + clientes tvd/vis.
  */
-const CDN_HEADERS = {
-  "cache-control": "public, s-maxage=14400, stale-while-revalidate=86400",
-};
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
-const cache = new Map<string, { url: string; mime: string; via: string; at: number }>();
-const CACHE_TTL_MS = 4 * 3600_000;
+const cache = new AudioLinkCache<{ url: string; mime: string; via: string }>();
 const webVerCache = { at: 0, v: "2.20241201.00.00" };
 
 async function webVersion(): Promise<string> {
@@ -98,6 +96,7 @@ async function attemptResolve(
   settled: PromiseSettledResult<unknown>[],
   gvsPot: string | null,
   diag: Diag,
+  quality?: DownloadQuality,
 ): Promise<{ url: string; mime: string; via: string } | null> {
   for (let i = 0; i < clients.length; i++) {
     const name = clients[i].name;
@@ -108,7 +107,7 @@ async function attemptResolve(
     }
     try {
       const data = r.value;
-      const { status, reason, audio } = pickAudio(data);
+      const { status, reason, audio } = pickAudio(data, quality);
       if (status !== "OK" || !audio) {
         diag.push({
           client: name,
@@ -153,13 +152,9 @@ export async function GET(req: NextRequest) {
   if (!/^[\w-]{11}$/.test(id)) return NextResponse.json({ error: "bad_id" }, { status: 400 });
   const decision = await checkRateLimit(req, { name: "youtube-audio", limit: 24, windowSeconds: 60 });
   if (!decision.allowed) return rateLimitResponse(decision);
-  const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    return NextResponse.json(
-      { url: hit.url, mime: hit.mime, via: hit.via },
-      { headers: CDN_HEADERS },
-    );
-  }
+  const request = parseAudioLinkRequest(req.nextUrl.searchParams, id);
+  const hit = cache.get(request);
+  if (hit) return NextResponse.json(hit.value, { headers: audioLinkHeaders(request, hit.until) });
   const [webVer, sts] = await Promise.all([webVersion(), playerSts()]);
   const clients = [
     tvClient(),
@@ -173,8 +168,8 @@ export async function GET(req: NextRequest) {
   const diag: Array<{ client: string; status?: string; error?: string; reason?: string }> = [];
   // Fase 1: sin PO (rápida; si la IP no está marcada, gana aquí).
   const s1 = await Promise.allSettled(clients.map((c) => playerRequest(id, c, 4000, false, sts)));
-  const hit1 = await attemptResolve(clients, s1, null, diag);
-  if (hit1) return store(id, hit1.url, hit1.mime, hit1.via);
+  const hit1 = await attemptResolve(clients, s1, null, diag, request.quality);
+  if (hit1) return store(request, hit1);
   // Fase 2 (PO) desactivada por defecto: experimento concluido — el token webpo
   // válido es ignorado por el endpoint player en web-family (yt-dlp solo usa
   // PO de player en android/ios vía DroidGuard, o cookies). Se conserva el
@@ -192,13 +187,11 @@ export async function GET(req: NextRequest) {
     clients.map((c) => playerRequest(id, c, 4000, false, sts, playerPot, vd || null)),
   );
   const gvs = (await po.poToken(vd || id)) ?? playerPot;
-  const hit2 = await attemptResolve(clients, s2, gvs, diag);
-  if (hit2) return store(id, hit2.url, hit2.mime, hit2.via);
+  const hit2 = await attemptResolve(clients, s2, gvs, diag, request.quality);
+  if (hit2) return store(request, hit2);
   return NextResponse.json({ error: "no_audio", videoId: id, diag }, { status: 502 });
 }
 
-function store(id: string, url: string, mime: string, via: string) {
-  if (cache.size > 2000) cache.clear();
-  cache.set(id, { url, mime, via, at: Date.now() });
-  return NextResponse.json({ url, mime, via }, { headers: CDN_HEADERS });
+function store(request: AudioLinkRequest, link: { url: string; mime: string; via: string }) {
+  return NextResponse.json(link, { headers: audioLinkHeaders(request, cache.set(request, link)) });
 }

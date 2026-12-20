@@ -88,6 +88,7 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `scoreYoutubeCandidate(…)` | Puntúa un candidato por título, artista, duración, álbum y versión. Equivale a `SongScorer.java`. |
 | `albumVariant(album)` | Detecta si el álbum es en vivo o acústico. |
 | `searchYouTubeTracks` / `searchYouTubeVideos` | Búsqueda de canciones y de videos. |
+| `AudioLinkCache` / `shareableUntil(url, now)` | En `audio-link-cache.ts`: guardan los enlaces de audio solo mientras les quede vida suficiente. |
 | `radioFor` / `videoRadioFor` | Radio musical y radio de videos parecidos. |
 
 ## Android
