@@ -8,29 +8,25 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 |---|---|
 | D-02 | Si se pueden eliminar las dependencias y el código sin uso de P-07. |
 | D-03 | Qué límites de peticiones se quieren en las rutas de P-03, para no frenar el uso normal. |
-| D-05 | Cuándo publicar la corrección de la restricción de edad (`[apk-test]` o `[apk]`). Hasta entonces, los teléfonos siguen mostrando el falso aviso de bloqueo. |
-| D-06 | Si se corrige Sonora, donde apareció otro fallo. Está descrito en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
+| D-05 | Cuándo publicar las correcciones de YouTube (`[apk-test]` o `[apk]`) y desplegar el servidor. Hasta entonces, los teléfonos siguen con las identidades que cortan el audio y el falso aviso de bloqueo. |
+| D-06 | Si se revisa en Sonora qué pasa cuando una identidad de YouTube corta los enlaces. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
 
 ## Prioridad alta
 
-### P-10. Los respaldos de audio de Android no funcionan
+### P-10. El respaldo `NativeYoutube.audio` no funciona
 
-Si fallan las rutas de NewPipe, no queda ninguna que sirva. Comprobado el 19 de diciembre de 2026 desde una sola red:
+Prueba `ANDROID`, que responde sin enlaces directos, y `TVHTML5`, que recibe «confirma que no eres un bot». Son dos peticiones perdidas por cada fallo. Solo se probó desde una red.
 
-- `NativeYoutube.audio` prueba `ANDROID`, que responde sin enlaces directos, y `TVHTML5`, que recibe «confirma que no eres un bot». Son dos peticiones perdidas por cada fallo.
-- El servidor publicado respondió 502 en las dos canciones probadas: YouTube rechazó a sus siete clientes.
-
-**Arreglo:** quitar `NativeYoutube.audio` o darle un cliente que funcione, y enviar `visitorData` desde el servidor. Lo segundo puede no bastar, porque su IP es de un centro de datos.
+**Arreglo:** confirmarlo en datos móviles y quitarlo.
 
 ## Prioridad media
 
 ### P-11. Peticiones a YouTube que se pueden ahorrar
 
 - Las búsquedas de `NativeYoutube` van sin `visitorData`.
-- Con NewPipe 0.27.2, el extractor completo pide el audio con el mismo cliente que la ruta rápida. Si esta recibe un rechazo, el completo lo repite.
 - ONDA precarga las cuatro canciones siguientes y la anterior; Sonora, solo dos.
 
-Medir en un teléfono cuántas peticiones hace cada canción antes de cambiar nada.
+Medir en un teléfono cuántas peticiones hace cada canción antes de cambiar nada. Cuando YouTube responde «bot» a la ruta rápida, el extractor completo debe seguir intentándolo, porque lo hace con una identidad nueva.
 
 ### P-03. Rutas sin límite de peticiones
 
@@ -71,3 +67,4 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **P-04 y P-05 · Origen de las peticiones** (20 de diciembre de 2026): las acciones de Jam y Wrapped en grupo rechazan peticiones de otras webs, y los orígenes de la app viven en una sola lista, en `cors.ts`. Corregido en `neutron`.
 - **P-06 · Caché de tokens de Spotify** (20 de diciembre de 2026): cada sesión se identifica con un hash de su valor completo, y la caché guarda 500 como máximo.
 - **P-12 · Modo aleatorio lento** (20 de diciembre de 2026): mezclar 4000 canciones de un artista pasó de 873 a 402 ms en el PC, con el mismo resultado. El tiempo crece en proporción a las canciones. Falta medirlo en un teléfono.
+- **Identidades de YouTube que cortan el audio** (20 de diciembre de 2026): ONDA las detecta y las cambia, en Android y en el servidor. Corregido en `neutron`. Falta publicarlo (D-05).

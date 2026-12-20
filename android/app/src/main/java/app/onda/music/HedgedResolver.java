@@ -24,6 +24,8 @@ final class HedgedResolver<T> {
                 pending--;
                 try { T value = ready.get(); winner = ready; return value; }
                 catch (ExecutionException error) { primaryFailure = failure(error.getCause()); }
+                // La restricción de edad es del video: la otra ruta solo gastaría peticiones.
+                if (AudioFailure.isAgeRestricted(primaryFailure)) throw primaryFailure;
             }
             try { second = completed.submit(() -> scoped(b, alternate)); pending++; }
             catch (RejectedExecutionException busy) { /* dejar acabar el primario, sin lanzar más tráfico */ }

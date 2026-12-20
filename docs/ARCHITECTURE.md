@@ -73,7 +73,7 @@ Next.js 16, React 19, TypeScript 5.9 estricto, Tailwind 4, SWR y framer-motion. 
 1. `setQueue` pasa la cola al servicio y Media3 pide los datos al abrir cada canción.
 2. `SongResolver` usa, por orden: el archivo descargado, la caché y las rutas de red. Las rutas empiezan escalonadas (`HedgedResolver`) y el servidor es la última.
 3. `warmNext` prepara los enlaces de las cuatro siguientes y baja el principio de las dos primeras.
-4. `RequestBudget` limita las peticiones (8 por minuto y 60 por hora). Si YouTube bloquea la red, el proveedor se pausa 15 minutos y la música sigue con lo guardado. Una canción con restricción de edad no cuenta como bloqueo: se salta. Más detalle en el [diagnóstico de YouTube](DIAGNOSTICO-YOUTUBE.md).
+4. `RequestBudget` limita las peticiones (8 por minuto y 60 por hora). Si YouTube bloquea la red, el proveedor se pausa 15 minutos y la música sigue con lo guardado. Una canción con restricción de edad no cuenta como bloqueo: se salta. La identidad anónima de YouTube se guarda una hora y se cambia si sus enlaces se cortan. Más detalle en el [diagnóstico de YouTube](DIAGNOSTICO-YOUTUBE.md).
 
 ### Cola y contexto
 

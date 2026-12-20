@@ -50,6 +50,7 @@ vi.mock("@/lib/innertube", () => ({
   visClient: () => ({ name: "vis" }),
   webClient: (version: string) => ({ name: `web-${version}` }),
 }));
+vi.mock("@/lib/innertube-visitor", () => ({ visitorDataFor: async () => null }));
 vi.mock("@/lib/sigdecipher", () => ({
   decipherCipher: decipherCipherMock,
   playerJsUrl: playerJsUrlMock,

@@ -11,6 +11,7 @@ import {
   webClient,
   type InnertubeClient,
 } from "@/lib/innertube";
+import { visitorDataFor } from "@/lib/innertube-visitor";
 import { decipherCipher, playerJsUrl, playerSts } from "@/lib/sigdecipher";
 
 const MEDIA_USER_AGENT =
@@ -52,12 +53,13 @@ export async function streamMailAudio(
 }
 
 async function playInnertubeAudio(videoId: string, range: string | null, retry: boolean): Promise<Response | null> {
-  const [version, sts] = await Promise.all([currentWebVersion(), playerSts().catch(() => null)]);
+  const vis = visClient();
+  const [version, sts, visitor] = await Promise.all([currentWebVersion(), playerSts().catch(() => null), visitorDataFor(vis)]);
   const clients: InnertubeClient[] = [
     tvClient(),
     embeddedClient(),
     tvdClient(),
-    visClient(),
+    vis,
     androidClient(),
     remixClient(),
     webClient(version),
@@ -65,7 +67,7 @@ async function playInnertubeAudio(videoId: string, range: string | null, retry: 
   if (retry) clients.reverse();
 
   const results = await Promise.allSettled(
-    clients.map((client) => playerRequest(videoId, client, 4_000, false, sts)),
+    clients.map((client) => playerRequest(videoId, client, 4_000, false, sts, null, client === vis ? visitor : null)),
   );
   const candidates: AudioCandidate[] = [];
   const seen = new Set<string>();

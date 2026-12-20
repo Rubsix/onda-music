@@ -109,6 +109,7 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `DownloadStore.completedFile(…)` | `DownloadStore` | Archivo descargado de una canción, si existe. |
 | `SecureSessionStore` | clase | Cifra la sesión con Android Keystore. |
 | `RequestBudget` | clase | Frena las peticiones para que YouTube no bloquee la red. |
+| `withWorkingIdentity(…)` | `YoutubeExtractor` | Comprueba una vez cada identidad de YouTube y la cambia si sus enlaces se cortan. En el servidor, `visitorDataFor` (`innertube-visitor.ts`). |
 | `refusal` | `YoutubeExtractor` | Traduce una respuesta distinta de `OK`: edad, bloqueo de la red o canción sin audio. |
 | `isAgeRestricted` | `AudioFailure` | Indica si el fallo es por restricción de edad. Es definitivo, pero solo para ese video. |
 | `AndroidUpdateManager` | clase | Descarga y verifica una actualización. |

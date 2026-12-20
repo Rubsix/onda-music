@@ -40,6 +40,14 @@ public class HedgedResolverTest {
         try { assertEquals("alternative", new HedgedResolver<String>(workers).resolve(() -> { throw new IOException("primary failed"); }, () -> "alternative", 5000, 6000)); }
         finally { workers.shutdownNow(); }
     }
+    @Test public void anAgeRestrictionDoesNotSpendRequestsOnTheOtherRoute() throws Exception {
+        ExecutorService workers = Executors.newFixedThreadPool(2); AtomicInteger alternate = new AtomicInteger();
+        try {
+            try { new HedgedResolver<String>(workers).resolve(() -> { throw AudioFailure.ageRestricted("extract"); }, () -> { alternate.incrementAndGet(); return "alternate"; }, 5000, 6000); fail(); }
+            catch (AudioFailure expected) { assertTrue(AudioFailure.isAgeRestricted(expected)); }
+            assertEquals(0, alternate.get());
+        } finally { workers.shutdownNow(); }
+    }
     @Test public void bothFailuresKeepThePrimaryDiagnostic() throws Exception {
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {

@@ -662,6 +662,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     retriedKey = item.mediaId;
                     context.metrics.retry(item.mediaId, failureCode(error, "playback"));
                     resolver.forget(item.mediaId);
+                    // Un 403 puede venir de la identidad y no del enlace: reutilizarla repetiría el fallo.
+                    if (expired) ExtractorDownloader.forgetVisitors();
                     player.prepare();
                     return;
                 }

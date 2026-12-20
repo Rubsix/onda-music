@@ -13,6 +13,7 @@ import {
   webClient,
   type InnertubeClient,
 } from "@/lib/innertube";
+import { forgetVisitorData, visitorDataFor } from "@/lib/innertube-visitor";
 import { decipherCipher, playerJsUrl, playerSts, shortErr, verifyAudioUrl } from "@/lib/sigdecipher";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -88,6 +89,9 @@ function withPot(url: string, pot: string | null): string {
   }
 }
 
+/** «Confirma tu edad» también llega como LOGIN_REQUIRED, pero es del video y no de la identidad. */
+const isAgeNotice = (reason?: string) => /\b(age|edad)\b/i.test(reason ?? "");
+
 type Diag = Array<{ client: string; status?: string; error?: string; reason?: string }>;
 
 /** Resuelve el primer audio usable de un lote player (verificado con 1 byte). */
@@ -155,21 +159,34 @@ export async function GET(req: NextRequest) {
   const request = parseAudioLinkRequest(req.nextUrl.searchParams, id);
   const hit = cache.get(request);
   if (hit) return NextResponse.json(hit.value, { headers: audioLinkHeaders(request, hit.until) });
-  const [webVer, sts] = await Promise.all([webVersion(), playerSts()]);
+  const vis = visClient();
+  const [webVer, sts, visitor] = await Promise.all([webVersion(), playerSts(), visitorDataFor(vis)]);
   const clients = [
     tvClient(),
     embeddedClient(),
     tvdClient(),
-    visClient(),
+    vis,
     androidClient(),
     remixClient(),
     webClient(webVer),
   ];
   const diag: Array<{ client: string; status?: string; error?: string; reason?: string }> = [];
   // Fase 1: sin PO (rápida; si la IP no está marcada, gana aquí).
-  const s1 = await Promise.allSettled(clients.map((c) => playerRequest(id, c, 4000, false, sts)));
+  const s1 = await Promise.allSettled(clients.map((c) => playerRequest(id, c, 4000, false, sts, null, c === vis ? visitor : null)));
   const hit1 = await attemptResolve(clients, s1, null, diag, request.quality);
   if (hit1) return store(request, hit1);
+  // Enlace cortado o identidad rechazada: una sola vez más, con una identidad nueva.
+  const rejected = diag.find((entry) => entry.client === vis.name);
+  if (visitor && (rejected?.error === "verify403" || rejected?.status === "LOGIN_REQUIRED") && !isAgeNotice(rejected.reason)) {
+    forgetVisitorData(visitor);
+    const renewed = await visitorDataFor(vis);
+    if (renewed) {
+      const again = await Promise.allSettled([playerRequest(id, vis, 4000, false, sts, null, renewed)]);
+      const hit = await attemptResolve([vis], again, null, diag, request.quality);
+      if (hit) return store(request, hit);
+      forgetVisitorData(renewed);
+    }
+  }
   // Fase 2 (PO) desactivada por defecto: experimento concluido — el token webpo
   // válido es ignorado por el endpoint player en web-family (yt-dlp solo usa
   // PO de player en android/ios vía DroidGuard, o cookies). Se conserva el

@@ -13,6 +13,26 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Identidades de YouTube que cortan el audio
+
+**Hecho:**
+
+- Al revisar el servidor apareció un resultado que contradecía el diagnóstico del día 19. Una prueba con 15 identidades mostró la causa real: algunas entregan enlaces que se cortan. Se reescribió el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
+- Android comprueba cada identidad nueva y la cambia si corta. Antes la reutilizaba una hora, también al reintentar.
+- El servidor envía identidad y comprueba el último byte del enlace, no el primero.
+- Con una restricción de edad ya no se lanza el extractor completo.
+
+**Comprobado:**
+
+- El extractor real de ONDA, en este PC, con 12 identidades nuevas y dos intentos: 11 dieron canciones enteras y una agotó los intentos. Después se subió a tres, sin repetir esta prueba.
+- La ruta `/api/yt/audio` en local: tres canciones, las tres enteras. Con la configuración anterior, YouTube rechazó las dos que se probaron.
+- Pruebas Java en el PC: 227 sin fallos, y otra vez sin fallos tras el último ajuste.
+- Tanda completa: 1210 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** un teléfono, la red del autor y el servidor desplegado.
+
+**Sigue:** compilar un APK nuevo con esta corrección.
+
 ## 2026-12-20 · Tokens de Spotify y modo aleatorio (P-06 y P-12)
 
 **Hecho:**

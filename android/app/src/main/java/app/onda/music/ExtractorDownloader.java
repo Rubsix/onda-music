@@ -28,11 +28,21 @@ final class ExtractorDownloader extends Downloader {
      */
     static final long VISITOR_TTL_MS = 60L * 60_000L;
     private static final java.util.concurrent.ConcurrentHashMap<String, CachedVisitor> visitors = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final class CachedVisitor {
+    static final class CachedVisitor {
         final Response response; final long expiresAt;
+        /** Ya se comprobó que sus enlaces bajan enteros. */
+        volatile boolean proven;
         CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
     }
     static void forgetVisitors() { visitors.clear(); }
+    /** Identidad en uso para pedir el audio (cliente VISIONOS), o null si no hay ninguna vigente. */
+    static CachedVisitor audioIdentity() {
+        for (Map.Entry<String, CachedVisitor> entry : visitors.entrySet())
+            if (entry.getKey().startsWith("VISIONOS|") && entry.getValue().expiresAt > System.currentTimeMillis()) return entry.getValue();
+        return null;
+    }
+    /** Suelta solo esa identidad: otra ruta pudo haber guardado ya una nueva. */
+    static void discard(CachedVisitor identity) { visitors.values().remove(identity); }
     private static final java.util.regex.Pattern REASON = java.util.regex.Pattern.compile("\"reason\"\\s*:\\s*\"([^\"]*)\"");
     /** Un video con restricción de edad también responde LOGIN_REQUIRED, pero la identidad sigue sirviendo. */
     static boolean rejectsVisitor(String body) {
