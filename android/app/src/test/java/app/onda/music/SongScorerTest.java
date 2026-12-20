@@ -270,6 +270,15 @@ public class SongScorerTest {
     }
 
     @Test
+    public void anotherSongOfASelfTitledAlbumIsRejected() {
+        // El álbum viaja en el canal: «Faith» no es «After Hours» por estar en ese disco.
+        assertTrue(SongScorer.accepts(SongScorer.score("After Hours", "The Weeknd", 361_000,
+                "After Hours", "The Weeknd • After Hours • 6:02", 362_000, true, "After Hours", "After Hours")));
+        assertFalse(SongScorer.accepts(SongScorer.score("After Hours", "The Weeknd", 361_000,
+                "Faith", "The Weeknd • After Hours • 4:44", 284_000, true, "After Hours", "After Hours")));
+    }
+
+    @Test
     public void officialTitlesWithArtistFeatAndNoiseStillMatch() {
         assertTrue(SongScorer.accepts(SongScorer.score("Despacito", "Luis Fonsi, Daddy Yankee", 229_000,
                 "Luis Fonsi - Despacito ft. Daddy Yankee (Official Music Video)", "LuisFonsiVEVO", 282_000)));

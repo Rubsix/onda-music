@@ -13,6 +13,31 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Otra canción del mismo disco y radio vacía
+
+**Hecho:**
+
+- En canciones que se llaman como su álbum podía sonar otra del mismo disco: al pedir «After Hours» se aceptaba «Faith». El nombre del álbum contaba como si fuera el título. Corregido en la web y en Android.
+- La web no restaba puntos a reacciones, tutoriales ni letras, y Android sí. Ahora usan las mismas listas de palabras, y `scorer-parity.test.ts` falla si dejan de coincidir.
+- Al subir `SongScorer.VERSION` a 14, cada teléfono vuelve a buscar una vez las canciones que ya tenía emparejadas. Las descargas no cambian.
+- El servidor ya no guarda una radio vacía.
+- `HedgedOpenTest` falló una vez con el PC cargado porque contaba milisegundos. Ahora espera a que salgan las dos conexiones.
+
+**Comprobado:**
+
+- Las dos puntuaciones dan el mismo resultado en 255.195 casos generados. Antes diferían en 36.619, y en 5.003 cambiaba si el video se aceptaba.
+- Con búsquedas reales de diez títulos de disco, dejan de aceptarse «Faith», «ME!» y «Corazón», y las canciones correctas siguen elegidas.
+- Pruebas Java en el PC: 228 sin fallos.
+- Tanda completa: 1222 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** un teléfono y el servidor desplegado.
+
+**Límite conocido:** si el título del video menciona el disco, como «Lithium (Nevermind full album playlist)» al pedir «Nevermind», todavía se acepta.
+
+**APK:** `apk/ONDA-Test-1.1.162.apk`, con la misma firma que el 1.1.158 y el 1.1.161 de este PC.
+
+**Sigue:** pruebas para las rutas de API que no tienen.
+
 ## 2026-12-20 · Identidades de YouTube que cortan el audio
 
 **Hecho:**

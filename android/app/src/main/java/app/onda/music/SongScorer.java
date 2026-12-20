@@ -47,13 +47,18 @@ import java.util.Set;
  *   OTRA canción y se rechaza.
  * - Subir la versión borra los emparejamientos guardados con la regla vieja.
  *
+ * Reglas v14 (discos que se llaman como la canción):
+ * - El título base se busca solo en el TÍTULO del resultado. El canal de YouTube Music trae
+ *   también el álbum, y al pedir «After Hours» cualquier canción de ese disco («Faith»)
+ *   parecía tener el título completo.
+ *
  * Reglas v11:
  * - El título base pesa 55 puntos y la cobertura del título completo 10; así los
  *   créditos de invitados y el sufijo de álbum no esconden la grabación correcta.
  */
 public final class SongScorer {
     /** Súbelo al cambiar las reglas: invalida coincidencias cacheadas con reglas viejas. */
-    static final int VERSION = 13;
+    static final int VERSION = 14;
     /** Puntaje mínimo para aceptar un video como equivalente. */
     static final double ACCEPT_THRESHOLD = 60.0;
 
@@ -148,7 +153,7 @@ public final class SongScorer {
         if (delta >= 0 && delta > Math.max(DURATION_HARD_MS, (long) (expectedMs * DURATION_HARD_RATIO))) return 0;
 
         double titleCoverage = coverage(wantedTitleWords, candidateWords);
-        double coreCoverage = coverage(words(normalize(coreTitle(title))), candidateWords);
+        double coreCoverage = coverage(words(normalize(coreTitle(title))), candidateTitleWords);
         double artistCoverage = coverage(wantedArtistWords, candidateWords);
         // No aceptar coincidencias por el título solo: canciones de una palabra como
         // «Inevitable» aparecen en muchos artistas y no identifican una versión.

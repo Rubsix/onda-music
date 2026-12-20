@@ -17,7 +17,10 @@ export async function GET(req: NextRequest) {
       { tracks },
       {
         headers: {
-          "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+          // Vacía suele ser un fallo de YouTube: guardarla dejaría a todos sin radio una hora.
+          "cache-control": tracks.length > 0
+            ? "public, s-maxage=3600, stale-while-revalidate=86400"
+            : "no-store",
         },
       },
     );
