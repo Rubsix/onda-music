@@ -1,6 +1,6 @@
 "use client";
 
-import { useAndroidBack } from "@/hooks/useAndroidBack";
+import { useDismiss } from "@/hooks/useDismiss";
 import { isAndroid, Onda } from "@/lib/native";
 import { App } from "@capacitor/app";
 import { Share } from "@capacitor/share";
@@ -260,7 +260,7 @@ export default function JamManager({ me }: { me: SpUser }) {
   const [copied, setCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const initialLinkHandled = useRef(false);
-  useAndroidBack(modalOpen, () => { setModalOpen(false); return true; }, 80);
+  useDismiss(modalOpen, () => setModalOpen(false), 80);
   useEffect(() => {
     if (!initialJamCode || initialLinkHandled.current) return;
     initialLinkHandled.current = true;
@@ -1247,12 +1247,15 @@ export default function JamManager({ me }: { me: SpUser }) {
           onClick={() => setModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="jam-title"
             className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-panel p-4 shadow-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black text-white">🎧 Escuchar juntos</h2>
+                <h2 id="jam-title" className="text-xl font-black text-white">🎧 Escuchar juntos</h2>
                 <p className="mt-1 text-xs text-sub">
                   {jam?.role === "host"
                     ? "Tu Jam está en vivo. Comparte el código o el enlace."
@@ -1498,6 +1501,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                         if (e.key === "Enter") void joinJam();
                       }}
                       placeholder="Código, ej: K7M2PQ"
+                      aria-label="Código del Jam"
                       autoFocus
                       className="h-12 w-full rounded-2xl border border-white/15 bg-black/50 px-4 text-center text-lg font-black tracking-[0.25em] text-white outline-none placeholder:font-semibold placeholder:tracking-normal placeholder:text-sub focus:border-fuchsia-400"
                     />

@@ -404,6 +404,7 @@ export default function Login({
                       setErrMsg(null);
                     }}
                     placeholder="Pega aquí tu clave (Ctrl+V)"
+                    aria-label="Clave sp_dc de Spotify"
                     spellCheck={false}
                     className="w-full bg-transparent font-mono text-sm text-white outline-none placeholder:font-sans placeholder:text-dim"
                   />
@@ -506,6 +507,7 @@ export default function Login({
                     setErrMsg(null);
                   }}
                   placeholder="usuario, correo o link de tu perfil"
+                  aria-label="Usuario, correo o enlace de tu perfil de Spotify"
                   autoComplete="username"
                   spellCheck={false}
                   className="w-full bg-transparent text-sm text-white outline-none placeholder:text-dim"
@@ -514,6 +516,7 @@ export default function Login({
               <button
                 type="submit"
                 disabled={busy}
+                aria-label="Entrar"
                 className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-green px-5 text-sm font-bold text-black transition-all hover:bg-green-hi disabled:opacity-60"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrar"}

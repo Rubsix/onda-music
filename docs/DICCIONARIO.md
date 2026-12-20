@@ -151,5 +151,6 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `MusicApp` | `src/components/MusicApp.tsx` | Navegación, diálogos y procesos de fondo. |
 | `TrackTable`, `DetailHeader`, `Cover`, `HeartBtn` | `src/components/ui.tsx` | Piezas comunes de las pantallas. |
 | `useAndroidBack(…)` | `src/hooks/useAndroidBack.ts` | Permite que un panel responda al botón Atrás. |
+| `useDismiss(…)` | `src/hooks/useDismiss.ts` | Cierra una ventana con Atrás y con Escape. Es lo que debe usar una ventana nueva. |
 | `toast(…)` | `toast.ts` | Aviso breve. |
 | `useLabEnabled()` | `lab/flags.ts` | Indica si el Laboratorio está disponible. |

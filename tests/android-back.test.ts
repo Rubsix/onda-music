@@ -38,6 +38,6 @@ describe("Botón de atrás de Android gobierna la app", () => {
   });
 
   it("el modal del Jam sigue cerrándose con atrás", () => {
-    expect(jam).toContain("useAndroidBack(modalOpen,");
+    expect(jam).toContain("useDismiss(modalOpen,");
   });
 });

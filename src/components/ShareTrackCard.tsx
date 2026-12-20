@@ -3,6 +3,7 @@
 import { Download, Loader2, Share2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useState } from "react";
+import { useDismiss } from "@/hooks/useDismiss";
 import type { Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 
@@ -112,6 +113,7 @@ export default function ShareTrackCard({ track }: { track: Track }) {
   const [phrase, setPhrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  useDismiss(open, () => setOpen(false), 92);
 
   const share = async () => {
     setBusy(true);

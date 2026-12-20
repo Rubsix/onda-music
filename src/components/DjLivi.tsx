@@ -974,6 +974,7 @@ export function DjLiviHomeSection({
           value={chatInput}
           onChange={(e) => setChatInput(e.target.value)}
           placeholder="Pídele lo que quieras: «mi top 10», «mis me gusta», «crea una playlist de mis 100 más escuchadas»…"
+          aria-label="Pídele algo a Livi"
           className="h-10 min-w-0 flex-1 rounded-full border border-white/15 bg-black/45 px-4 text-xs text-white outline-none transition-colors placeholder:text-sub focus:border-cyan-300 sm:text-sm"
         />
         <DjVoiceInputButton
@@ -1884,6 +1885,7 @@ export default function DjLiviView({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Escribe: «mi top 10», «crea una playlist de mis 100 más escuchadas y actualízala cada 10 días», «pausa»…"
+              aria-label="Escríbele a Livi"
               className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-black/70 px-4 text-sm text-white outline-none focus:border-cyan-300"
             />
             <DjVoiceInputButton

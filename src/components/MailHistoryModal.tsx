@@ -3,6 +3,7 @@
 import { Check, Copy, Eye, ExternalLink, History, Loader2, Mail, MailOpen, RefreshCw, Send, Share2, ShieldCheck, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { toast } from "@/lib/toast";
 import { forgetMailHistoryItem, readMailHistory, type MailHistoryItem } from "@/lib/mail-history";
 import { MAIL_TTL_MS } from "@/lib/mail-repo";
@@ -86,6 +87,7 @@ function MailHistoryModal() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  useAndroidBack(true, () => { closeMailHistory(); return true; }, 85);
 
   useEffect(() => {
     let active = true;

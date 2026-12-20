@@ -195,6 +195,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="Pegar enlace de Spotify…"
+            aria-label="Enlace de Spotify"
             className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-sub"
           />
         </div>

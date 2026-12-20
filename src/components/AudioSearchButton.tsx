@@ -3,6 +3,7 @@
 import { Loader2, Mic, Music2, Radio, RotateCcw, Square, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch } from "@/lib/backend";
 
 const MAX_RECORDING_MS = 10_000;
@@ -92,6 +93,7 @@ export default function AudioSearchButton({
     setOpen(false);
   }, [clearTimers, releaseStream]);
 
+  useAndroidBack(open, () => { close(); return true; }, 95);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {

@@ -9,6 +9,7 @@ import { artistLine } from "@/lib/types";
 import { Cover, EqBars, SectionHead } from "@/components/ui";
 import { saveQueueForLater, removeSavedQueue, useSavedQueues } from "@/lib/saved-queues";
 import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
 
 /** Etiqueta legible a partir del contextId de la cola. */
@@ -44,6 +45,7 @@ export default function QueueView() {
   const [playlistName, setPlaylistName] = useState("");
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
   const [savingPlaylist, setSavingPlaylist] = useState(false);
+  useDismiss(playlistDialogOpen, () => { if (!savingPlaylist) setPlaylistDialogOpen(false); }, 100);
   const [saveError, setSaveError] = useState("");
   const currentQueueTracks = useMemo(() => queue.slice(queueIndex), [queue, queueIndex]);
 

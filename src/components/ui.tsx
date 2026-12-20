@@ -367,7 +367,7 @@ export function AddToPlaylistPanel({
           <div className="mt-2 border-t border-white/10 pt-2">
             {creating ? (
               <form onSubmit={(e) => void handleCreateAndAdd(e)} className="space-y-1.5">
-                <input autoFocus value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Nombre de la nueva playlist…" className="h-8 w-full rounded-md border border-white/20 bg-black/60 px-2 text-xs text-white outline-none focus:border-green" />
+                <input autoFocus value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Nombre de la nueva playlist…" aria-label="Nombre de la nueva playlist" className="h-8 w-full rounded-md border border-white/20 bg-black/60 px-2 text-xs text-white outline-none focus:border-green" />
                 <div className="flex gap-1.5">
                   <button type="submit" className="flex-1 rounded-md bg-green py-1.5 text-xs font-bold text-black hover:bg-green-hi">
                     {youtubeOnlyTrack ? "Crear local y añadir" : "Crear y añadir"}

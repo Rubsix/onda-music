@@ -6,6 +6,7 @@ import { Check, ChevronDown, Disc3, Expand, Headphones, Pause, Play, RotateCcw, 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePlayer } from "@/hooks/player";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useDominantColor } from "@/hooks/useDominantColor";
 import { useSaved } from "@/hooks/useSaved";
 import { sp, spAllFast } from "@/lib/api";
@@ -109,6 +110,7 @@ export default function AlbumView({ id, navigate }: { id: string; navigate: (v: 
       void document.exitFullscreen().catch(() => undefined);
     }
   }, []);
+  useAndroidBack(immersiveOpen, () => { closeImmersive(); return true; }, 330);
 
   if (error) return <ErrorState title="No pudimos cargar este álbum" />;
 

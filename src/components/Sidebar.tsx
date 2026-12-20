@@ -14,6 +14,7 @@ import { useUnreadArtistNotificationCount } from "@/lib/artist-notification-stat
 import { getTasteScopeId } from "@/lib/taste-profile";
 import { getLocalPlaylistById, restorePlaylist, useLocalPlaylists, useTrash, type CustomPlaylist } from "@/hooks/useLocalPlaylists";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
 import {
   pickImage,
@@ -170,6 +171,7 @@ function LocalPlaylistMenu({ pl, title, libId, folderId, x, y, onClose }: { pl?:
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-label="Nombre nuevo"
             className="h-8 w-full rounded-md border border-white/20 bg-black/60 px-2 text-xs text-white outline-none focus:border-green"
           />
           <div className="flex gap-1.5">
@@ -358,6 +360,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useDismiss(createOpen, () => setCreateOpen(false), 96);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [createCollaborative, setCreateCollaborative] = useState(false);
   const cs = useClientSession();

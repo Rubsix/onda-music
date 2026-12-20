@@ -12,7 +12,7 @@
   --color-line: #2a2a2a;
   --color-text: #ffffff;
   --color-sub: #a7a7a7;
-  --color-dim: #6a6a6a;
+  --color-dim: #8b8b8b;
   --color-green: #1db954;
   --color-green-hi: #1ed760;
   --color-liked-1: #4f39ab;
@@ -203,7 +203,7 @@ body {
 .stagger > *:nth-child(n + 12) { animation-delay: 0.35s; }
 
 /* Accesibilidad: foco visible solo con teclado */
-:where(a, button, input, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-green);
   outline-offset: 2px;
 }

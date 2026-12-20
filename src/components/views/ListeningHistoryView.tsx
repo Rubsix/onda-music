@@ -18,6 +18,7 @@ import {
 import { artistLine, type Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
 import { useListeningArchive } from "@/lib/listening-archive";
 import { buildAnnualWrappedStats, isAnnualWrappedAvailable, type AnnualWrappedStats } from "@/lib/annual-wrapped";
@@ -176,6 +177,7 @@ export default function ListeningHistoryView() {
   const backupInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [backupPreview, setBackupPreview] = useState<{ json: string; preview: ListeningHistoryBackupPreview } | null>(null);
+  useDismiss(backupPreview !== null, () => setBackupPreview(null), 100);
   const [historyPlaylistSaving, setHistoryPlaylistSaving] = useState(false);
   const [historyPlaylistSaved, setHistoryPlaylistSaved] = useState(false);
   useEffect(() => {

@@ -13,6 +13,26 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Atrás, teclado y lectura de textos
+
+**Hecho:**
+
+- Diez ventanas ignoraban el botón Atrás de Android: la app cambiaba de pantalla o se minimizaba con la ventana abierta. Eran buscar por audio, dedicar, historial de dedicatorias, tarjeta para compartir, crear playlist, editor de transiciones, visualizador, modo inmersivo del álbum, revisar respaldo y guardar la cola. Ahora Atrás hace lo mismo que su botón Cerrar.
+- `useDismiss` une Atrás y Escape. Siete ventanas que no se cerraban con Escape, incluida la del Jam, ya lo hacen. Con varias abiertas, solo se cierra la de encima.
+- Once campos y dos botones sin nombre para el lector de pantalla ya lo tienen. Las ventanas del Jam y de dedicar se anuncian como diálogos.
+- El foco del teclado se ve también en listas, cuadros de texto y secciones desplegables.
+- El gris más oscuro de los textos pasa de `#6a6a6a` a `#8b8b8b`: el contraste mínimo sube de 2,87 a 4,5.
+- `tests/accessibility.test.ts` falla si aparece una ventana a pantalla completa sin Atrás, un gris poco legible o un control sin foco visible.
+
+**Comprobado:**
+
+- Tanda completa: 1269 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+- En Chrome, con la interfaz del APK: dedicar y la tarjeta para compartir se abren, muestran el foco y se cierran con Escape, sin errores en consola.
+
+**Sin comprobar:** el botón Atrás en un teléfono. Las pruebas lo simulan.
+
+**Sigue:** buscar la letra sincronizada cuando Spotify solo da el texto.
+
 ## 2026-12-20 · Pruebas en todas las rutas de API
 
 **Hecho:**
