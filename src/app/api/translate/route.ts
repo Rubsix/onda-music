@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * (client=gtx, sin API key) — el formato documentado por la comunidad.
  * Si una línea falla en gtx, se prueba el endpoint alternativo
  * (dict-chrome-ex). Todo con timeouts para que el request nunca se quede
- * colgado: las líneas sin traducir devuelven el original.
+ * colgado: las líneas sin traducir van como null y el cliente muestra el original.
  */
 
 const MAX_LINES = 30;
@@ -108,7 +108,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "translate_failed" }, { status: 502 });
   }
 
-  // Las líneas sin traducir devuelven el original (el cliente no se rompe).
-  const finalTexts = texts.map((t, idx) => t ?? lines[idx]);
-  return NextResponse.json({ ok: true, texts: finalTexts, translated });
+  // null = sin traducir: el cliente muestra el original, pero no lo guarda como traducción.
+  return NextResponse.json({ ok: true, texts, translated });
 }

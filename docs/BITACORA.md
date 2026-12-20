@@ -13,6 +13,26 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-20 · Letras a medio traducir
+
+**Hecho:**
+
+- Si una línea no se podía traducir, el servidor devolvía el original y el teléfono lo guardaba como traducción. Ahora llega como `null`: se ve el original y se vuelve a pedir solo esa línea la próxima vez.
+- La traducción guardada lleva una huella de la letra. Si la letra cambia de proveedor, se traduce de nuevo en vez de descolocarse. Las traducciones guardadas antes se piden otra vez.
+- Las versiones anteriores de la app siguen funcionando con el servidor nuevo: ante un `null` muestran el original.
+- `auth/callback`, `translate`, `mobile/update` y `mobile/apk` ya tienen pruebas. En el inicio de sesión y en las actualizaciones no aparecieron fallos.
+
+**Comprobado:**
+
+- Tanda completa: 1241 pruebas sin fallos, más 13 nuevas de actualizaciones. Dos archivos no arrancaron por la carga del PC y se repitieron aparte. Lint y tipos, sin errores. No hubo cambios en Java.
+- Se miró si LRCLIB deja sin letra a canciones por el álbum o por el sufijo «Remastered». Con 11 canciones y 10 títulos remasterizados reales, solo faltó «Tengo Ganas», de Andrés Cepeda, que tampoco apareció de otras maneras. La ruta de letras no se cambió.
+
+**Sin comprobar:** un teléfono y el servidor desplegado.
+
+**APK:** `apk/ONDA-Test-1.1.164.apk`, compilado con esta corrección y la de la copia en la nube.
+
+**Sigue:** pruebas para las demás rutas de API que no tienen.
+
 ## 2026-12-20 · Copia en la nube con mucha música
 
 **Hecho:**
