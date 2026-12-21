@@ -103,13 +103,14 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `snapshot(includeQueue)` | `OndaPlaybackService` | Estado que recibe la interfaz. |
 | `restoreQueue()` / `save(…)` | `OndaPlaybackService` | Recuperan y guardan la sesión; siempre vuelve en pausa. |
 | `mixTick()` / `crossfadeTick()` | `OndaPlaybackService` | Avanzan la transición del mezclador o el fundido. |
+| `finishCrossfade()` | `OndaPlaybackService` | Cambia de deck al acabar el fundido. También se llama si el deck viejo salta solo a la canción entrante; cancelar ahí la reiniciaba desde 0. |
 | `prefetch` / `prefetchMatch` / `prefetchVisible` | `SongResolver` | Adelantan el enlace o solo la coincidencia. |
 | `forgetAllSources()` | `SongResolver` | Descarta los enlaces al cambiar de red. |
 | `DownloadWorker` | clase | Descarga con reintentos y guarda archivo e índice juntos. |
 | `DownloadStore.completedFile(…)` | `DownloadStore` | Archivo descargado de una canción, si existe. |
 | `SecureSessionStore` | clase | Cifra la sesión con Android Keystore. |
 | `RequestBudget` | clase | Frena las peticiones para que YouTube no bloquee la red. |
-| `withWorkingIdentity(…)` | `YoutubeExtractor` | Comprueba una vez cada identidad de YouTube y la cambia si sus enlaces se cortan. En el servidor, `visitorDataFor` (`innertube-visitor.ts`). |
+| `withWorkingIdentity(…)` | `YoutubeExtractor` | Comprueba una vez cada identidad de YouTube y la cambia si sus enlaces se cortan. Tras dos respuestas dudosas deja de preguntar, para no frenar cada arranque. En el servidor, `visitorDataFor` (`innertube-visitor.ts`). |
 | `refusal` | `YoutubeExtractor` | Traduce una respuesta distinta de `OK`: edad, bloqueo de la red o canción sin audio. |
 | `isAgeRestricted` | `AudioFailure` | Indica si el fallo es por restricción de edad. Es definitivo, pero solo para ese video. |
 | `AndroidUpdateManager` | clase | Descarga y verifica una actualización. |
@@ -152,5 +153,8 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `TrackTable`, `DetailHeader`, `Cover`, `HeartBtn` | `src/components/ui.tsx` | Piezas comunes de las pantallas. |
 | `useAndroidBack(…)` | `src/hooks/useAndroidBack.ts` | Permite que un panel responda al botón Atrás. |
 | `useDismiss(…)` | `src/hooks/useDismiss.ts` | Cierra una ventana con Atrás y con Escape. Es lo que debe usar una ventana nueva. |
+| `tap` | `globals.css` | Utilidad CSS: amplía a 44 px la zona táctil de un botón pequeño sin cambiar cómo se ve. Necesita `relative` o `absolute`. |
+| `bg-canvas` / `--color-canvas` | `globals.css` | Fondo de la app. Un color del tema no puede llamarse como un tamaño de letra (`base`, `sm`, `lg`…): Tailwind convertiría `text-base` en ese color. |
+| `tracksRequireLocalOnlyPlaylist(…)` | `playlist-sources.ts` | Indica si una lista debe crearse solo en ONDA porque lleva canciones que no están en Spotify. Toda llamada a `createPlaylist` con canciones de YouTube lo usa. |
 | `toast(…)` | `toast.ts` | Aviso breve. |
 | `useLabEnabled()` | `lab/flags.ts` | Indica si el Laboratorio está disponible. |

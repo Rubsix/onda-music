@@ -10,6 +10,7 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 | D-03 | Qué límites de peticiones se quieren en las rutas de P-03, para no frenar el uso normal. |
 | D-05 | Cuándo publicar las correcciones de YouTube (`[apk-test]` o `[apk]`) y desplegar el servidor. Hasta entonces, los teléfonos siguen con las identidades que cortan el audio y el falso aviso de bloqueo. |
 | D-06 | Si se revisa en Sonora qué pasa cuando una identidad de YouTube corta los enlaces. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
+| D-07 | Cómo unificar el aleatorio (lo pidió el autor de ONDA el 21-dic). Hoy conviven tres controles: el botón junto al play de las colecciones (`ShuffleToggle`), la píldora «Aleatorio Variado» de `PlaylistModeBar` y el modo del reproductor. En Playlist y Me gusta se ven los dos primeros a la vez. |
 
 ## Prioridad alta
 
@@ -48,10 +49,12 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 
 ## Ideas para las rondas nocturnas
 
-- Medir el tamaño de los botones táctiles con una sesión abierta. Algunos botones de cerrar miden 32 px y lo recomendado son 44 px.
+- Medir en un teléfono cuánto tarda en sonar la primera canción, con el registro de diagnóstico, y compararlo con la versión de `main`. El autor nota la app más lenta; en el código solo se encontró la comprobación de identidad (ver la bitácora del 21-dic).
 
 ## Resuelto
 
+- **Fallos que reportó el autor de ONDA** (21 de diciembre de 2026), corregidos en `neutron` y pendientes de probar en un teléfono: tirón entre canciones con crossfade, buscador de Descargas que tocaba otra canción, DJ que usaba la cola actual o creaba listas vacías, textos negros y la comprobación de identidad que podía frenar cada arranque. Detalle en la bitácora. Queda D-07.
+- **Botones táctiles pequeños** (21 de diciembre de 2026): la utilidad `tap` da 44 px de zona táctil a 22 botones de 24–32 px sin cambiar cómo se ven.
 - **D-01 · Tarea principal** (19 de diciembre de 2026): averiguar por qué ONDA recibe la restricción de YouTube y Sonora no. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
 - **Falso aviso de bloqueo por edad** (19 de diciembre de 2026): corregido en `neutron`. Falta publicarlo (D-05).
 - **P-01 · Cerrar sesión en Android no borraba la cookie** (20 de diciembre de 2026): faltaba la ruta `POST` y el borrado salía sin `SameSite=None; Secure`, así que el WebView lo habría descartado. Corregido en `neutron`. Llega a los usuarios cuando se despliegue el servidor; no hace falta un APK nuevo.

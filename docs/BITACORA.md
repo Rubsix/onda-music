@@ -13,6 +13,39 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Fallos que reportó el autor de ONDA
+
+El autor de ONDA pasó una lista de fallos. `origin/main` no tenía cambios nuevos (sigue en `4caa8de`).
+
+**Hecho:**
+
+- **Tirón entre canciones con crossfade, también sin conexión.** Si el archivo dura un poco menos de lo que dice su cabecera, o el pulso del servicio llega tarde, el deck viejo saltaba solo a la canción siguiente antes de acabar el fundido. Ese salto cancelaba el crossfade: se cortaba la canción entrante, que ya sonaba desde hacía segundos, y volvía a empezar desde 0. Ahora ese salto completa el fundido (`finishCrossfade`) y el fundido acaba 400 ms antes del final anunciado.
+- Al terminar un crossfade no se actualizaban la notificación (el corazón de «me gusta»), los recientes ni las letras del coche para la canción nueva. Ya se actualizan.
+- **Demora al empezar a sonar.** Lo único de `neutron` que toca el arranque es la comprobación de identidad de YouTube: una petición del último byte, una vez por identidad. Si no daba una respuesta clara, se repetía en cada canción y podía sumar hasta 6 s. Ahora espera 2 s como máximo y, tras dos respuestas dudosas, no vuelve a preguntar. No se ha medido en un teléfono.
+- **El buscador de Descargas tocaba otra canción.** El número de fila de la lista filtrada se usaba sobre la lista completa. Pasaba lo mismo en una playlist con aleatorio y la tabla filtrada u ordenada.
+- **El DJ usaba la cola actual o creaba listas vacías.**
+  - «Crea una playlist llamada Viaje con canciones de carretera» guardaba la cola actual. Ahora crea «Viaje» con canciones de carretera.
+  - «Algo parecido pero de los 90 / más tranquilo / en inglés» ponía la radio de lo que suena. Ahora manda lo que va después de «pero».
+  - «Agrega 10 canciones de Feid a la cola» buscaba un título; ahora es una sesión.
+  - «Música para una fiesta» ya no pide una sola canción.
+  - Se reconocen más formas de los ánimos: «tranquilas», «románticos», «calmada»…
+  - Las listas del DJ, de la IA, de la cola y del historial se creaban vinculadas a Spotify. Si llevaban una canción que solo está en YouTube, no se añadía ninguna y la lista quedaba vacía. Ahora se crean solo en ONDA en ese caso, como ya hacía la pantalla de gustos.
+- **Textos negros.** El color de fondo se llamaba `base`, como el tamaño de letra `text-base`. Tailwind generaba `text-base` como color negro en lugar de tamaño, y 26 textos (títulos de tarjetas, Ajustes, Inicio, Cola, Créditos…) salían negros sobre fondo oscuro. El color pasa a llamarse `canvas`.
+- **Botones táctiles.** La utilidad `tap` da 44 px de zona táctil a 22 botones de 24–32 px sin cambiar cómo se ven.
+
+**Comprobado:**
+
+- Pruebas nuevas: intérprete del DJ y `localOnly` en cada `createPlaylist` (`tests/dj-requests.test.ts`), buscador de Descargas, ningún color con nombre de tamaño de letra, el crossfade (prueba de texto) y la identidad con respuestas dudosas (Java).
+- Java con Gradle en este PC: 229 pruebas, 0 fallos.
+- Lint: 0 errores y 6 avisos, los de siempre. Tipos sin errores.
+- `vite build` del móvil: `.text-base` vuelve a ser tamaño de letra y ya no aparece `color-base`.
+- Zona táctil medida en Chrome sin ventana, con puntero grueso: botón de 32 px dibujado y 44 px que responden.
+- Tanda web completa, en dos mitades: 1285 pruebas. Falló una del historial que esperaba `createPlaylist` sin el ajuste `localOnly`; se actualizó y, repetida, pasa.
+
+**Sin comprobar:** nada de esto se ha probado en un teléfono. El crossfade y la demora necesitan escucharse y medirse en uno.
+
+**Sigue:** D-07, cómo unificar el aleatorio.
+
 ## 2026-12-20 · Letra sincronizada cuando Spotify solo da el texto
 
 **Hecho:**
