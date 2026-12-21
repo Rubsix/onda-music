@@ -200,6 +200,42 @@ export function levelFromFilter(lowpassHz: number, highpassHz: number): number {
   return 0.5;
 }
 
+export type LaneKind = "volume" | "eq" | "filter";
+
+/**
+ * Puntos para empezar a dibujar una capa a mano: la curva que suena ahora, muestreada.
+ * Volumen y graves de 0 a 1; filtro de 0 (pasa-bajos) a 1 (pasa-altos), 0,5 = sin filtro.
+ */
+export function keyframesFromProgram(program: TransitionProgram, kind: LaneKind): { a: Keyframe[]; b: Keyframe[] } {
+  const at = [0, 0.25, 0.5, 0.75, 1];
+  const round = (v: number) => Math.round(clamp01(v) * 1000) / 1000;
+  const a: Keyframe[] = [], b: Keyframe[] = [];
+  for (const p of at) {
+    const l = transitionLanes(program, p);
+    if (kind === "volume") { a.push([p, round(l.gainA)]); b.push([p, round(l.gainB)]); }
+    else if (kind === "eq") { a.push([p, round(l.lowA)]); b.push([p, round(l.lowB)]); }
+    else { a.push([p, round(levelFromFilter(l.lowpassA, l.highpassA))]); b.push([p, round(levelFromFilter(l.lowpassB, l.highpassB))]); }
+  }
+  return { a, b };
+}
+
+/** Cambios del programa para que una capa suene con los puntos dibujados. */
+export function customLanePatch(program: TransitionProgram, kind: LaneKind, a: Keyframe[], b: Keyframe[]): Partial<TransitionProgram> {
+  const lanes: CustomLanes = { ...(program.lanes ?? {}) };
+  if (kind === "volume") { lanes.volA = a; lanes.volB = b; return { volume: "custom", lanes }; }
+  if (kind === "eq") { lanes.eqA = a; lanes.eqB = b; return { eq: "custom", lanes }; }
+  lanes.filterA = a; lanes.filterB = b;
+  return { filter: "custom", fx: resolvedEffect(program), lanes };
+}
+
+/** Puntos dibujados de una capa, si los hay. */
+export function customKeyframes(program: TransitionProgram, kind: LaneKind): { a?: Keyframe[]; b?: Keyframe[] } {
+  const lanes = program.lanes ?? {};
+  if (kind === "volume") return { a: lanes.volA, b: lanes.volB };
+  if (kind === "eq") return { a: lanes.eqA, b: lanes.eqB };
+  return { a: lanes.filterA, b: lanes.filterB };
+}
+
 /** Curva por defecto al pasar a «Personalizado»: la del fundido suave. */
 export function defaultCurve(): VolumeCurve {
   const points = [0, 0.25, 0.5, 0.75, 1];
@@ -223,6 +259,22 @@ export function speedFor(program: Pick<TransitionProgram, "tempoMatch" | "speedP
   if (program.tempoMatch) return tempoRatio(bpmA, bpmB);
   const pct = Math.max(-30, Math.min(30, Math.round(program.speedPct ?? 0)));
   return 1 + pct / 100;
+}
+
+/**
+ * Velocidad de B con la de cada canción entera en el Mix (factores, 1 = original): el
+ * beatmatching iguala el tempo que suena de A; sin él, B entra a su velocidad por la del editor.
+ * Réplica de TransitionProgram.speedWithSongs (Java).
+ */
+export function speedWithSongs(program: Pick<TransitionProgram, "tempoMatch" | "speedPct">, bpmA: number, bpmB: number, songA: number, songB: number): number {
+  if (program.tempoMatch) return tempoRatio(bpmA * songA, bpmB);
+  return songB * speedFor(program, bpmA, bpmB);
+}
+
+/** −30..30 % a factor de velocidad (réplica de TransitionProgram.songSpeed). */
+export function songSpeed(pct: number): number {
+  if (!Number.isFinite(pct)) return 1;
+  return 1 + Math.max(-30, Math.min(30, Math.round(pct))) / 100;
 }
 
 /** Duración de un bucle de `beats` pulsos a `bpm` (réplica de TransitionProgram.loopMs). */
@@ -545,7 +597,7 @@ export function setSongSpeed(playlistId: string, track: Pick<Track, "key">, pct:
   const config = readMixConfig();
   const current = config.playlists[playlistId] ?? { enabled: true, transitions: {} };
   const speeds = { ...(current.speeds ?? {}) };
-  const value = Math.max(-30, Math.min(30, Math.round(pct * 10) / 10));
+  const value = Number.isFinite(pct) ? Math.max(-30, Math.min(30, Math.round(pct))) : 0;
   if (!value) delete speeds[track.key];
   else speeds[track.key] = value;
   config.playlists[playlistId] = { ...current, speeds };

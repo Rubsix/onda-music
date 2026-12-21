@@ -203,6 +203,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private boolean mixArmed, mixing, mixPreloaded;
     private long mixOutPointMs, mixDurationMs, mixInPointMsB, mixFadeStartPositionMs, mixFadeDurationMediaMs;
     private double mixSpeedB = 1.0, mixBpmA = 120;
+    /**
+     * Velocidad de la canción que suena, elegida para ella en el Mix de su playlist
+     * («Cambiar velocidad de la canción»); se multiplica por la velocidad global.
+     * {@code mixSongSpeedAfter} es la de B, que pasa a ser la actual al terminar la mezcla.
+     */
+    private double currentSongSpeed = 1.0, mixSongSpeedAfter = 1.0;
     /** Transición en curso (Mix): de qué índice a cuál, con qué programa de capas. */
     private int mixFrom = -1, mixTo = -1;
     private TransitionProgram mixProgram = TransitionProgram.auto();
@@ -564,6 +570,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 startupAt = SystemClock.elapsedRealtime(); startupMs = -1; resolver.lastSource = null;
                 if (!alreadyPrepared) context.metrics.begin(itemKey);
                 cancelCrossfade();
+                if (!mixPreview) applySongSpeed(songSpeedFor(contextId, itemKey));
                 if (sleepAt == SLEEP_END_OF_TRACK && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); sleepAt = 0; applySleepPauseAtEnd(); save(false); }
                 retriedKey = null; blockedFadeKey = null;
                 playbackError = null;
@@ -1849,11 +1856,35 @@ public final class OndaPlaybackService extends MediaLibraryService {
         double bpmA = cfg.optDouble("bpmA", 120);
         long duration = cfg.has("durationMs") ? Math.max(500, Math.round(cfg.optDouble("durationMs", 4000)))
                 : TransitionProgram.durationMs(program.bars, bpmA);
+        // Velocidad de cada canción entera en el Mix (la hoja «Cambiar velocidad» la escucha así).
+        double songA = TransitionProgram.songSpeed(cfg.optDouble("songSpeedPctA", 0));
+        currentSongSpeed = -1; // fuerza aplicarla aunque coincida
+        applySongSpeed(songA);
         armMix(0, 1, outPoint, Math.max(0, Math.round(cfg.optDouble("inPointMsB", 0))), duration,
-                Math.max(0.5, Math.min(2.0, cfg.optDouble("speedB", 1.0))), program, bpmA);
+                Math.max(0.5, Math.min(2.0, cfg.optDouble("speedB", 1.0))), program, bpmA * songA);
+        mixSongSpeedAfter = TransitionProgram.songSpeed(cfg.optDouble("songSpeedPctB", 0));
         mixPreview = preview;
         mixCheckedIndex = 0;
         mixCheckedKey = a.optString("key");
+    }
+
+    /**
+     * El editor cambió la transición mientras se escucha: las capas nuevas suenan desde el
+     * siguiente latido, sin reiniciar la vista previa. La posición y el bucle siguen como estaban.
+     */
+    void updateMixPreview(JSONObject programJson, long durationMs) {
+        if (!mixPreview || (!mixArmed && !mixing)) return;
+        TransitionProgram program = TransitionProgram.fromJson(programJson);
+        if (mixing && durationMs > 0) {
+            // Conserva el punto de la transición en que vamos al cambiar su duración.
+            long position = player.getCurrentPosition();
+            double p = MixCurves.mediaProgress(mixFadeStartPositionMs, position, mixFadeDurationMediaMs);
+            mixFadeDurationMediaMs = Math.max(500, durationMs);
+            mixFadeStartPositionMs = position - Math.round(p * mixFadeDurationMediaMs);
+        }
+        if (durationMs > 0) mixDurationMs = Math.max(500, durationMs);
+        mixProgram = program;
+        applyMixLanes(mixing ? MixCurves.mediaProgress(mixFadeStartPositionMs, player.getCurrentPosition(), mixFadeDurationMediaMs) : 0, mixing);
     }
 
     /** Detiene la vista previa del editor y devuelve la cola anterior. */
@@ -1916,7 +1947,27 @@ public final class OndaPlaybackService extends MediaLibraryService {
         mixConfig = config == null ? new JSONObject() : config;
         prefs.edit().putString("mixConfig", mixConfig.toString()).apply();
         mixCheckedIndex = -1; // reevalúa la transición de la pista actual con la nueva configuración
+        if (!mixPreview && !mixArmed && !mixing && player != null) applySongSpeed(songSpeedFor(contextId, currentTrackKey()));
     }
+
+    /** Velocidad elegida para la canción en el Mix de la playlist (1 = la original). */
+    double songSpeedFor(String playlistId, String key) {
+        JSONObject playlist = mixPlaylist(playlistId);
+        JSONObject speeds = playlist == null ? null : playlist.optJSONObject("speeds");
+        if (speeds == null || key == null || key.isEmpty()) return 1.0;
+        return TransitionProgram.songSpeed(speeds.optDouble(key, 0));
+    }
+
+    /** Cambia la velocidad de la canción actual (sin tocar la global) si es distinta. */
+    private void applySongSpeed(double speed) {
+        double next = speed > 0 ? speed : 1.0;
+        if (Math.abs(next - currentSongSpeed) < 1e-6) return;
+        currentSongSpeed = next;
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, deckSpeed()));
+    }
+
+    /** Velocidad real del deck principal: la global por la de la canción en el Mix. */
+    private double deckSpeed() { return playbackSpeed * currentSongSpeed; }
 
     private JSONObject mixPlaylist(String playlistId) {
         // Sesiones de DJ Livi: con «Mezcla DJ» encendida se enlazan a tempo como un set.
@@ -1960,9 +2011,12 @@ public final class OndaPlaybackService extends MediaLibraryService {
         long outMs = program.outMs >= 0 ? program.outMs : autoOutPoint(analysisA, trackDuration, duration, bpmA);
         long inMs = (program.inMs >= 0 ? program.inMs : analysisB != null ? analysisB.optLong("downbeatMs", 0) : 0) + program.nudgeMs;
         if (outMs <= position + 1500 || outMs + 500 > trackDuration) return; // ya es tarde: fin normal
-        // Beatmatching o la velocidad a mano del editor.
-        double speedB = program.speedFor(bpmA, bpmB);
-        armMix(index, next, outMs, inMs, duration, speedB, program, bpmA);
+        // Beatmatching (con A a la velocidad elegida para ella) o la velocidad a mano del editor.
+        double songA = songSpeedFor(contextId, keyA), songB = songSpeedFor(contextId, keyB);
+        applySongSpeed(songA);
+        double speedB = program.speedWithSongs(bpmA, bpmB, songA, songB);
+        armMix(index, next, outMs, inMs, duration, speedB, program, bpmA * songA);
+        mixSongSpeedAfter = songB;
         mixPreview = false;
     }
 
@@ -2101,8 +2155,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
             if (secondary != null) { secondary.pause(); secondary.stop(); secondary.clearMediaItems(); }
             if (player != null) player.setVolume(effectiveVolume() * tuningTransitionGain);
         }
-        // B vuelve a su tempo original sin fundido: Media3 drena el búfer antes del cambio.
-        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, playbackSpeed));
+        // B vuelve a su tempo (el original o el elegido para ella en el Mix) sin fundido:
+        // Media3 drena el búfer antes del cambio.
+        currentSongSpeed = !userAdvanced ? mixSongSpeedAfter : 1.0;
+        if (userAdvanced && !mixPreview && player != null) currentSongSpeed = songSpeedFor(contextId, currentTrackKey());
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, deckSpeed()));
         mixCheckedIndex = -1;
         save(false);
         if (mixPreview) schedulePreviewRestore(userAdvanced ? 0 : 3500);
@@ -2123,6 +2180,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         if (saved == null || saved.length() == 0) { if (player != null) player.pause(); return; }
         try {
             setQueue(saved, previewIndex, previewPositionMs, false, previewBackend == null ? "" : previewBackend, previewContext);
+            applySongSpeed(songSpeedFor(contextId, currentTrackKey()));
         } catch (Exception ignored) {
             if (player != null) player.pause();
         }
@@ -2369,7 +2427,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
     /** Margen anti-clipping mientras el velocímetro (velocidad/tono) altera la señal. */
     private static final float TUNING_HEADROOM = 0.85f;
-    private boolean tuningActive() { return playbackSpeed != 1.0f || pitchSemitones != 0; }
+    private boolean tuningActive() { return playbackSpeed != 1.0f || pitchSemitones != 0 || Math.abs(currentSongSpeed - 1.0) > 1e-6; }
     private float effectiveVolume() {
         double adjusted = userVolume * transientGain * (tuningActive() ? TUNING_HEADROOM : 1.0f);
         return (float) Math.max(0, Math.min(1, adjusted));
@@ -2386,7 +2444,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         return new PlaybackParameters((float) speed, (float) Math.pow(2, pitchSemitones / 12.0));
     }
     private void applyTuningNow() {
-        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, playbackSpeed));
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, deckSpeed()));
         // Durante una mezcla B conserva el tempo igualado al de A.
         double secondarySpeed = mixArmed || mixing ? mixSpeedB * playbackSpeed : playbackSpeed;
         if (secondary != null) secondary.setPlaybackParameters(tuningFor(secondaryContext, secondarySpeed));

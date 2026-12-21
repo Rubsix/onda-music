@@ -189,6 +189,11 @@ body {
   60% { transform: scale(0.95); opacity: 1; }
   100% { transform: scale(1.1); opacity: 0; }
 }
+/* Mix en directo: la portada que entra se desliza junto a la que sale. */
+@keyframes mix-slide-in {
+  from { transform: translateX(60%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }

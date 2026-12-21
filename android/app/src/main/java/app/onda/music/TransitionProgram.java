@@ -180,6 +180,21 @@ final class TransitionProgram {
         return tempoMatch ? TransitionProgram.tempoRatio(bpmA, bpmB) : 1 + speedPct / 100.0;
     }
 
+    /**
+     * Velocidad de B con la de cada canción entera en el Mix: el beatmatching iguala el tempo
+     * que suena de A; sin él, B entra a su velocidad elegida por la del editor.
+     * Réplica de speedWithSongs (transitions.ts).
+     */
+    double speedWithSongs(double bpmA, double bpmB, double songA, double songB) {
+        return tempoMatch ? TransitionProgram.tempoRatio(bpmA * songA, bpmB) : songB * (1 + speedPct / 100.0);
+    }
+
+    /** −30..30 % a factor de velocidad (0 = la original); réplica de songSpeed (transitions.ts). */
+    static double songSpeed(double pct) {
+        if (Double.isNaN(pct) || Double.isInfinite(pct)) return 1.0;
+        return 1 + Math.max(-30, Math.min(30, Math.round(pct))) / 100.0;
+    }
+
     /** Duración de {@code beats} pulsos a {@code bpm}; réplica de loopMs (transitions.ts). */
     static long loopMs(int beats, double bpm) {
         if (beats <= 0) return 0;

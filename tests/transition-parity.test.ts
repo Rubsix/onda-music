@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loopMs, speedFor, transitionLanes, type TransitionProgram } from "../src/lib/transitions";
+import { loopMs, speedFor, speedWithSongs, transitionLanes, type TransitionProgram } from "../src/lib/transitions";
 import { PARITY_POINTS, PARITY_PROGRAMS } from "./transition-parity-cases";
 
 /**
@@ -19,6 +19,7 @@ function compute() {
       program,
       lanes: PARITY_POINTS.map((at) => ({ p: at, ...transitionLanes(p, at) })),
       speed: speedFor(p, 124, 120),
+      songSpeed: speedWithSongs(p, 116, 120, 1.04, 0.9),
       loopMs: loopMs(p.loopBeats ?? 0, 124),
     };
   });
@@ -35,6 +36,7 @@ describe("paridad de transiciones entre el editor y el motor", () => {
     actual.forEach((row, i) => {
       expect(expected[i]!.program).toEqual(row.program);
       expect(expected[i]!.speed).toBeCloseTo(row.speed, 9);
+      expect(expected[i]!.songSpeed).toBeCloseTo(row.songSpeed, 9);
       expect(expected[i]!.loopMs).toBe(row.loopMs);
       row.lanes.forEach((lane, j) => {
         for (const [key, value] of Object.entries(lane)) {

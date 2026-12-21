@@ -150,9 +150,14 @@ export interface OndaPlugin {
     preRollMs?: number;
     preview?: boolean;
     program?: TransitionProgram;
+    /** Velocidad de cada canción entera en el Mix (−30..30 %); B la conserva al terminar. */
+    songSpeedPctA?: number;
+    songSpeedPctB?: number;
     backend: string;
   }): Promise<void>;
   stopMixPreview(): Promise<void>;
+  /** Cambia la transición de la vista previa en curso (capas y duración) sin reiniciarla. */
+  updateMixPreview(options: { program: TransitionProgram; durationMs?: number }): Promise<void>;
   setListeningControls(options: { controls: ListeningControls }): Promise<void>;
   setMixConfig(options: { config: MixConfig }): Promise<void>;
   analyzeTrack(options: { track: Track; region: "start" | "end"; backend: string }): Promise<TrackAnalysis>;

@@ -13,6 +13,51 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Mix: lo que faltaba frente a los videos
+
+El usuario probó la primera versión y pidió lo que faltaba de los videos: la línea verde, las ondas a color y el resto. Todo va solo en ONDA Test.
+
+**Hecho (solo ONDA Test):**
+
+- **Editor nuevo propio** (`src/components/mix/MixEditor.tsx`). `TransitionEditor` lo abre en ONDA Test y en los demás canales deja el clásico, con sus opciones de siempre. Lo compartido pasó a `src/components/mix/shared.tsx`.
+  - Línea verde que recorre las dos ondas durante la vista previa y sigue por B. Usa `usePlayerClock`.
+  - Ondas a color: A blanca y naranja, B naranja y azul.
+  - Capas en color: volumen azul, ecualizador amarillo, filtro rosa y efectos morado. Con una hoja abierta solo se ve su capa y el escenario sube.
+  - Hojas que se pasan de lado con puntos: Volumen, Ecualizador, Filtro, Efectos y Bucles. No tapan el escenario, y lo elegido se oye al momento gracias al método nativo nuevo `updateMixPreview`.
+  - «Personalizar» (Volumen, Ecualizador y Filtro): se dibuja sobre la onda con puntos libres. Arrastrar mueve un punto, tocar añade uno y tocar dos veces lo quita.
+  - Al arrastrar una onda aparecen el minimapa de la canción entera, la rejilla de pulsos (blanco el pulso, verde el inicio de compás) y las flechas ‹ › para mover un compás.
+  - Filas en lista con barra de color, valor y ›, en un panel plegable con «^».
+  - Duración como selector 2/4/8/16 con «Elige cuánto dura la transición».
+  - Menú ⋮ con «Restablecer» y «Rueda Camelot».
+- **Transiciones nuevas** (`transitions.ts` y su réplica en `TransitionProgram.java`):
+  - Presets: Crecer, Disolución, Impulso, Eco cálido, Fusión, Onda grave, Fundido gradual y Sin transición.
+  - Volúmenes: corte con fade in de 1 compás, corte con superposición de 1 compás y fade in con salida rápida.
+  - Efectos: eco de ¾ y de ½ (salida y corte) y salida con reverberación. La reverberación es nueva en `TransitionFxAudioProcessor`: combs y allpass, con 3 s de cola.
+  - Capas dibujadas en `lanes`, de 2 a 24 puntos [p, valor].
+- **Velocidad de la canción entera** en el Mix: menú ⋮ de cada canción → «Cambiar velocidad de la canción».
+  - La hoja tiene BPM grande, %, regla, botones, la canción anterior como referencia y Escuchar.
+  - Se guarda en `PlaylistMix.speeds`.
+  - El servicio aplica `songSpeedFor` a la canción que suena (`currentSongSpeed`, por la velocidad global). El beatmatching iguala el tempo que suena de A (`speedWithSongs`), y B se queda a su velocidad al terminar.
+  - La lista marca el BPM ajustado en verde.
+- **Lista del Mix:**
+  - Píldoras «Auto ›» y «Personalizada ›» con icono.
+  - Aviso «Mix activado».
+  - ⓘ con la rueda Camelot.
+  - «Canciones recomendadas según esta playlist» con BPM y clave (solo de la caché) y +. Las recomendaciones salen del servidor, no de YouTube.
+- **Reproductor:** «Transición en directo» grande. Las dos portadas van juntas en un marco amarillo, y la que entra llega deslizándose.
+
+**Comprobado:**
+
+- lint 0 errores (6 avisos de siempre), tipos sin errores y `npm test` 1319 pruebas sin fallos.
+- `TransitionEditor.v2.test.tsx` cubre hojas deslizables, ✓, Personalizar, duración, menú, hoja de velocidad, `setSongSpeed` y `speedWithSongs`. La tabla de paridad se amplió con los modos nuevos, las capas dibujadas, los efectos, `echoBeats`, `reverbSendA` y `speedWithSongs`.
+- Java en local con sustitutos de Media3: `TransitionProgramTest` y `TransitionLoopTest` pasan las 8 pruebas, incluida una nueva de la cola de la reverberación.
+- `OndaPlaybackService` y `OndaPlugin` no se compilan aquí: los compila el CI.
+- Capturas en el navegador (Pixel 7 emulado) con una página temporal que no se subió: editor, hoja deslizable, Personalizar, ajuste con minimapa y rejilla, hoja de velocidad y transición en directo. Corrigieron dos cosas: los puntos de la hoja rebotaban al pasar de una a otra, y los puntos dibujados salían ovalados.
+
+**Sin comprobar:** el sonido en un teléfono real: la reverberación, la velocidad por canción y el cambio en vivo de la vista previa.
+
+**Sigue:** que el usuario lo pruebe en ONDA Test.
+
 ## 2026-12-21 · Mix como el de Spotify: editor nuevo, bucles y velocidad a mano
 
 El usuario mandó dos videos de las playlists mezcladas de Spotify y pidió «la fase 1 y 2» para probarlas en el teléfono.

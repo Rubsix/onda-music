@@ -70,6 +70,7 @@ public class TransitionProgramTest {
                 }
             }
             assertEquals("velocidad " + row.getJSONObject("program"), row.getDouble("speed"), program.speedFor(124, 120), 1e-12);
+            assertEquals("velocidad con canciones " + row.getJSONObject("program"), row.getDouble("songSpeed"), program.speedWithSongs(116, 120, 1.04, 0.9), 1e-12);
             assertEquals("bucle " + row.getJSONObject("program"), row.getLong("loopMs"), TransitionProgram.loopMs(program.loopBeats, 124));
         }
     }

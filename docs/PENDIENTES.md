@@ -12,7 +12,7 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 | D-06 | Si se revisa en Sonora qué pasa cuando una identidad de YouTube corta los enlaces. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
 | D-07 | Aleatorio unificado en ONDA Test (21-dic): en Playlist y Tus me gusta los modos se eligen desde el aleatorio junto al play; en álbum, mix, descargas y DJ, con el botón único con menú. Falta decidir si pasa a la app oficial y a la web: añadir `"android"` / `"web"` en `PlaylistModeBar` y `ShuffleToggle`. |
 | D-08 | Si la web de PC se despliega desde una rama propia de spotv3 (por ejemplo `web`) que solo avance con un commit `[web]`. Sería un segundo freno, además de `OnlyOn`, para que nada de pruebas llegue al PC. Hoy spotv3 `master` incorpora todo `main`. |
-| D-09 | Mix nuevo (21-dic, solo ONDA Test): editor con hojas, BPM y clave en la lista, bucles, volumen a mano, velocidad y «Transición en directo». Cuando el usuario lo pruebe, decidir si pasa a la app oficial: añadir `"android"` en `PlaylistMixPanel`, `TransitionEditor` y `NowPlayingPanel`. |
+| D-09 | Mix nuevo (21-dic, solo ONDA Test). Incluye el editor de `MixEditor` (línea verde, hojas deslizables, capas dibujadas, rejilla y minimapas), los presets y efectos nuevos con reverberación, la velocidad por canción, las recomendaciones y la «Transición en directo» grande. Cuando el usuario lo pruebe, decidir si pasa a la app oficial: añadir `"android"` en `PlaylistMixPanel`, `TransitionEditor` y `NowPlayingPanel`. En el editor clásico se filtran a propósito los presets y volúmenes nuevos (`CLASSIC_PRESETS`, `CLASSIC_VOLUMES`). |
 
 ## Prioridad alta
 

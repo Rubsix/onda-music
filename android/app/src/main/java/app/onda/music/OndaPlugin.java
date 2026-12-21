@@ -451,12 +451,21 @@ public final class OndaPlugin extends Plugin {
                 .put("bpmA", call.getDouble("bpmA", 120.0))
                 .put("preRollMs", call.getDouble("preRollMs", 6000.0))
                 .put("preview", call.getBoolean("preview", true))
+                .put("songSpeedPctA", call.getDouble("songSpeedPctA", 0.0))
+                .put("songSpeedPctB", call.getDouble("songSpeedPctB", 0.0))
                 .put("backend", call.getString("backend", ""));
         Double duration = call.getDouble("durationMs");
         if (duration != null) cfg.put("durationMs", duration);
         JSObject program = call.getObject("program");
         if (program != null) cfg.put("program", program);
         service(call, current -> { try { current.startMix(a, b, cfg); call.resolve(); } catch (Exception error) { call.reject(error.getMessage()); } });
+    }
+    /** Cambia la transición de la vista previa en curso sin volver a empezarla. */
+    @PluginMethod public void updateMixPreview(PluginCall call) {
+        JSObject program = call.getObject("program");
+        Double duration = call.getDouble("durationMs");
+        if (program == null) { call.reject("Falta la transición."); return; }
+        service(call, current -> { current.updateMixPreview(program, duration == null ? -1 : Math.round(duration)); call.resolve(); });
     }
     /** Canciones ocultas por playlist y pospuestas: el servicio las salta. */
     @PluginMethod public void setYouTubeMode(PluginCall call) {

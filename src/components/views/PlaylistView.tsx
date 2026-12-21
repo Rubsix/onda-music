@@ -1268,7 +1268,12 @@ export default function PlaylistView({
             </div>
           )}
           {mixView && !filter && sourceFilter === "all" ? (
-            <PlaylistMixPanel playlistId={id} tracks={tableTracks} onPlayRow={(i) => playFrom(tableTracks, i)} />
+            <PlaylistMixPanel
+              playlistId={id}
+              tracks={tableTracks}
+              onPlayRow={(i) => playFrom(tableTracks, i)}
+              recommend={!isManagedDaily && canEditPlaylist && tracks.length > 0 ? { recentFirst: addSeeds, ready: isLocal || itemsDone, onAdd: addTrackHere } : undefined}
+            />
           ) : (
             <TrackTable
               playlistId={id}

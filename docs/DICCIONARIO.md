@@ -106,6 +106,14 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `TransitionProgram.speedFor(…)` / `loopMs(…)` | `TransitionProgram` | Velocidad de la canción que entra (beatmatching o a mano) y largo del bucle. Réplicas en `src/lib/transitions.ts`; la tabla `transition-parity.json` comprueba que dan lo mismo. |
 | `setLoop(ms)` | `TransitionFxAudioProcessor` | Bucle de la canción que sale durante la transición (0 lo apaga). |
 | `cachedAnalyses({ keys })` | `OndaPlugin` | BPM y tonalidad ya analizados, sin pedir nada a YouTube. En la interfaz, `useMixAnalyses()`. |
+| `updateMixPreview({ program, durationMs })` | `OndaPlugin` → `OndaPlaybackService.updateMixPreview` | Cambia las capas de la vista previa del editor sin reiniciarla. |
+| `songSpeedFor()` / `applySongSpeed()` / `deckSpeed()` | `OndaPlaybackService` | Velocidad de la canción entera en el Mix de su playlist (`speeds`), por la velocidad global. |
+| `speedWithSongs()` / `songSpeed()` | `transitions.ts` y `TransitionProgram.java` | Velocidad de B contando la de cada canción; −30..30 % a factor. |
+| `keyframesFromProgram()` / `customLanePatch()` / `keyframeAt()` | `transitions.ts` (réplica `TransitionProgram.keyframeAt`) | Capas dibujadas a mano («Personalizar»). |
+| `setSongSpeed()` / `songSpeedFor()` | `transitions.ts` | Guardan y leen la velocidad de una canción en el Mix de una playlist. |
+| `MixEditor` | `src/components/mix/MixEditor.tsx` | Editor de transiciones de ONDA Test; `TransitionEditor` lo elige según el canal. |
+| `SongSpeedSheet` / `CamelotWheelSheet` | `src/components/mix/MixSheets.tsx` | Hoja de velocidad de la canción y rueda Camelot. |
+| `setReverb(send)` | `TransitionFxAudioProcessor` | Envío a la reverberación de la transición (3 s de cola). |
 | `finishCrossfade()` | `OndaPlaybackService` | Cambia de deck al acabar el fundido. También se llama si el deck viejo salta solo a la canción entrante; cancelar ahí la reiniciaba desde 0. |
 | `prefetch` / `prefetchMatch` / `prefetchVisible` | `SongResolver` | Adelantan el enlace o solo la coincidencia. |
 | `forgetAllSources()` | `SongResolver` | Descarta los enlaces al cambiar de red. |
