@@ -128,6 +128,7 @@ Las tres tablas en uso se crean con `CREATE TABLE IF NOT EXISTS` desde el códig
 - **Wrapped:** resúmenes anual y mensual calculados con el historial local.
 - **Mezclador:** transiciones por pareja de canciones, sincronizadas al pulso en Android.
 - **Laboratorio:** funciones de prueba, visibles en ONDA Test o en la web con `?lab=1`.
+- **Canales:** el mismo código sirve a ONDA Test, la app oficial y la web de PC. `src/lib/channel.tsx` decide qué se ve en cada uno ([guía](CANALES.md)).
 
 ## Publicación
 
@@ -137,6 +138,8 @@ Las tres tablas en uso se crean con `CREATE TABLE IF NOT EXISTS` desde el códig
 4. La app consulta `/api/mobile/update`, descarga el APK y comprueba huella, paquete, versión y firma antes de instalarlo.
 
 ONDA y ONDA Test (`app.onda.music.test`) son aplicaciones distintas y pueden convivir en el teléfono.
+
+La web de PC sale de spotv3 `master`, que incorpora onda-music `main` con un merge. Por eso `[apk-test]` solo decide qué APK se publica: el código llega a la web en cuanto pasa a spotv3, salvo que use `OnlyOn` ([canales](CANALES.md)).
 
 ## Puntos delicados
 

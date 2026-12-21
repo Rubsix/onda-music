@@ -30,6 +30,6 @@ Mientras no se sabe el canal (un instante al arrancar en Android), `OnlyOn` no m
 ## Convención y aviso en CI
 
 - Un commit «(solo ONDA Test)» `[apk-test]` que cambia la interfaz debe usar `OnlyOn`, `useChannel()` o el Laboratorio (`useLabEnabled()`).
-- El workflow muestra un **aviso** (no bloquea) si el commit dice «solo ONDA Test» y cambia `src/components`, `src/hooks` o `src/app` sin usarlos.
+- El workflow (`.github/scripts/check-channels.sh`) muestra un **aviso** (no bloquea) si el commit dice «solo ONDA Test» y cambia `src/components`, `src/hooks` o `src/app` sin usarlos.
 
 Ejemplo real: `PlaylistModeBar` (`src/components/ui.tsx`) muestra el botón único de modos solo en ONDA Test y los cuatro botones clásicos en la app oficial y la web.

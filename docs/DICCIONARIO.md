@@ -157,4 +157,7 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `bg-canvas` / `--color-canvas` | `globals.css` | Fondo de la app. Un color del tema no puede llamarse como un tamaño de letra (`base`, `sm`, `lg`…): Tailwind convertiría `text-base` en ese color. |
 | `tracksRequireLocalOnlyPlaylist(…)` | `playlist-sources.ts` | Indica si una lista debe crearse solo en ONDA porque lleva canciones que no están en Spotify. Toda llamada a `createPlaylist` con canciones de YouTube lo usa. |
 | `toast(…)` | `toast.ts` | Aviso breve. |
-| `useLabEnabled()` | `lab/flags.ts` | Indica si el Laboratorio está disponible. |
+| `useLabEnabled()` | `lab/flags.ts` | Indica si el Laboratorio está disponible. Usa `detectChannel()`. |
+| `OnlyOn` | `channel.tsx` | Muestra su contenido solo en los canales indicados (`android-test`, `android`, `web`) y `fallback` en el resto. No muestra nada mientras se averigua el canal. |
+| `useChannel()` / `detectChannel()` / `isOn(…)` | `channel.tsx` | Canal actual: ONDA Test (id `.test`), app oficial o web. Si Android no responde, asume la app oficial. |
+| `PlaylistModeBar` | `src/components/ui.tsx` | Modos de reproducción de una lista. En ONDA Test es un solo botón con menú (`PlaylistModeMenu`); en la app oficial y la web, los cuatro botones (`PlaylistModeChips`). |

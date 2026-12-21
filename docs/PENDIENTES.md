@@ -10,7 +10,8 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 | D-03 | Qué límites de peticiones se quieren en las rutas de P-03, para no frenar el uso normal. |
 | D-05 | Cuándo publicar las correcciones de YouTube (`[apk-test]` o `[apk]`) y desplegar el servidor. Hasta entonces, los teléfonos siguen con las identidades que cortan el audio y el falso aviso de bloqueo. |
 | D-06 | Si se revisa en Sonora qué pasa cuando una identidad de YouTube corta los enlaces. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
-| D-07 | Cómo unificar el aleatorio (lo pidió el autor de ONDA el 21-dic). Hoy conviven tres controles: el botón junto al play de las colecciones (`ShuffleToggle`), la píldora «Aleatorio Variado» de `PlaylistModeBar` y el modo del reproductor. En Playlist y Me gusta se ven los dos primeros a la vez. |
+| D-07 | Aleatorio unificado en parte (21-dic): en ONDA Test los cuatro modos son un solo botón con menú, junto al aleatorio del play (`ShuffleToggle`). Falta decidir si pasa a la app oficial y a la web: añadir `"android"` / `"web"` en `PlaylistModeBar`. |
+| D-08 | Si la web de PC se despliega desde una rama propia de spotv3 (por ejemplo `web`) que solo avance con un commit `[web]`. Sería un segundo freno, además de `OnlyOn`, para que nada de pruebas llegue al PC. Hoy spotv3 `master` incorpora todo `main`. |
 
 ## Prioridad alta
 

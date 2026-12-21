@@ -20,6 +20,7 @@ Responde siempre en español, con tildes y signos correctos.
 | [docs/DIAGNOSTICO-YOUTUBE.md](docs/DIAGNOSTICO-YOUTUBE.md) | Por qué YouTube rechaza peticiones y qué clientes funcionan |
 | [docs/ANDROID.md](docs/ANDROID.md) | Compilar, instalar y probar el APK |
 | [docs/UPDATES.md](docs/UPDATES.md) | Historial de versiones y actualización automática |
+| [docs/CANALES.md](docs/CANALES.md) | Cómo limitar un cambio a ONDA Test, la app oficial o la web (PC) |
 
 ## Comandos
 
@@ -56,6 +57,7 @@ Las pruebas Java y el APK necesitan JDK 21 y el SDK de Android. En el PC del usu
 - En Android, cuida las peticiones a YouTube: `RequestBudget` existe porque YouTube bloquea la red del usuario. No añadas precargas sin pasar por él.
 - La sesión de Spotify (`sp_dc`) equivale a una contraseña: no va a registros, errores, `localStorage` ni documentos.
 - Las funciones en prueba entran por el Laboratorio (`src/lib/lab`, `src/components/lab`).
+- **Un cambio de interfaz llega a todos los canales** (ONDA Test, app oficial y web de PC), porque `main` se incorpora entero en spotv3. Si debe verse solo en uno, usa `<OnlyOn>` o `useChannel()` de [src/lib/channel.tsx](src/lib/channel.tsx) ([guía](docs/CANALES.md)). Un commit «(solo ONDA Test)» sin ellos genera un aviso en CI.
 - Los textos de la interfaz van en español.
 
 ## Cómo comprobar un cambio

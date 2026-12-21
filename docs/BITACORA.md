@@ -13,6 +13,29 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Canales, botón único de modos y unión con `neutron`
+
+Trabajo en la rama `claude/upbeat-knuth-aep5d9`, que parte de `main` (`4caa8de`) e incorpora `neutron` (`f1a429c`) sin conflictos.
+
+**Hecho:**
+
+- **Canales** (`src/lib/channel.tsx`): `android-test` (ONDA Test), `android` (app oficial) y `web` (PC). `<OnlyOn>`, `useChannel()` e `isOn()` limitan un cambio a uno o varios canales. El Laboratorio usa la misma detección. Guía en [CANALES.md](CANALES.md).
+- Motivo: onda-music `main` se incorpora entero en spotv3 `master` (la web de `spotv3.vercel.app`), así que lo marcado «solo ONDA Test» llegaba también al PC.
+- **Los cuatro modos de reproducción en un solo botón** (D-07), solo en ONDA Test. El botón muestra el modo activo y abre un menú con Aleatorio Variado, Inteligente (2+1), Modo Temática, Full Random y «Orden original». La app oficial y la web siguen con los cuatro botones.
+- **Textos oscuros:** la causa real la corrigió `neutron` (color `base` → `canvas`). De esta rama quedan, para todos los canales, `color-scheme: dark` (para que el modo oscuro forzado de algunos teléfonos no recoloree textos) y texto blanco explícito en las tarjetas del panel de reproducción.
+- **Aviso en CI** (`.github/scripts/check-channels.sh`): si un commit dice «solo ONDA Test» y cambia la interfaz sin `OnlyOn`/`useChannel`, sale un aviso. No bloquea la compilación.
+
+**Comprobado:**
+
+- Tras unir `neutron`: lint 0 errores (6 avisos de siempre), tipos sin errores, `npm test` 1300 pruebas sin fallos.
+- Pruebas nuevas: `src/lib/channel.test.tsx` (canales y `OnlyOn`), `ui.playlist-mode-bar.test.tsx` (menú de ONDA Test) y `ui.playlist-mode-chips.test.tsx` (botones clásicos fuera de ONDA Test).
+- El aviso de CI salta con el commit `e44f01e`, que cambiaba la interfaz sin `OnlyOn`.
+- El APK se compila en GitHub Actions; en esta sesión no hay SDK de Android ni acceso al PC.
+
+**Sin comprobar:** el menú y los textos en un teléfono real. Esta rama no publica: el APK de ONDA Test solo sale de `main` con `[apk-test]`.
+
+**Sigue:** probar en el teléfono; decidir D-07 (llevar el botón único a la app oficial y la web) y D-08 (rama propia para la web en spotv3); pasar a `main` con `[apk-test]` cuando el usuario lo pida.
+
 ## 2026-12-21 · Fallos que reportó el autor de ONDA
 
 El autor de ONDA pasó una lista de fallos. `origin/main` no tenía cambios nuevos (sigue en `4caa8de`).
