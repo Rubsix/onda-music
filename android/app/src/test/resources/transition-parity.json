@@ -27,7 +27,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -44,7 +46,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -61,7 +65,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -78,7 +84,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -95,7 +103,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -112,7 +122,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -129,7 +141,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -146,7 +160,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -163,7 +179,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -180,7 +198,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -197,7 +217,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -231,7 +253,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -248,7 +272,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -265,7 +291,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -282,7 +310,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -299,7 +329,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -316,7 +348,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -333,7 +367,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -350,7 +386,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -367,7 +405,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -384,7 +424,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -401,7 +443,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -435,7 +479,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -452,7 +498,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -469,7 +517,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -486,7 +536,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -503,7 +555,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -520,7 +574,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -537,7 +593,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -554,7 +612,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -571,7 +631,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -588,7 +650,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -605,7 +669,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -639,7 +705,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -656,7 +724,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -673,7 +743,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -690,7 +762,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -707,7 +781,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -724,7 +800,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -741,7 +819,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -758,7 +838,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -775,7 +857,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -792,7 +876,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -809,7 +895,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -843,7 +931,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -860,7 +950,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -877,7 +969,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -894,7 +988,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -911,7 +1007,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -928,7 +1026,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -945,7 +1045,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -962,7 +1064,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -979,7 +1083,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -996,7 +1102,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -1013,7 +1121,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -1047,7 +1157,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -1064,7 +1176,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -1081,7 +1195,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -1098,7 +1214,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -1115,7 +1233,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -1132,7 +1252,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -1149,7 +1271,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -1166,7 +1290,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -1183,7 +1309,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -1200,7 +1328,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -1217,7 +1347,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -1251,7 +1383,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -1268,7 +1402,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -1285,7 +1421,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -1302,7 +1440,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -1319,7 +1459,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -1336,7 +1478,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -1353,7 +1497,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -1370,7 +1516,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -1387,7 +1535,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -1404,7 +1554,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -1421,7 +1573,687 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutFadeIn1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.00801866161247997,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 0.8856976235602856,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutOverlap1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.25,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "fadeInQuickOut",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.995328,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.3520000000000004,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -1471,7 +2303,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -1488,7 +2322,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -1505,7 +2341,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -1522,7 +2360,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -1539,7 +2379,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -1556,7 +2398,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -1573,7 +2417,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -1590,7 +2436,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -1607,7 +2455,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -1624,7 +2474,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -1641,7 +2493,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -1675,7 +2529,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -1692,7 +2548,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -1709,7 +2567,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -1726,7 +2586,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -1743,7 +2605,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -1760,7 +2624,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -1777,7 +2643,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -1794,7 +2662,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -1811,7 +2681,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -1828,7 +2700,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -1845,7 +2719,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -1879,7 +2755,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -1896,7 +2774,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -1913,7 +2793,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -1930,7 +2812,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -1947,7 +2831,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -1964,7 +2850,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -1981,7 +2869,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -1998,7 +2888,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -2015,7 +2907,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -2032,7 +2926,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -2049,7 +2945,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -2083,7 +2981,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -2100,7 +3000,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -2117,7 +3019,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -2134,7 +3038,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -2151,7 +3057,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -2168,7 +3076,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -2185,7 +3095,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -2202,7 +3114,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -2219,7 +3133,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -2236,7 +3152,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -2253,7 +3171,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -2287,7 +3207,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -2304,7 +3226,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -2321,7 +3245,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -2338,7 +3264,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -2355,7 +3283,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -2372,7 +3302,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -2389,7 +3321,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -2406,7 +3340,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -2423,7 +3359,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -2440,7 +3378,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -2457,7 +3397,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -2491,7 +3433,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -2508,7 +3452,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -2525,7 +3471,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -2542,7 +3490,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -2559,7 +3509,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -2576,7 +3528,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -2593,7 +3547,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -2610,7 +3566,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -2627,7 +3585,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -2644,7 +3604,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -2661,7 +3623,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -2695,7 +3659,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -2712,7 +3678,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -2729,7 +3697,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -2746,7 +3716,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -2763,7 +3735,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -2780,7 +3754,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -2797,7 +3773,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -2814,7 +3792,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -2831,7 +3811,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -2848,7 +3830,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -2865,7 +3849,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -2899,7 +3885,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -2916,7 +3904,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -2933,7 +3923,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -2950,7 +3942,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -2967,7 +3961,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -2984,7 +3980,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -3001,7 +3999,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -3018,7 +4018,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -3035,7 +4037,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -3052,7 +4056,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -3069,7 +4075,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -3104,7 +4112,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -3121,7 +4131,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -3138,7 +4150,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -3155,7 +4169,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -3172,7 +4188,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -3189,7 +4207,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -3206,7 +4226,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -3223,7 +4245,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -3240,7 +4264,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -3257,7 +4283,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -3274,7 +4302,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -3309,7 +4339,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -3326,7 +4358,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -3343,7 +4377,9 @@
     "highpassA": 0,
     "lowpassB": 267.55619625129304,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -3360,7 +4396,9 @@
     "highpassA": 0,
     "lowpassB": 412.54156974126175,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -3377,7 +4415,9 @@
     "highpassA": 0,
     "lowpassB": 960.6069494026457,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -3394,7 +4434,9 @@
     "highpassA": 0,
     "lowpassB": 1881.1888401523245,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -3411,7 +4453,9 @@
     "highpassA": 0,
     "lowpassB": 3740.917018279298,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -3428,7 +4472,9 @@
     "highpassA": 0,
     "lowpassB": 9440.954233716384,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -3445,7 +4491,9 @@
     "highpassA": 0,
     "lowpassB": 16504.634072344208,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -3462,7 +4510,9 @@
     "highpassA": 0,
     "lowpassB": 19309.443655115778,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -3479,7 +4529,9 @@
     "highpassA": 0,
     "lowpassB": 20000,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -3514,7 +4566,9 @@
     "highpassA": 20,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -3531,7 +4585,9 @@
     "highpassA": 20.819933360576492,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -3548,7 +4604,9 @@
     "highpassA": 24.9127350929584,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -3565,7 +4623,9 @@
     "highpassA": 47.18580171132057,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -3582,7 +4642,9 @@
     "highpassA": 135.9947420182857,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -3599,7 +4661,9 @@
     "highpassA": 298.465851497754,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -3616,7 +4680,9 @@
     "highpassA": 643.6546685887358,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -3633,7 +4699,9 @@
     "highpassA": 1691.9551725701533,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -3650,7 +4718,9 @@
     "highpassA": 2775.9907471865517,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -3667,7 +4737,9 @@
     "highpassA": 3000,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -3684,7 +4756,9 @@
     "highpassA": 3000,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -3719,7 +4793,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -3736,7 +4812,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -3753,7 +4831,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -3770,7 +4850,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -3787,7 +4869,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -3804,7 +4888,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -3821,7 +4907,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -3838,7 +4926,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -3855,7 +4945,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -3872,7 +4964,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -3889,7 +4983,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -3924,7 +5020,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -3941,7 +5039,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -3958,7 +5058,9 @@
     "highpassA": 0,
     "lowpassB": 267.55619625129304,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -3975,7 +5077,9 @@
     "highpassA": 0,
     "lowpassB": 412.54156974126175,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -3992,7 +5096,9 @@
     "highpassA": 0,
     "lowpassB": 960.6069494026457,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -4009,7 +5115,9 @@
     "highpassA": 0,
     "lowpassB": 1881.1888401523245,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -4026,7 +5134,9 @@
     "highpassA": 0,
     "lowpassB": 3740.917018279298,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -4043,7 +5153,9 @@
     "highpassA": 0,
     "lowpassB": 9440.954233716384,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -4060,7 +5172,9 @@
     "highpassA": 0,
     "lowpassB": 16504.634072344208,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -4077,7 +5191,9 @@
     "highpassA": 0,
     "lowpassB": 19309.443655115778,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -4094,7 +5210,9 @@
     "highpassA": 0,
     "lowpassB": 20000,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -4129,7 +5247,9 @@
     "highpassA": 20,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -4146,7 +5266,9 @@
     "highpassA": 20.819933360576492,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -4163,7 +5285,9 @@
     "highpassA": 24.9127350929584,
     "lowpassB": 267.55619625129304,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -4180,7 +5304,9 @@
     "highpassA": 47.18580171132057,
     "lowpassB": 412.54156974126175,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -4197,7 +5323,9 @@
     "highpassA": 135.9947420182857,
     "lowpassB": 960.6069494026457,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -4214,7 +5342,9 @@
     "highpassA": 298.465851497754,
     "lowpassB": 1881.1888401523245,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -4231,7 +5361,9 @@
     "highpassA": 643.6546685887358,
     "lowpassB": 3740.917018279298,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -4248,7 +5380,9 @@
     "highpassA": 1691.9551725701533,
     "lowpassB": 9440.954233716384,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -4265,7 +5399,9 @@
     "highpassA": 2775.9907471865517,
     "lowpassB": 16504.634072344208,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -4282,7 +5418,9 @@
     "highpassA": 3000,
     "lowpassB": 19309.443655115778,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -4299,7 +5437,9 @@
     "highpassA": 3000,
     "lowpassB": 20000,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -4334,7 +5474,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -4351,7 +5493,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -4368,7 +5512,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -4385,7 +5531,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -4402,7 +5550,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -4419,7 +5569,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -4436,7 +5588,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -4453,7 +5607,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -4470,7 +5626,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -4487,7 +5645,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -4504,7 +5664,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -4539,7 +5701,9 @@
     "highpassA": 20,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -4556,7 +5720,9 @@
     "highpassA": 20.819933360576492,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -4573,7 +5739,9 @@
     "highpassA": 24.9127350929584,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -4590,7 +5758,9 @@
     "highpassA": 47.18580171132057,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -4607,7 +5777,9 @@
     "highpassA": 135.9947420182857,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -4624,7 +5796,9 @@
     "highpassA": 298.465851497754,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -4641,7 +5815,9 @@
     "highpassA": 643.6546685887358,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -4658,7 +5834,9 @@
     "highpassA": 1691.9551725701533,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -4675,7 +5853,9 @@
     "highpassA": 2775.9907471865517,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -4692,7 +5872,9 @@
     "highpassA": 3000,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -4709,7 +5891,9 @@
     "highpassA": 3000,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -4743,7 +5927,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -4760,7 +5946,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -4777,7 +5965,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -4794,7 +5984,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -4811,7 +6003,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -4828,7 +6022,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -4845,7 +6041,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -4862,7 +6060,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -4879,7 +6079,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -4896,7 +6098,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -4913,7 +6117,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -4947,7 +6153,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -4964,7 +6172,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -4981,7 +6191,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -4998,7 +6210,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -5015,7 +6229,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -5032,7 +6248,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -5049,7 +6267,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -5066,7 +6286,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -5083,7 +6305,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -5100,7 +6324,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -5117,7 +6343,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -5151,7 +6379,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -5168,7 +6398,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -5185,7 +6417,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -5202,7 +6436,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -5219,7 +6455,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -5236,7 +6474,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -5253,7 +6493,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -5270,7 +6512,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -5287,7 +6531,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -5304,7 +6550,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -5321,7 +6569,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -5356,7 +6606,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -5373,7 +6625,9 @@
     "highpassA": 0,
     "lowpassB": 250,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -5390,7 +6644,9 @@
     "highpassA": 0,
     "lowpassB": 267.55619625129304,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -5407,7 +6663,9 @@
     "highpassA": 0,
     "lowpassB": 412.54156974126175,
     "echoSendA": 0.15625,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -5424,7 +6682,9 @@
     "highpassA": 0,
     "lowpassB": 960.6069494026457,
     "echoSendA": 0.68359375,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -5441,7 +6701,9 @@
     "highpassA": 0,
     "lowpassB": 1881.1888401523245,
     "echoSendA": 0.9570312499999999,
-    "dryA": 0.8017492711370263
+    "dryA": 0.8017492711370263,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -5458,7 +6720,9 @@
     "highpassA": 0,
     "lowpassB": 3740.917018279298,
     "echoSendA": 1,
-    "dryA": 0.393586005830904
+    "dryA": 0.393586005830904,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -5475,7 +6739,9 @@
     "highpassA": 0,
     "lowpassB": 9440.954233716384,
     "echoSendA": 0.7407407407407404,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -5492,7 +6758,9 @@
     "highpassA": 0,
     "lowpassB": 16504.634072344208,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -5509,7 +6777,9 @@
     "highpassA": 0,
     "lowpassB": 19309.443655115778,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -5526,7 +6796,9 @@
     "highpassA": 0,
     "lowpassB": 20000,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -5560,7 +6832,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -5577,7 +6851,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -5594,7 +6870,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -5611,7 +6889,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0.15625,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -5628,7 +6908,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0.68359375,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -5645,7 +6927,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0.9570312499999999,
-    "dryA": 0.8017492711370263
+    "dryA": 0.8017492711370263,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -5662,7 +6946,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 1,
-    "dryA": 0.393586005830904
+    "dryA": 0.393586005830904,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -5679,7 +6965,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0.7407407407407404,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -5696,7 +6984,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -5713,7 +7003,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -5730,7 +7022,4427 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 0
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 2,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutFadeIn1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.11654450362636407,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.5478073259297073,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9040386041628542,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 0.9947217861167564,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 2,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutOverlap1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 2,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "fadeInQuickOut",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 0.896,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 0.5,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.14515200000000006,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.028000000000000025,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 4,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutFadeIn1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.6348610067618334,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 0.9767092411720509,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 4,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutOverlap1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 4,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "fadeInQuickOut",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.470016,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.1040000000000002,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 16,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutFadeIn1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 0.3299954483386421,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 16,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "cutOverlap1Bar",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 1,
+    "gainB": 0.6249999999999972,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 16,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "fadeInQuickOut",
+   "eq": "none",
+   "fx": "none"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.8960000000000007,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "smooth",
+   "eq": "none",
+   "fx": "echoOutHalf"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.15625,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.68359375,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.9570312499999999,
+    "dryA": 0.8017492711370263,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0.393586005830904,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.7407407407407404,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000009,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "overlap",
+   "eq": "none",
+   "fx": "echoOutHalf"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.5,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.9510565162951535,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.15625,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.68359375,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.9570312499999999,
+    "dryA": 0.8017492711370263,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0.393586005830904,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.7407407407407404,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.9510565162951535,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000003,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 6.123233995736766e-17,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "smooth",
+   "eq": "none",
+   "fx": "echoCutHalf"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.5000000000000001,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.04859259259259263,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000009,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "overlap",
+   "eq": "none",
+   "fx": "echoCutHalf"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.5,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.9510565162951535,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.5000000000000001,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 1,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.9510565162951535,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.04859259259259263,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000003,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 6.123233995736766e-17,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.5,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "smooth",
+   "eq": "none",
+   "fx": "echoCut34"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.5000000000000001,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.04859259259259263,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000009,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "overlap",
+   "eq": "none",
+   "fx": "echoCut34"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.5,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.9510565162951535,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.5000000000000001,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 1,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.9510565162951535,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0.04859259259259263,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000003,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 6.123233995736766e-17,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "smooth",
+   "eq": "none",
+   "fx": "reverbOut"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.07845909572784494,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.1873813145857246,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.0072499999999999926
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.3826834323650898,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.31640624999999994
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 0.5877852522924731,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.8437500000000002
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 0.7071067811865475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.9446064139941691,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 0.8090169943749475,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.6064139941690965,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 0.9238795325112867,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.055393586005831,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.88,
+    "gainA": 1,
+    "gainB": 0.9822872507286886,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000009,
+    "gainB": 0.996917333733128,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "overlap",
+   "eq": "none",
+   "fx": "reverbOut"
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.5,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.9510565162951535,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.0072499999999999926
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.31640624999999994
+   },
+   {
+    "p": 0.4,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0.8437500000000002
+   },
+   {
+    "p": 0.5,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.9446064139941691,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.6,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.6064139941690965,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.75,
+    "gainA": 1,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0.055393586005831,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.9510565162951535,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.5000000000000003,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   },
+   {
+    "p": 1,
+    "gainA": 6.123233995736766e-17,
+    "gainB": 1,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 0,
+    "echoBeats": 0.75,
+    "reverbSendA": 1
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "custom",
+   "eq": "custom",
+   "fx": "none",
+   "filter": "custom",
+   "lanes": {
+    "volA": [
+     [
+      0,
+      1
+     ],
+     [
+      0.3,
+      0.9
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.5,
+      0.2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "volB": [
+     [
+      0,
+      0
+     ],
+     [
+      0.6,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "eqA": [
+     [
+      0,
+      1
+     ],
+     [
+      0.4,
+      1
+     ],
+     [
+      0.45,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "eqB": [
+     [
+      0.2,
+      0
+     ],
+     [
+      0.8,
+      1
+     ]
+    ],
+    "filterA": [
+     [
+      0,
+      0.5
+     ],
+     [
+      0.6,
+      0.1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "filterB": [
+     [
+      0,
+      0.9
+     ],
+     [
+      0.5,
+      0.7
+     ],
+     [
+      0.9,
+      0.5
+     ]
+    ]
+   }
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 1101.2933147549563,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 0.9833333333333333,
+    "gainB": 0.08333333333333334,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 14933.352953101565,
+    "highpassB": 901.2792086050734,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 0.96,
+    "gainB": 0.2,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 9920.54651489094,
+    "highpassB": 680.7666030440906,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 0.9166666666666667,
+    "gainB": 0.4166666666666667,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.0833333333333333,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 4641.588833612778,
+    "highpassB": 404.2823217079864,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 0.7,
+    "gainB": 0.6666666666666667,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.3333333333333333,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 1932.1848354325182,
+    "highpassB": 221.59185853166989,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 0.2,
+    "gainB": 0.8333333333333334,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.4999999999999999,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 1077.2173450159416,
+    "highpassB": 148.41113939020582,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 0.16000000000000003,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.6666666666666665,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 600.5622169907155,
+    "highpassB": 89.92022260959837,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 0.1,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.9166666666666666,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 432.3408350510655,
+    "highpassB": 42.40759899112382,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.04799999999999999,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 325.1811839094577,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.020000000000000018,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 278.94415032294205,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 250,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   }
+  ],
+  "speed": 1.0333333333333334,
+  "loopMs": 0
+ },
+ {
+  "program": {
+   "bars": 8,
+   "outMs": null,
+   "inMs": null,
+   "nudgeMs": 0,
+   "tempoMatch": true,
+   "preset": "custom",
+   "volume": "custom",
+   "eq": "custom",
+   "fx": "none",
+   "filter": "custom",
+   "curve": {
+    "a": [
+     1,
+     1,
+     0.8,
+     0.3,
+     0
+    ],
+    "b": [
+     0,
+     0.2,
+     0.6,
+     1,
+     1
+    ]
+   },
+   "lanes": {
+    "volB": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  "lanes": [
+   {
+    "p": 0,
+    "gainA": 1,
+    "gainB": 0,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.05,
+    "gainA": 1,
+    "gainB": 0.05,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.12,
+    "gainA": 1,
+    "gainB": 0.12,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.25,
+    "gainA": 1,
+    "gainB": 0.25,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.4,
+    "gainA": 0.88,
+    "gainB": 0.4,
+    "lowA": 1,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.5,
+    "gainA": 0.8,
+    "gainB": 0.5,
+    "lowA": 0.5,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 0.5,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.6,
+    "gainA": 0.6000000000000001,
+    "gainB": 0.6,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.75,
+    "gainA": 0.3,
+    "gainB": 0.75,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.88,
+    "gainA": 0.144,
+    "gainB": 0.88,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 0.95,
+    "gainA": 0.06000000000000005,
+    "gainB": 0.95,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
+   },
+   {
+    "p": 1,
+    "gainA": 0,
+    "gainB": 1,
+    "lowA": 0,
+    "midA": 1,
+    "highA": 1,
+    "lowB": 1,
+    "midB": 1,
+    "highB": 1,
+    "lowpassA": 0,
+    "highpassB": 0,
+    "highpassA": 0,
+    "lowpassB": 0,
+    "echoSendA": 0,
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.0333333333333334,
@@ -5766,7 +11478,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -5783,7 +11497,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -5800,7 +11516,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -5817,7 +11535,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -5834,7 +11554,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -5851,7 +11573,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -5868,7 +11592,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -5885,7 +11611,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -5902,7 +11630,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -5919,7 +11649,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -5936,7 +11668,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 0.88,
@@ -5972,7 +11706,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.05,
@@ -5989,7 +11725,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.12,
@@ -6006,7 +11744,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.25,
@@ -6023,7 +11763,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.4,
@@ -6040,7 +11782,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.5,
@@ -6057,7 +11801,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.6,
@@ -6074,7 +11820,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.75,
@@ -6091,7 +11839,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.88,
@@ -6108,7 +11858,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 0.95,
@@ -6125,7 +11877,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    },
    {
     "p": 1,
@@ -6142,7 +11896,9 @@
     "highpassA": 0,
     "lowpassB": 0,
     "echoSendA": 0,
-    "dryA": 1
+    "dryA": 1,
+    "echoBeats": 0.75,
+    "reverbSendA": 0
    }
   ],
   "speed": 1.3,

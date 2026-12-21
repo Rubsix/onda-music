@@ -2053,14 +2053,16 @@ public final class OndaPlaybackService extends MediaLibraryService {
     /** Aplica volumen, EQ, filtros y eco del programa en el progreso p. */
     private void applyMixLanes(double p, boolean audible) {
         TransitionProgram.Lanes lanes = mixProgram.at(p, mixLanes);
-        int echoDelay = (int) Math.round(0.75 * 60_000.0 / mixBpmA); // corchea con puntillo
+        int echoDelay = (int) Math.round(lanes.echoBeats * 60_000.0 / mixBpmA); // ¾ o ½ pulso
         TransitionFxAudioProcessor out = playerContext.transitionFx, in = secondaryContext.transitionFx;
         out.setBands(lanes.lowA, lanes.midA, lanes.highA);
         out.setFilters(lanes.lowpassA, lanes.highpassA);
         out.setEcho(lanes.echoSendA, lanes.dryA, echoDelay);
+        out.setReverb(lanes.reverbSendA);
         in.setBands(lanes.lowB, lanes.midB, lanes.highB);
         in.setFilters(lanes.lowpassB, lanes.highpassB);
         in.setEcho(0, 1, echoDelay);
+        in.setReverb(0);
         if (!audible) return;
         float volume = effectiveVolume();
         double norm = TransitionProgram.powerNormalization(lanes.gainA, lanes.gainB);

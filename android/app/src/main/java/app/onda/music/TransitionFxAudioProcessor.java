@@ -17,6 +17,7 @@ import java.util.Arrays;
  *  - Filtros resonantes (SVF de topología trapezoidal) pasa-bajos y pasa-altos para
  *    los barridos de salida/entrada.
  *  - Eco de salida sincronizado al pulso, con realimentación amortiguada.
+ *  - Reverberación de salida (4 combs amortiguados y 2 allpass por canal, tipo Freeverb).
  *  - Bucle: graba unos pulsos de la entrada y los repite (con un fundido corto en
  *    cada vuelta, sin chasquidos) hasta que se apaga.
  * Todos los parámetros se suavizan por muestra (~8 ms): sin "zipper" ni chasquidos.
@@ -33,18 +34,29 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
     static final int LOOP_MAX_MS = 12_000;
     /** Fundido en cada vuelta del bucle, en muestras por canal. */
     static final int LOOP_FADE_FRAMES = 256;
+    private static final int[] REVERB_COMBS_44K = {1116, 1188, 1277, 1356};
+    private static final int[] REVERB_ALLPASS_44K = {556, 441};
+    private static final int REVERB_SPREAD_44K = 23;
+    private static final float REVERB_FEEDBACK = 0.84f, REVERB_DAMP = 0.3f, REVERB_WET = 0.55f;
 
     /* Objetivos (hilo principal) */
     private volatile float targetLow = 1, targetMid = 1, targetHigh = 1, targetDry = 1, targetSend;
     private volatile float targetLowpassHz, targetHighpassHz;
     private volatile int echoDelayMs = 375;
+    private volatile float targetReverb;
     /** Bucle pedido en ms (0 = sin bucle) y su búfer, preparado en el hilo principal. */
     private volatile int targetLoopMs;
     private volatile float[][] loopBuffer = new float[][] {new float[0], new float[0]};
 
     /* Estado del hilo de audio */
     private int sampleRate = 44100, encoding = C.ENCODING_PCM_16BIT;
-    private float low = 1, mid = 1, high = 1, dry = 1, send;
+    private float low = 1, mid = 1, high = 1, dry = 1, send, reverb;
+    private final float[][][] combs = new float[2][REVERB_COMBS_44K.length][];
+    private final float[][] combStore = new float[2][REVERB_COMBS_44K.length];
+    private final int[][] combPos = new int[2][REVERB_COMBS_44K.length];
+    private final float[][][] allpasses = new float[2][REVERB_ALLPASS_44K.length][];
+    private final int[][] allpassPos = new int[2][REVERB_ALLPASS_44K.length];
+    private long reverbTailFrames;
     private double lowpassHz, highpassHz;
     private final double[] lowA = new double[2], lowB = new double[2], highA = new double[2], highB = new double[2];
     private double alphaLow, alphaHigh, smoothing;
@@ -79,6 +91,11 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         echoDelayMs = (int) clamp(delayMs, 40, ECHO_MAX_SECONDS * 1000 - 10);
     }
 
+    /** Envío a la reverberación (0..1). */
+    public void setReverb(double sendLevel) {
+        targetReverb = (float) clamp(sendLevel, 0, 1);
+    }
+
     /**
      * Bucle de {@code loopMs} ms desde ahora (0 lo apaga). Reserva aquí la memoria,
      * fuera del hilo de audio.
@@ -97,6 +114,7 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         setBands(1, 1, 1);
         setFilters(0, 0);
         setEcho(0, 1, echoDelayMs);
+        setReverb(0);
         setLoop(0);
     }
 
@@ -120,6 +138,18 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         smoothing = 1.0 - Math.exp(-1.0 / (0.008 * sampleRate));
         int echoLength = (int) Math.ceil(ECHO_MAX_SECONDS * sampleRate);
         if (echoL.length != echoLength) { echoL = new float[echoLength]; echoR = new float[echoLength]; }
+        double scale = sampleRate / 44_100.0;
+        for (int c = 0; c < 2; c++) {
+            int spread = c == 0 ? 0 : REVERB_SPREAD_44K;
+            for (int i = 0; i < REVERB_COMBS_44K.length; i++) {
+                int size = Math.max(16, (int) Math.round((REVERB_COMBS_44K[i] + spread) * scale));
+                if (combs[c][i] == null || combs[c][i].length != size) combs[c][i] = new float[size];
+            }
+            for (int i = 0; i < REVERB_ALLPASS_44K.length; i++) {
+                int size = Math.max(16, (int) Math.round((REVERB_ALLPASS_44K[i] + spread) * scale));
+                if (allpasses[c][i] == null || allpasses[c][i].length != size) allpasses[c][i] = new float[size];
+            }
+        }
         clearState();
         return input;
     }
@@ -127,13 +157,13 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
     private boolean targetsNeutral() {
         return Math.abs(targetLow - 1) < NEUTRAL && Math.abs(targetMid - 1) < NEUTRAL && Math.abs(targetHigh - 1) < NEUTRAL
                 && Math.abs(targetDry - 1) < NEUTRAL && targetSend < NEUTRAL && targetLowpassHz <= 0 && targetHighpassHz <= 0
-                && targetLoopMs <= 0;
+                && targetLoopMs <= 0 && targetReverb < NEUTRAL;
     }
 
     private boolean stateNeutral() {
         return Math.abs(low - 1) < NEUTRAL && Math.abs(mid - 1) < NEUTRAL && Math.abs(high - 1) < NEUTRAL
                 && Math.abs(dry - 1) < NEUTRAL && send < NEUTRAL && !lpOn && !hpOn && echoTailFrames <= 0
-                && loopState == 0;
+                && loopState == 0 && reverb < NEUTRAL && reverbTailFrames <= 0;
     }
 
     @Override
@@ -151,7 +181,7 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         input.order(ByteOrder.nativeOrder());
         boolean floatingPoint = encoding == C.ENCODING_PCM_FLOAT;
         int frameBytes = floatingPoint ? 8 : 4;
-        float tLow = targetLow, tMid = targetMid, tHigh = targetHigh, tDry = targetDry, tSend = targetSend;
+        float tLow = targetLow, tMid = targetMid, tHigh = targetHigh, tDry = targetDry, tSend = targetSend, tReverb = targetReverb;
         double tLp = targetLowpassHz, tHp = targetHighpassHz;
         int delayFrames = Math.max(1, Math.min(echoL.length - 1, echoDelayMs * sampleRate / 1000));
         float s = (float) smoothing;
@@ -166,7 +196,7 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         while (input.remaining() >= frameBytes) {
             if ((frame++ & 31) == 0) updateFilters(tLp, tHp, 32);
             low += (tLow - low) * s; mid += (tMid - mid) * s; high += (tHigh - high) * s;
-            dry += (tDry - dry) * s; send += (tSend - send) * s;
+            dry += (tDry - dry) * s; send += (tSend - send) * s; reverb += (tReverb - reverb) * s;
             float l = floatingPoint ? safe(input.getFloat()) : input.getShort() / 32768f;
             float r = floatingPoint ? safe(input.getFloat()) : input.getShort() / 32768f;
             if (loopState == 1) {
@@ -207,11 +237,43 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
             if (send > NEUTRAL) echoTailFrames = (long) delayFrames * 12;
             else if (echoTailFrames > 0) echoTailFrames--;
             float outL = l * dry + wetL, outR = r * dry + wetR;
+            if (reverb > NEUTRAL || reverbTailFrames > 0) {
+                outL += reverbChannel(l * reverb, 0);
+                outR += reverbChannel(r * reverb, 1);
+                if (reverb > NEUTRAL) reverbTailFrames = 3L * sampleRate;
+                else reverbTailFrames--;
+            }
             write(out, outL, floatingPoint);
             write(out, outR, floatingPoint);
         }
         if (input.hasRemaining()) out.put(input);
         out.flip();
+    }
+
+    /** Freeverb reducido: combs en paralelo amortiguados y dos allpass en serie. */
+    private float reverbChannel(float x, int c) {
+        float sum = 0;
+        float[][] lines = combs[c];
+        for (int i = 0; i < lines.length; i++) {
+            float[] line = lines[i];
+            int pos = combPos[c][i];
+            float y = line[pos];
+            combStore[c][i] = y * (1 - REVERB_DAMP) + combStore[c][i] * REVERB_DAMP;
+            line[pos] = x + combStore[c][i] * REVERB_FEEDBACK;
+            combPos[c][i] = pos + 1 == line.length ? 0 : pos + 1;
+            sum += y;
+        }
+        float y = sum * 0.25f;
+        float[][] diffusers = allpasses[c];
+        for (int i = 0; i < diffusers.length; i++) {
+            float[] line = diffusers[i];
+            int pos = allpassPos[c][i];
+            float delayed = line[pos];
+            line[pos] = y + delayed * 0.5f;
+            y = delayed - y;
+            allpassPos[c][i] = pos + 1 == line.length ? 0 : pos + 1;
+        }
+        return y * REVERB_WET;
     }
 
     private float processChannel(float x, int c) {
@@ -283,6 +345,11 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         Arrays.fill(echoL, 0); Arrays.fill(echoR, 0);
         echoWrite = 0; echoDampL = echoDampR = 0; echoTailFrames = 0;
         loopState = 0; loopPos = 0;
+        reverb = 0; reverbTailFrames = 0;
+        for (int c = 0; c < 2; c++) {
+            for (int i = 0; i < REVERB_COMBS_44K.length; i++) { if (combs[c][i] != null) Arrays.fill(combs[c][i], 0); combStore[c][i] = 0; combPos[c][i] = 0; }
+            for (int i = 0; i < REVERB_ALLPASS_44K.length; i++) { if (allpasses[c][i] != null) Arrays.fill(allpasses[c][i], 0); allpassPos[c][i] = 0; }
+        }
         wasActive = false;
     }
 

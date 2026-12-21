@@ -19,7 +19,7 @@ import org.junit.Test;
  */
 public class TransitionProgramTest {
     private static final String[] LANES = {"gainA", "gainB", "lowA", "midA", "highA", "lowB", "midB", "highB",
-            "lowpassA", "highpassB", "highpassA", "lowpassB", "echoSendA", "dryA"};
+            "lowpassA", "highpassB", "highpassA", "lowpassB", "echoSendA", "dryA", "echoBeats", "reverbSendA"};
 
     private static JSONArray fixture() throws Exception {
         InputStream stream = TransitionProgramTest.class.getClassLoader().getResourceAsStream("transition-parity.json");
@@ -44,6 +44,8 @@ public class TransitionProgramTest {
             case "highpassA": return l.highpassA;
             case "lowpassB": return l.lowpassB;
             case "echoSendA": return l.echoSendA;
+            case "echoBeats": return l.echoBeats;
+            case "reverbSendA": return l.reverbSendA;
             default: return l.dryA;
         }
     }

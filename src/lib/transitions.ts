@@ -12,21 +12,35 @@
 import type { Track } from "@/lib/types";
 import { announceMusicDataChanged } from "@/lib/music-data-events";
 
-export type VolumeMode = "smooth" | "crossfade" | "overlap" | "cut" | "gap" | "cutInFadeOut" | "fadeInCutOut" | "custom";
-export type EqMode = "none" | "bassSwap" | "quickBassCut" | "threeBand" | "bassSwapStart" | "bassSwapEnd" | "longBassCut" | "bassFadeOut";
+export type VolumeMode = "smooth" | "crossfade" | "overlap" | "cut" | "gap" | "cutInFadeOut" | "fadeInCutOut" | "cutFadeIn1Bar" | "cutOverlap1Bar" | "fadeInQuickOut" | "custom";
+export type EqMode = "none" | "bassSwap" | "quickBassCut" | "threeBand" | "bassSwapStart" | "bassSwapEnd" | "longBassCut" | "bassFadeOut" | "custom";
 /** Efectos. Los filtros antiguos (lowpassOut, highpassIn, filterSwap) siguen valiendo aquí por compatibilidad: hoy van en `filter`. */
-export type FxMode = "none" | "lowpassOut" | "highpassIn" | "filterSwap" | "echoOut";
+export type FxMode = "none" | "lowpassOut" | "highpassIn" | "filterSwap" | "echoOut" | "echoOutHalf" | "echoCutHalf" | "echoCut34" | "reverbOut";
 /** Filtro de la transición: «Out» actúa sobre la canción que sale (A) e «In» sobre la que entra (B). */
 export type FilterMode =
   | "none" | "lowpassOut" | "lowpassIn" | "highpassOut" | "highpassIn"
-  | "lowpassInLowpassOut" | "lowpassInHighpassOut" | "highpassInLowpassOut" | "highpassInHighpassOut";
-export type EffectMode = "none" | "echoOut";
+  | "lowpassInLowpassOut" | "lowpassInHighpassOut" | "highpassInLowpassOut" | "highpassInHighpassOut" | "custom";
+export type EffectMode = "none" | "echoOut" | "echoOutHalf" | "echoCutHalf" | "echoCut34" | "reverbOut";
 /** Bucle de la canción que sale, en pulsos (0 = sin bucle). */
 export type LoopBeats = 0 | 1 | 2 | 4 | 8 | 16;
 /** Volumen a mano: 5 puntos (p = 0, ¼, ½, ¾, 1) por canción, de 0 a 1. */
 export interface VolumeCurve { a: number[]; b: number[] }
+/** Punto de una capa dibujada a mano: [progreso de la transición 0..1, valor 0..1]. */
+export type Keyframe = [number, number];
+/**
+ * Capas dibujadas a mano sobre la onda («Personalizar»). Volumen y graves van de 0 a 1;
+ * el filtro va de 0 (pasa-bajos cerrado, suena grave) a 1 (pasa-altos, suena delgado),
+ * con 0,5 = sin filtro.
+ */
+export interface CustomLanes {
+  volA?: Keyframe[]; volB?: Keyframe[];
+  eqA?: Keyframe[]; eqB?: Keyframe[];
+  filterA?: Keyframe[]; filterB?: Keyframe[];
+}
+export type LaneKey = keyof CustomLanes;
 export type Bars = 2 | 4 | 8 | 16;
-export type PresetId = "auto" | "fade" | "crescendo" | "blend" | "cut" | "echo" | "sweep";
+export type PresetId = "auto" | "fade" | "crescendo" | "blend" | "cut" | "echo" | "sweep"
+  | "dissolve" | "boost" | "warmEcho" | "fusion" | "bassWave" | "gradual" | "none";
 
 export interface TransitionProgram {
   preset: PresetId | "custom";
@@ -48,6 +62,8 @@ export interface TransitionProgram {
   curve?: VolumeCurve;
   /** Velocidad de B a mano (−30..+30 %), solo sin beatmatching (`tempoMatch` false). */
   speedPct?: number;
+  /** Capas dibujadas a mano: se usan con volume/eq/filter = "custom". */
+  lanes?: CustomLanes;
 }
 
 export const VOLUME_OPTIONS: { id: VolumeMode; label: string; hint: string }[] = [
@@ -58,6 +74,9 @@ export const VOLUME_OPTIONS: { id: VolumeMode; label: string; hint: string }[] =
   { id: "gap", label: "Salida y entrada", hint: "A se apaga primero y luego entra B." },
   { id: "cutInFadeOut", label: "Entra de golpe, sale con fundido", hint: "B entra entera desde el principio y A se apaga poco a poco." },
   { id: "fadeInCutOut", label: "Entra con fundido, sale de golpe", hint: "B sube poco a poco y A se corta al final." },
+  { id: "cutFadeIn1Bar", label: "Corte con fade in de 1 compás", hint: "B sube en el último compás y A se corta al final." },
+  { id: "cutOverlap1Bar", label: "Corte con superposición de 1 compás", hint: "Las dos suenan enteras el último compás y A se corta." },
+  { id: "fadeInQuickOut", label: "Fade in, salida rápida", hint: "B sube poco a poco y A se va en el último compás." },
 ];
 
 /** Opciones de volumen del editor nuevo: incluye «Personalizado» (puntos a mano). */
@@ -83,6 +102,7 @@ export const EQ_OPTIONS_V2: { id: EqMode; label: string; hint: string }[] = [
   { id: "quickBassCut", label: "Corte rápido de graves", hint: "Un instante sin graves antes de que B caiga." },
   { id: "longBassCut", label: "Corte largo de graves", hint: "Un tramo largo sin graves en el centro: crea tensión antes de que entre B." },
   { id: "bassFadeOut", label: "Fundido de graves de salida", hint: "A pierde los graves poco a poco; B entra con los suyos." },
+  { id: "custom", label: "Personalizado", hint: "Dibuja los graves de cada canción sobre la onda." },
 ];
 
 export const FILTER_OPTIONS: { id: FilterMode; label: string; hint: string }[] = [
@@ -95,11 +115,16 @@ export const FILTER_OPTIONS: { id: FilterMode; label: string; hint: string }[] =
   { id: "lowpassInHighpassOut", label: "Pasa-bajos de entrada y pasa-altos de salida", hint: "A se adelgaza mientras B se abre." },
   { id: "highpassInLowpassOut", label: "Pasa-altos de entrada y pasa-bajos de salida", hint: "A se cierra mientras B se llena de graves." },
   { id: "highpassInHighpassOut", label: "Pasa-altos de entrada y de salida", hint: "Las dos suenan delgadas en el cruce." },
+  { id: "custom", label: "Personalizado", hint: "Dibuja el filtro sobre la onda: abajo suena más grave, arriba más delgado." },
 ];
 
 export const EFFECT_OPTIONS: { id: EffectMode; label: string; hint: string }[] = [
   { id: "none", label: "Ninguno", hint: "Sin efectos." },
-  { id: "echoOut", label: "Eco de salida", hint: "A se despide con repeticiones al ritmo." },
+  { id: "echoOut", label: "Salida final con eco de ¾", hint: "A se despide con repeticiones cada ¾ de pulso." },
+  { id: "echoOutHalf", label: "Salida final con eco de ½", hint: "A se despide con repeticiones cada medio pulso." },
+  { id: "echoCut34", label: "Corte final con eco de ¾", hint: "A se corta en seco y quedan sus ecos cada ¾ de pulso." },
+  { id: "echoCutHalf", label: "Corte final con eco de ½", hint: "A se corta en seco y quedan sus ecos cada medio pulso." },
+  { id: "reverbOut", label: "Salida con reverberación", hint: "A se aleja en una sala grande mientras entra B." },
 ];
 
 export const LOOP_OPTIONS: { id: LoopBeats; label: string }[] = [
@@ -124,7 +149,55 @@ export function resolvedFilter(program: Pick<TransitionProgram, "fx" | "filter">
 
 /** Efecto efectivo (los filtros antiguos de `fx` no cuentan como efecto). */
 export function resolvedEffect(program: Pick<TransitionProgram, "fx">): EffectMode {
-  return program.fx === "echoOut" ? "echoOut" : "none";
+  return EFFECT_OPTIONS.some((option) => option.id === program.fx) ? program.fx as EffectMode : "none";
+}
+
+/** Valor de una capa dibujada en p (interpolación lineal; dos puntos en el mismo p hacen un corte). */
+export function keyframeAt(points: readonly Keyframe[] | undefined, p: number, fallback: number): number {
+  if (!points || points.length < 2) return fallback;
+  const x = clamp01(p);
+  let prev = points[0]!;
+  if (!(Number.isFinite(prev[0]) && Number.isFinite(prev[1]))) return fallback;
+  if (x <= prev[0]) return clamp01(prev[1]);
+  for (let i = 1; i < points.length; i++) {
+    const next = points[i]!;
+    if (!(Number.isFinite(next[0]) && Number.isFinite(next[1]))) return fallback;
+    if (x < next[0]) {
+      const span = next[0] - prev[0];
+      return clamp01(span <= 0 ? next[1] : prev[1] + (next[1] - prev[1]) * ((x - prev[0]) / span));
+    }
+    prev = next;
+  }
+  return clamp01(prev[1]);
+}
+
+/** Puntos válidos: de 2 a 24, ordenados por p, dentro de 0..1 (réplica de TransitionProgram.keyframes). */
+export function cleanKeyframes(points: unknown): Keyframe[] | undefined {
+  if (!Array.isArray(points) || points.length < 2 || points.length > 24) return undefined;
+  const out: Keyframe[] = [];
+  for (const point of points) {
+    if (!Array.isArray(point) || point.length !== 2) return undefined;
+    const [p, v] = point as unknown[];
+    if (typeof p !== "number" || typeof v !== "number" || !Number.isFinite(p) || !Number.isFinite(v)) return undefined;
+    out.push([clamp01(p), clamp01(v)]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out;
+}
+
+/** Filtro dibujado (0..1, 0,5 = sin filtro) a cortes en Hz: [pasa-bajos, pasa-altos]. */
+export function filterFromLevel(level: number): [number, number] {
+  const v = clamp01(level);
+  if (v < 0.48) return [20_000 * Math.pow(250 / 20_000, (0.5 - v) / 0.5), 0];
+  if (v > 0.52) return [0, 20 * Math.pow(3_000 / 20, (v - 0.5) / 0.5)];
+  return [0, 0];
+}
+
+/** Cortes en Hz a nivel dibujado (lo inverso de filterFromLevel), para pasar un filtro hecho a puntos. */
+export function levelFromFilter(lowpassHz: number, highpassHz: number): number {
+  if (lowpassHz > 0 && lowpassHz < 19_900) return clamp01(0.5 - 0.5 * Math.log(20_000 / lowpassHz) / Math.log(80));
+  if (highpassHz > 20.5) return clamp01(0.5 + 0.5 * Math.log(highpassHz / 20) / Math.log(150));
+  return 0.5;
 }
 
 /** Curva por defecto al pasar a «Personalizado»: la del fundido suave. */
@@ -172,11 +245,18 @@ export const BAR_OPTIONS: Bars[] = [2, 4, 8, 16];
 export const TRANSITION_PRESETS: { id: PresetId; label: string; program: Omit<TransitionProgram, "outMs" | "inMs" | "nudgeMs" | "preset"> }[] = [
   { id: "auto", label: "Auto", program: { bars: 8, volume: "smooth", eq: "bassSwap", fx: "none", tempoMatch: true } },
   { id: "fade", label: "Fade", program: { bars: 8, volume: "crossfade", eq: "none", fx: "none", tempoMatch: true } },
-  { id: "crescendo", label: "Crescendo", program: { bars: 16, volume: "overlap", eq: "threeBand", fx: "highpassIn", tempoMatch: true } },
+  { id: "crescendo", label: "Crecer", program: { bars: 16, volume: "overlap", eq: "threeBand", fx: "highpassIn", tempoMatch: true } },
   { id: "blend", label: "Mezcla", program: { bars: 8, volume: "overlap", eq: "threeBand", fx: "none", tempoMatch: true } },
   { id: "sweep", label: "Barrido", program: { bars: 8, volume: "smooth", eq: "bassSwap", fx: "filterSwap", tempoMatch: true } },
   { id: "echo", label: "Eco", program: { bars: 4, volume: "smooth", eq: "none", fx: "echoOut", tempoMatch: true } },
   { id: "cut", label: "Corte", program: { bars: 2, volume: "cut", eq: "quickBassCut", fx: "none", tempoMatch: true } },
+  { id: "dissolve", label: "Disolución", program: { bars: 16, volume: "smooth", eq: "threeBand", fx: "none", filter: "lowpassOut", tempoMatch: true } },
+  { id: "boost", label: "Impulso", program: { bars: 4, volume: "cutOverlap1Bar", eq: "quickBassCut", fx: "none", filter: "highpassIn", tempoMatch: true } },
+  { id: "warmEcho", label: "Eco cálido", program: { bars: 4, volume: "fadeInQuickOut", eq: "bassSwapStart", fx: "reverbOut", filter: "lowpassOut", tempoMatch: true } },
+  { id: "fusion", label: "Fusión", program: { bars: 8, volume: "overlap", eq: "threeBand", fx: "none", filter: "lowpassInLowpassOut", tempoMatch: true } },
+  { id: "bassWave", label: "Onda grave", program: { bars: 8, volume: "overlap", eq: "longBassCut", fx: "none", tempoMatch: true } },
+  { id: "gradual", label: "Fundido gradual", program: { bars: 16, volume: "crossfade", eq: "bassFadeOut", fx: "none", tempoMatch: true } },
+  { id: "none", label: "Sin transición", program: { bars: 2, volume: "cutOverlap1Bar", eq: "none", fx: "none", tempoMatch: false } },
 ];
 
 export function presetProgram(id: PresetId, keep?: Pick<TransitionProgram, "outMs" | "inMs" | "nudgeMs">): TransitionProgram {
@@ -200,6 +280,8 @@ export interface Lanes {
   lowA: number; midA: number; highA: number; lowB: number; midB: number; highB: number;
   lowpassA: number; highpassB: number; highpassA: number; lowpassB: number;
   echoSendA: number; dryA: number;
+  /** Retardo del eco en pulsos (¾ o ½) y envío a la reverberación de A. */
+  echoBeats: number; reverbSendA: number;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -215,10 +297,13 @@ export const sweepThin = (p: number) => 20 * Math.pow(3_000 / 20, smooth(p, 0, 0
 
 /** Réplica de TransitionProgram.at (Java). */
 export function transitionLanes(
-  program: Pick<TransitionProgram, "volume" | "eq" | "fx"> & Partial<Pick<TransitionProgram, "filter" | "curve">>,
+  program: Pick<TransitionProgram, "volume" | "eq" | "fx"> & Partial<Pick<TransitionProgram, "filter" | "curve" | "lanes" | "bars">>,
   progress: number,
 ): Lanes {
   const p = clamp01(progress);
+  const lanes = program.lanes;
+  // Un compás dentro de la transición (los modos «de 1 compás»).
+  const bar = 1 / (program.bars === 2 || program.bars === 4 || program.bars === 16 ? program.bars : 8);
   let gainA: number, gainB: number;
   switch (program.volume) {
     case "crossfade": gainA = 1 - p; gainB = p; break;
@@ -233,9 +318,12 @@ export function transitionLanes(
       break;
     case "cutInFadeOut": gainA = Math.cos(p * Math.PI / 2); gainB = ramp(p, 0, 0.02); break;
     case "fadeInCutOut": gainA = 1 - ramp(p, 0.97, 0.99); gainB = Math.sin(p * Math.PI / 2); break;
+    case "cutFadeIn1Bar": gainA = 1 - ramp(p, 0.97, 0.99); gainB = smooth(p, 1 - bar, 0.97); break;
+    case "cutOverlap1Bar": gainA = 1 - ramp(p, 0.97, 0.99); gainB = ramp(p, 1 - bar, 1 - bar + 0.02); break;
+    case "fadeInQuickOut": gainA = 1 - smooth(p, 1 - bar, 1); gainB = Math.sin(p * Math.PI / 2); break;
     case "custom":
-      gainA = curveAt(program.curve?.a, p, Math.cos(p * Math.PI / 2));
-      gainB = curveAt(program.curve?.b, p, Math.sin(p * Math.PI / 2));
+      gainA = keyframeAt(lanes?.volA, p, curveAt(program.curve?.a, p, Math.cos(p * Math.PI / 2)));
+      gainB = keyframeAt(lanes?.volB, p, curveAt(program.curve?.b, p, Math.sin(p * Math.PI / 2)));
       break;
     default: gainA = Math.cos(p * Math.PI / 2); gainB = Math.sin(p * Math.PI / 2);
   }
@@ -252,23 +340,48 @@ export function transitionLanes(
     case "bassSwapEnd": lowA = 1 - ramp(p, 0.84, 0.9); lowB = ramp(p, 0.84, 0.9); break;
     case "longBassCut": lowA = 1 - ramp(p, 0.2, 0.3); lowB = ramp(p, 0.7, 0.8); break;
     case "bassFadeOut": lowA = 1 - smooth(p, 0, 1); break;
+    case "custom":
+      lowA = keyframeAt(lanes?.eqA, p, 1 - ramp(p, 0.47, 0.53));
+      lowB = keyframeAt(lanes?.eqB, p, ramp(p, 0.47, 0.53));
+      break;
     default: break;
   }
-  let lowpassA = 0, highpassB = 0, highpassA = 0, lowpassB = 0, echoSendA = 0, dryA = 1;
+  let lowpassA = 0, highpassB = 0, highpassA = 0, lowpassB = 0, echoSendA = 0, dryA = 1, echoBeats = 0.75, reverbSendA = 0;
   const filter = resolvedFilter(program);
+  if (filter === "custom") {
+    [lowpassA, highpassA] = filterFromLevel(keyframeAt(lanes?.filterA, p, 0.5));
+    [lowpassB, highpassB] = filterFromLevel(keyframeAt(lanes?.filterB, p, 0.5));
+  }
   if (filter === "lowpassOut" || filter === "lowpassInLowpassOut" || filter === "highpassInLowpassOut") lowpassA = sweepDown(p);
   if (filter === "highpassOut" || filter === "lowpassInHighpassOut" || filter === "highpassInHighpassOut") highpassA = sweepThin(p);
   if (filter === "lowpassIn" || filter === "lowpassInLowpassOut" || filter === "lowpassInHighpassOut") lowpassB = sweepOpen(p);
   if (filter === "highpassIn" || filter === "highpassInLowpassOut" || filter === "highpassInHighpassOut") highpassB = sweepUp(p);
+  const softVolume = program.volume === "smooth" || program.volume === "crossfade";
   switch (resolvedEffect(program)) {
     case "echoOut":
+    case "echoOutHalf":
+      // El eco crece y la señal seca de A se va: quedan las repeticiones sonando.
       echoSendA = smooth(p, 0.15, 0.55) * (1 - smooth(p, 0.7, 0.85));
       dryA = 1 - smooth(p, 0.4, 0.75);
-      if (program.volume === "smooth" || program.volume === "crossfade") gainA = 1 - smooth(p, 0.9, 1);
+      if (softVolume) gainA = 1 - smooth(p, 0.9, 1);
+      echoBeats = program.fx === "echoOutHalf" ? 0.5 : 0.75;
+      break;
+    case "echoCut34":
+    case "echoCutHalf":
+      // A se corta en seco en el centro y solo quedan sus ecos.
+      echoSendA = smooth(p, 0.3, 0.5) * (1 - smooth(p, 0.75, 0.9));
+      dryA = 1 - ramp(p, 0.5, 0.52);
+      if (softVolume) gainA = 1 - smooth(p, 0.9, 1);
+      echoBeats = program.fx === "echoCutHalf" ? 0.5 : 0.75;
+      break;
+    case "reverbOut":
+      reverbSendA = smooth(p, 0.1, 0.5);
+      dryA = 1 - smooth(p, 0.45, 0.8);
+      if (softVolume) gainA = 1 - smooth(p, 0.9, 1);
       break;
     default: break;
   }
-  return { gainA, gainB, lowA, midA, highA, lowB, midB, highB, lowpassA, highpassB, highpassA, lowpassB, echoSendA, dryA };
+  return { gainA, gainB, lowA, midA, highA, lowB, midB, highB, lowpassA, highpassB, highpassA, lowpassB, echoSendA, dryA, echoBeats, reverbSendA };
 }
 
 /** Réplica de TransitionProgram.durationMs. */
@@ -327,7 +440,12 @@ export function camelotCompatible(a: string, b: string): boolean {
 
 /* ===================== Configuración por playlist ===================== */
 
-export interface PlaylistMix { enabled: boolean; transitions: Record<string, TransitionProgram> }
+export interface PlaylistMix {
+  enabled: boolean;
+  transitions: Record<string, TransitionProgram>;
+  /** Velocidad de cada canción entera en el Mix (clave de la canción → −30..30 %). */
+  speeds?: Record<string, number>;
+}
 export interface MixConfig {
   playlists: Record<string, PlaylistMix>;
   /** Sesiones de DJ Livi: transiciones a tempo entre todas sus canciones (encendido por defecto). */
@@ -420,6 +538,23 @@ export function saveTransition(playlistId: string, from: Pick<Track, "key">, to:
   else transitions[pairKey(from, to)] = program;
   config.playlists[playlistId] = { ...current, transitions };
   writeMixConfig(config);
+}
+
+/** Cambia la velocidad de una canción entera en el Mix de una playlist (0 la quita). */
+export function setSongSpeed(playlistId: string, track: Pick<Track, "key">, pct: number): void {
+  const config = readMixConfig();
+  const current = config.playlists[playlistId] ?? { enabled: true, transitions: {} };
+  const speeds = { ...(current.speeds ?? {}) };
+  const value = Math.max(-30, Math.min(30, Math.round(pct * 10) / 10));
+  if (!value) delete speeds[track.key];
+  else speeds[track.key] = value;
+  config.playlists[playlistId] = { ...current, speeds };
+  writeMixConfig(config);
+}
+
+export function songSpeedFor(config: MixConfig, playlistId: string, track: Pick<Track, "key">): number {
+  const value = config.playlists[playlistId]?.speeds?.[track.key];
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(-30, Math.min(30, value)) : 0;
 }
 
 export function transitionFor(config: MixConfig, playlistId: string, from: Pick<Track, "key">, to: Pick<Track, "key">): TransitionProgram | null {

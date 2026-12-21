@@ -96,4 +96,24 @@ public class TransitionLoopTest {
         assertEquals(0, processor.loopFrames());
         for (int i = 0; i < out.length; i++) assertEquals(in[i], out[i], 1e-6);
     }
+
+    @Test
+    public void reverbLeavesATailAndThenGoesQuiet() throws Exception {
+        TransitionFxAudioProcessor processor = processor();
+        processor.setReverb(1);
+        drive(processor, sine(4000));
+        processor.setReverb(0);
+        // Tras cortar la entrada sigue sonando la cola de la reverberación.
+        float[] silence = new float[2 * 4000];
+        float[] tail = drive(processor, silence);
+        double energy = 0;
+        for (float v : tail) energy += Math.abs(v);
+        assertTrue("sin cola de reverberación", energy > 1);
+        for (float v : tail) assertTrue("la reverberación se desborda", Math.abs(v) < 1.5f);
+        // Pasados los 3 s de cola, vuelve a dejar pasar la señal intacta.
+        drive(processor, new float[2 * 3 * RATE]);
+        float[] in = sine(2000);
+        float[] out = drive(processor, in);
+        for (int i = 0; i < out.length; i++) assertEquals(in[i], out[i], 1e-6);
+    }
 }
