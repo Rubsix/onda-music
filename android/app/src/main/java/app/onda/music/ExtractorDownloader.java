@@ -32,6 +32,8 @@ final class ExtractorDownloader extends Downloader {
         final Response response; final long expiresAt;
         /** Ya se comprobó que sus enlaces bajan enteros. */
         volatile boolean proven;
+        /** Comprobaciones sin respuesta clara: tras {@link YoutubeExtractor#UNCLEAR_CHECKS} se deja de preguntar. */
+        final java.util.concurrent.atomic.AtomicInteger unclear = new java.util.concurrent.atomic.AtomicInteger();
         CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
     }
     static void forgetVisitors() { visitors.clear(); }

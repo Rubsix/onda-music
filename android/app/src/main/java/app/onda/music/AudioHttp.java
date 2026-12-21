@@ -60,7 +60,7 @@ final class AudioHttp {
      */
     static Boolean cutsOff(SongResolver.Source source) {
         try {
-            HttpURLConnection connection = open(source.url, endRange(source.url), source.headers, 3000, 3000);
+            HttpURLConnection connection = open(source.url, endRange(source.url), source.headers, 2000, 2000);
             try {
                 int status = connection.getResponseCode();
                 return status == 403 ? Boolean.TRUE : status == 200 || status == 206 ? Boolean.FALSE : null;

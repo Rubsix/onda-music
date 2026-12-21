@@ -69,4 +69,17 @@ describe("recuperación de reproducción nativa", () => {
     const finish = source.slice(source.indexOf("private void finishCrossfade()"), source.indexOf("void cancelCrossfade()"));
     expect(finish).not.toContain("addMediaItems");
   });
+
+  it("si la canción vieja termina antes de tiempo, completa el fundido en vez de reiniciar la entrante", () => {
+    const transition = source.slice(source.indexOf("public void onMediaItemTransition"), source.indexOf("public void onPlaybackStateChanged"));
+    const finishEarly = transition.indexOf("finishCrossfade();");
+    expect(transition).toContain("crossfading && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO");
+    expect(transition).toContain("result.getCurrentMediaItemIndex() == preloadIndex");
+    expect(finishEarly).toBeGreaterThan(-1);
+    expect(finishEarly).toBeLessThan(transition.indexOf("cancelCrossfade();"));
+    expect(source).toContain("fadeDurationMs = Math.max(1, remaining - CROSSFADE_END_MARGIN_MS)");
+    const finish = source.slice(source.indexOf("private void finishCrossfade()"), source.indexOf("void cancelCrossfade()"));
+    expect(finish).toContain("rememberAutoRecent();");
+    expect(finish).toContain("updateMediaButtonPreferences();");
+  });
 });

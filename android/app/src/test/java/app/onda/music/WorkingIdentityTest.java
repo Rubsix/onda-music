@@ -67,6 +67,11 @@ public class WorkingIdentityTest {
         assertTrue(play(source -> false).endsWith("identidad-1"));
         assertEquals(2, checks); assertEquals(1, identities);
     }
+    @Test public void unclearAnswersDoNotSlowDownEverySong() throws Exception {
+        for (int song = 0; song < 6; song++) assertTrue(play(source -> null).endsWith("identidad-1"));
+        assertEquals("solo se pregunta " + YoutubeExtractor.UNCLEAR_CHECKS + " veces", YoutubeExtractor.UNCLEAR_CHECKS, checks);
+        assertEquals(1, identities);
+    }
     @Test public void ifEveryIdentityIsCutItStopsAskingForMore() {
         for (int song = 0; song < 30; song++) {
             try { play(source -> true); fail(); }

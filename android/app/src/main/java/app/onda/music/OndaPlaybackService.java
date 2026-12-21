@@ -546,6 +546,15 @@ public final class OndaPlaybackService extends MediaLibraryService {
                     context.metrics.beginIfDifferent(itemKey);
                     return;
                 }
+                // El archivo terminó antes de lo que anunciaba su duración (o el pulso llegó
+                // tarde) y el deck viejo saltó solo a la canción entrante: esa canción ya
+                // suena en el otro deck desde hace segundos. Cancelar aquí la cortaba y la
+                // reiniciaba desde 0 (el «tirón» entre canciones); se completa el fundido.
+                if (crossfading && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+                        && result.getCurrentMediaItemIndex() == preloadIndex) {
+                    finishCrossfade();
+                    return;
+                }
                 invalidateSilentPlaybackRecovery();
                 if (resumeAfterLiviSpeech) {
                     liviSpeechResumeTrackKey = itemKey;
@@ -2285,7 +2294,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         }
         boolean sleepBeforeFadeEnds = sleepAt > 0 && sleepAt - System.currentTimeMillis() <= remaining + 9_000;
         if (!crossfading && !sleepBeforeFadeEnds && preloadIndex == next && remaining <= crossfadeSec * 1000 * playbackSpeed && remaining > 200 && secondary.getPlaybackState() == Player.STATE_READY && player.getDuration() > crossfadeSec * 2000 * playbackSpeed) {
-            crossfading = true; fadeFrom = index; fadeFromPositionMs = player.getCurrentPosition(); fadeDurationMs = Math.max(1, remaining); crossfadePausedForStall = false;
+            crossfading = true; fadeFrom = index; fadeFromPositionMs = player.getCurrentPosition(); fadeDurationMs = Math.max(1, remaining - CROSSFADE_END_MARGIN_MS); crossfadePausedForStall = false;
             startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
             secondaryContext.metrics.promote(queue.get(next).optString("key"));
             secondary.play();
@@ -2301,6 +2310,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
         applyFadeGains(gainOut, gainIn, volume);
         if (ratio >= 0.98 || remaining <= 150) finishCrossfade();
     }
+    /** El fundido termina un poco antes del final anunciado: la duración de la cabecera puede pasarse. */
+    static final long CROSSFADE_END_MARGIN_MS = 400;
     private void finishCrossfade() {
         boolean sleepAtTrackEnd = sleepAt == SLEEP_END_OF_TRACK;
         int target = preloadIndex;
@@ -2331,6 +2342,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
             player.pause();
         }
         applySleepPauseAtEnd();
+        // El deck nuevo ya estaba en su canción y no avisa de cambio: notificación,
+        // recientes y letras del coche se ponen al día aquí.
+        updateMediaButtonPreferences();
+        rememberAutoRecent();
+        refreshCarLyrics();
         save(false);
     }
     void cancelCrossfade() {

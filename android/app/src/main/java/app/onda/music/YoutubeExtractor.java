@@ -35,6 +35,11 @@ final class YoutubeExtractor {
     interface CutCheck { Boolean cutsOff(SongResolver.Source source); }
     /** Identidades que se prueban por intento. */
     static final int IDENTITIES_PER_TRY = 3;
+    /**
+     * Sin respuesta clara (red lenta, código raro) la comprobación se repetía en cada canción y
+     * sumaba hasta su tiempo máximo al arranque de todas. Tras estas veces la identidad se da por buena.
+     */
+    static final int UNCLEAR_CHECKS = 2;
     /** Si YouTube cortara todas, cambiar sin parar sería justo lo que hace que bloquee la red. */
     static RequestBudget identityChanges = new RequestBudget(4, 20);
     /**
@@ -48,7 +53,10 @@ final class YoutubeExtractor {
             ExtractorDownloader.CachedVisitor identity = ExtractorDownloader.audioIdentity();
             if (identity == null || identity.proven) return sources;
             Boolean cutsOff = check.cutsOff(sources.get(0));
-            if (cutsOff == null) return sources; // sin respuesta clara no se acusa a la identidad
+            if (cutsOff == null) { // sin respuesta clara no se acusa a la identidad
+                if (identity.unclear.incrementAndGet() >= UNCLEAR_CHECKS) identity.proven = true;
+                return sources;
+            }
             if (!cutsOff) { identity.proven = true; return sources; }
             if (!identityChanges.tryTake(System.currentTimeMillis())) throw AudioFailure.http(403, "probe");
             SongResolver.diag("YouTube corta los enlaces de esta identidad: se pide otra");
