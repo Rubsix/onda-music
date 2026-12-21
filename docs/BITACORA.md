@@ -13,6 +13,19 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Botón de actualización en la barra superior
+
+**Hecho:** el usuario pidió un botón en la barra superior que aparezca solo cuando haya una versión nueva, para revisarla e instalarla a mano si no se hizo antes.
+
+- `src/lib/update-store.ts` guarda la versión disponible y comparte con el resto de la app si ya está descargada.
+- `MobileUpdatePrompt` la publica aunque se cierre con «Más tarde» y registra cómo volver a abrirse.
+- `UpdateAvailableButton` va en `topTools` de `MusicApp`, en la barra móvil y en la de escritorio. En la web nunca aparece, porque el aviso solo existe en Android. Si la descarga terminó, lleva directo a «Instalar actualización».
+- Llega a ONDA Test ahora y a la app oficial cuando se publique allí. No se limitó con `<OnlyOn>` porque es una herramienta de actualización, no una función en prueba.
+
+**Comprobado:** `UpdateAvailableButton.test.tsx` con el feed simulado. Sin versión nueva no hay botón. Con una versión nueva aparecen el aviso y el botón, el botón sigue tras «Más tarde» y vuelve a abrir el aviso. Captura de la barra en el navegador (Pixel 7). lint 0 errores, tipos sin errores y 1322 pruebas sin fallos.
+
+**Sin comprobar:** en un teléfono, con el feed real.
+
 ## 2026-12-21 · Los botones de velocidad solo subían la velocidad
 
 **Hecho:** el usuario avisó que en la hoja de velocidad cualquier botón, y hasta la barra, subía la velocidad. Los botones − y + usaban la utilidad `tap` sin `relative`, y en pantallas táctiles su zona ampliada (`::after` absoluto) cubría la hoja entera: ganaba siempre «Más rápida». Pasaba en la hoja del editor (desde 1.1.177) y en «Cambiar velocidad de la canción». Se añadió `relative` y la prueba `tests/tap-zone.test.ts`, que exige posición en todo botón con `tap`.

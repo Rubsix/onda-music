@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { isAndroid, Onda } from "@/lib/native";
+import { publishAvailableUpdate, registerUpdateOpener } from "@/lib/update-store";
 import { parseReleaseNotes, rememberPendingReleaseNotes, takeReleaseNotesFor, type PendingReleaseNotes } from "@/lib/release-notes";
 
 /** Cambios visibles antes de «Ver todas»: el aviso no debe llenar la pantalla. */
@@ -114,6 +115,8 @@ export default function MobileUpdatePrompt() {
     return () => { alive = false; };
   }, []);
   const ignoredVersion = useRef<number | null>(null);
+  /** Última versión nueva encontrada, aunque se haya cerrado el aviso («Más tarde»). */
+  const latest = useRef<AndroidUpdateManifest | null>(null);
   const activeVersion = useRef<number | null>(null);
   /* Modo automático: descarga en segundo plano (Wi-Fi) y, si Android lo permite,
      instala al salir de la app cuando no está sonando música. */
@@ -135,7 +138,17 @@ export default function MobileUpdatePrompt() {
       });
       if (!response.ok) return;
       const manifest = parseManifest(await response.json());
-      if (!manifest || manifest.versionCode <= currentVersionCode || ignoredVersion.current === manifest.versionCode) return;
+      if (!manifest || manifest.versionCode <= currentVersionCode) {
+        latest.current = null;
+        publishAvailableUpdate(null);
+        return;
+      }
+      // El botón de la barra superior sigue ofreciéndola aunque se haya pospuesto.
+      if (latest.current?.versionCode !== manifest.versionCode) latest.current = manifest;
+      if (ignoredVersion.current === manifest.versionCode) {
+        publishAvailableUpdate({ versionName: manifest.versionName, ready: autoState.current.ready && autoState.current.update?.versionCode === manifest.versionCode });
+        return;
+      }
       if (activeVersion.current !== manifest.versionCode) {
         activeVersion.current = manifest.versionCode;
         setPhase("idle");
@@ -216,6 +229,23 @@ export default function MobileUpdatePrompt() {
       void progressListener?.remove();
     };
   }, [checkForUpdate]);
+
+  // Botón de la barra superior: publica la versión pendiente y vuelve a abrir este aviso.
+  useEffect(() => {
+    const manifest = latest.current ?? update;
+    publishAvailableUpdate(manifest ? { versionName: manifest.versionName, ready: phase === "ready" || phase === "permission" || phase === "installing" } : null);
+  }, [update, phase]);
+  useEffect(() => {
+    registerUpdateOpener(() => {
+      const manifest = latest.current;
+      if (!manifest) return;
+      ignoredVersion.current = null;
+      setQuiet(false);
+      setWhatsNew(null);
+      setUpdate(manifest);
+    });
+    return () => { registerUpdateOpener(null); publishAvailableUpdate(null); };
+  }, []);
 
   const dismiss = useCallback(() => {
     if (!update || phase === "downloading") return true;

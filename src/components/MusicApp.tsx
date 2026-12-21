@@ -1,5 +1,6 @@
 "use client";
 
+import UpdateAvailableButton from "@/components/UpdateAvailableButton";
 import { onCellular, useAutoDownloads } from "@/lib/auto-download";
 import { queueDownloads } from "@/lib/downloads";
 import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
@@ -860,6 +861,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
         <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>
+      <UpdateAvailableButton />
       <PartyModeButton />
       <MailHistoryButton />
       <JamManager me={me} />
