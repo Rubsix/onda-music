@@ -17,6 +17,8 @@ import { useSpatial8D } from "@/lib/spatial-audio";
 import { useCreativeFx } from "@/lib/creative-fx";
 import { artistLine, type Track, type View } from "@/lib/types";
 import { Cover, EqBars, HeartBtn, SleepButton } from "@/components/ui";
+import MixLiveBadge from "@/components/mix/MixLiveBadge";
+import { OnlyOn } from "@/lib/channel";
 import TrackSheet from "@/components/TrackSheet";
 import { getLocalPlaylistById } from "@/hooks/useLocalPlaylists";
 import { EqualizerPanel } from "@/components/Equalizer";
@@ -475,6 +477,11 @@ export default function NowPlayingPanel({
           >
             <div className="relative mx-auto w-[min(78vw,340px)] xl:w-full">
               <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-[0_20px_50px_rgba(0,0,0,0.6)]" rounded="rounded-lg" />
+              {p.mixIncoming && (
+                <OnlyOn channels={["android-test"]}>
+                  <MixLiveBadge from={current} to={p.mixIncoming} />
+                </OnlyOn>
+              )}
               {currentLine && (
                 <p
                   key={activeLineIdx}

@@ -103,6 +103,9 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `snapshot(includeQueue)` | `OndaPlaybackService` | Estado que recibe la interfaz. |
 | `restoreQueue()` / `save(…)` | `OndaPlaybackService` | Recuperan y guardan la sesión; siempre vuelve en pausa. |
 | `mixTick()` / `crossfadeTick()` | `OndaPlaybackService` | Avanzan la transición del mezclador o el fundido. |
+| `TransitionProgram.speedFor(…)` / `loopMs(…)` | `TransitionProgram` | Velocidad de la canción que entra (beatmatching o a mano) y largo del bucle. Réplicas en `src/lib/transitions.ts`; la tabla `transition-parity.json` comprueba que dan lo mismo. |
+| `setLoop(ms)` | `TransitionFxAudioProcessor` | Bucle de la canción que sale durante la transición (0 lo apaga). |
+| `cachedAnalyses({ keys })` | `OndaPlugin` | BPM y tonalidad ya analizados, sin pedir nada a YouTube. En la interfaz, `useMixAnalyses()`. |
 | `finishCrossfade()` | `OndaPlaybackService` | Cambia de deck al acabar el fundido. También se llama si el deck viejo salta solo a la canción entrante; cancelar ahí la reiniciaba desde 0. |
 | `prefetch` / `prefetchMatch` / `prefetchVisible` | `SongResolver` | Adelantan el enlace o solo la coincidencia. |
 | `forgetAllSources()` | `SongResolver` | Descarta los enlaces al cambiar de red. |

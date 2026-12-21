@@ -17,6 +17,8 @@ import java.util.Arrays;
  *  - Filtros resonantes (SVF de topología trapezoidal) pasa-bajos y pasa-altos para
  *    los barridos de salida/entrada.
  *  - Eco de salida sincronizado al pulso, con realimentación amortiguada.
+ *  - Bucle: graba unos pulsos de la entrada y los repite (con un fundido corto en
+ *    cada vuelta, sin chasquidos) hasta que se apaga.
  * Todos los parámetros se suavizan por muestra (~8 ms): sin "zipper" ni chasquidos.
  * En reposo (ganancias 1, sin filtros ni cola de eco) la salida es bit a bit la entrada.
  */
@@ -27,11 +29,18 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
     private static final double ECHO_MAX_SECONDS = 2.5;
     private static final float ECHO_FEEDBACK = 0.5f;
     private static final float NEUTRAL = 1e-4f;
+    /** Bucle más largo admitido (16 pulsos a 80 BPM). */
+    static final int LOOP_MAX_MS = 12_000;
+    /** Fundido en cada vuelta del bucle, en muestras por canal. */
+    static final int LOOP_FADE_FRAMES = 256;
 
     /* Objetivos (hilo principal) */
     private volatile float targetLow = 1, targetMid = 1, targetHigh = 1, targetDry = 1, targetSend;
     private volatile float targetLowpassHz, targetHighpassHz;
     private volatile int echoDelayMs = 375;
+    /** Bucle pedido en ms (0 = sin bucle) y su búfer, preparado en el hilo principal. */
+    private volatile int targetLoopMs;
+    private volatile float[][] loopBuffer = new float[][] {new float[0], new float[0]};
 
     /* Estado del hilo de audio */
     private int sampleRate = 44100, encoding = C.ENCODING_PCM_16BIT;
@@ -47,6 +56,8 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
     private float echoDampL, echoDampR;
     private long echoTailFrames;
     private boolean wasActive;
+    /** 0 = sin bucle, 1 = grabando, 2 = repitiendo. */
+    private int loopState, loopFrames, loopPos;
 
     /** Ganancias lineales de graves/medios/agudos (0..1.5). */
     public void setBands(double lowGain, double midGain, double highGain) {
@@ -68,12 +79,29 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         echoDelayMs = (int) clamp(delayMs, 40, ECHO_MAX_SECONDS * 1000 - 10);
     }
 
+    /**
+     * Bucle de {@code loopMs} ms desde ahora (0 lo apaga). Reserva aquí la memoria,
+     * fuera del hilo de audio.
+     */
+    public void setLoop(long loopMs) {
+        if (loopMs <= 0) { targetLoopMs = 0; return; }
+        int ms = (int) Math.min(LOOP_MAX_MS, loopMs);
+        int frames = (int) Math.ceil((double) ms * Math.max(8_000, sampleRate) / 1000);
+        float[][] buffer = loopBuffer;
+        if (buffer[0].length < frames) loopBuffer = new float[][] {new float[frames], new float[frames]};
+        targetLoopMs = ms;
+    }
+
     /** Vuelve a reposo (fin de transición o cancelación). */
     public void neutral() {
         setBands(1, 1, 1);
         setFilters(0, 0);
         setEcho(0, 1, echoDelayMs);
+        setLoop(0);
     }
+
+    /** Muestras del bucle en curso (por canal), o 0 si no hay. Para pruebas. */
+    int loopFrames() { return loopState == 0 ? 0 : loopFrames; }
 
     private static double clamp(double v, double min, double max) {
         return Double.isNaN(v) ? min : Math.max(min, Math.min(max, v));
@@ -98,12 +126,14 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
 
     private boolean targetsNeutral() {
         return Math.abs(targetLow - 1) < NEUTRAL && Math.abs(targetMid - 1) < NEUTRAL && Math.abs(targetHigh - 1) < NEUTRAL
-                && Math.abs(targetDry - 1) < NEUTRAL && targetSend < NEUTRAL && targetLowpassHz <= 0 && targetHighpassHz <= 0;
+                && Math.abs(targetDry - 1) < NEUTRAL && targetSend < NEUTRAL && targetLowpassHz <= 0 && targetHighpassHz <= 0
+                && targetLoopMs <= 0;
     }
 
     private boolean stateNeutral() {
         return Math.abs(low - 1) < NEUTRAL && Math.abs(mid - 1) < NEUTRAL && Math.abs(high - 1) < NEUTRAL
-                && Math.abs(dry - 1) < NEUTRAL && send < NEUTRAL && !lpOn && !hpOn && echoTailFrames <= 0;
+                && Math.abs(dry - 1) < NEUTRAL && send < NEUTRAL && !lpOn && !hpOn && echoTailFrames <= 0
+                && loopState == 0;
     }
 
     @Override
@@ -125,6 +155,13 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         double tLp = targetLowpassHz, tHp = targetHighpassHz;
         int delayFrames = Math.max(1, Math.min(echoL.length - 1, echoDelayMs * sampleRate / 1000));
         float s = (float) smoothing;
+        int tLoopMs = targetLoopMs;
+        float[][] buffer = loopBuffer;
+        if (tLoopMs <= 0) loopState = 0;
+        else if (loopState == 0) {
+            int frames = Math.min(buffer[0].length, (int) ((long) tLoopMs * sampleRate / 1000));
+            if (frames > 4 * LOOP_FADE_FRAMES) { loopFrames = frames; loopPos = 0; loopState = 1; }
+        }
         int frame = 0;
         while (input.remaining() >= frameBytes) {
             if ((frame++ & 31) == 0) updateFilters(tLp, tHp, 32);
@@ -132,6 +169,29 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
             dry += (tDry - dry) * s; send += (tSend - send) * s;
             float l = floatingPoint ? safe(input.getFloat()) : input.getShort() / 32768f;
             float r = floatingPoint ? safe(input.getFloat()) : input.getShort() / 32768f;
+            if (loopState == 1) {
+                buffer[0][loopPos] = l; buffer[1][loopPos] = r;
+                // El final de la grabación ya se funde con el principio: la primera vuelta tampoco salta.
+                int fadeStart = loopFrames - LOOP_FADE_FRAMES;
+                if (loopPos >= fadeStart) {
+                    int head = loopPos - fadeStart;
+                    float w = (float) head / LOOP_FADE_FRAMES;
+                    l = l * (1 - w) + buffer[0][head] * w;
+                    r = r * (1 - w) + buffer[1][head] * w;
+                }
+                if (++loopPos >= loopFrames) { loopState = 2; loopPos = LOOP_FADE_FRAMES; }
+            } else if (loopState == 2) {
+                // Repite lo grabado; al final se funde con el principio para que la vuelta no se note.
+                int fadeStart = loopFrames - LOOP_FADE_FRAMES;
+                l = buffer[0][loopPos]; r = buffer[1][loopPos];
+                if (loopPos >= fadeStart) {
+                    int head = loopPos - fadeStart;
+                    float w = (float) head / LOOP_FADE_FRAMES;
+                    l = l * (1 - w) + buffer[0][head] * w;
+                    r = r * (1 - w) + buffer[1][head] * w;
+                }
+                if (++loopPos >= loopFrames) loopPos = LOOP_FADE_FRAMES;
+            }
             l = processChannel(l, 0);
             r = processChannel(r, 1);
             // Eco: lee el pasado, realimenta amortiguado y suma al seco.
@@ -222,6 +282,7 @@ public final class TransitionFxAudioProcessor extends BaseAudioProcessor {
         lpOn = hpOn = false; lowpassHz = highpassHz = 0;
         Arrays.fill(echoL, 0); Arrays.fill(echoR, 0);
         echoWrite = 0; echoDampL = echoDampR = 0; echoTailFrames = 0;
+        loopState = 0; loopPos = 0;
         wasActive = false;
     }
 

@@ -588,6 +588,9 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     playbackSpeed: state.playbackSpeed,
     pitchSemitones: state.pitchSemitones,
     mixing: state.mixing,
+    mixIncoming: state.mixLive && (state.mixIncomingIndex ?? -1) >= 0
+      ? state.queue[state.mixIncomingIndex ?? -1] ?? null
+      : null,
     contextId: state.contextId,
     manualPlaybackRequired: false,
     playbackError: state.error,
@@ -737,6 +740,8 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     state.playbackSpeed,
     state.pitchSemitones,
     state.mixing,
+    state.mixLive,
+    state.mixIncomingIndex,
     state.contextId,
     state.error,
     state.errorCode,

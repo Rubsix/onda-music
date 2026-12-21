@@ -1379,6 +1379,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
         state.put("sleepAt", sleepAt != 0 ? sleepAt : JSONObject.NULL);
         state.put("crossfadeSec", crossfadeSec); state.put("crossfading", crossfading);
         state.put("mixing", mixArmed || mixing);
+        // «Transición en directo»: suenan las dos y cuál es la que entra.
+        state.put("mixLive", mixing);
+        state.put("mixIncomingIndex", mixing ? mixTo : -1);
         state.put("spatial8dEnabled", spatial8dEnabled);
         state.put("spatial8dDepth", (double) spatial8dDepth);
         state.put("spatial8dCycle", (double) spatial8dCycle);
@@ -1957,7 +1960,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
         long outMs = program.outMs >= 0 ? program.outMs : autoOutPoint(analysisA, trackDuration, duration, bpmA);
         long inMs = (program.inMs >= 0 ? program.inMs : analysisB != null ? analysisB.optLong("downbeatMs", 0) : 0) + program.nudgeMs;
         if (outMs <= position + 1500 || outMs + 500 > trackDuration) return; // ya es tarde: fin normal
-        double speedB = program.tempoMatch ? TransitionProgram.tempoRatio(bpmA, bpmB) : 1.0;
+        // Beatmatching o la velocidad a mano del editor.
+        double speedB = program.speedFor(bpmA, bpmB);
         armMix(index, next, outMs, inMs, duration, speedB, program, bpmA);
         mixPreview = false;
     }
@@ -2021,6 +2025,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
                 secondaryContext.metrics.promote(queue.get(mixTo).optString("key"));
                 secondary.play();
+                // Bucle de A: repite sus primeros pulsos mientras entra B.
+                if (mixProgram.loopBeats > 0) playerContext.transitionFx.setLoop(TransitionProgram.loopMs(mixProgram.loopBeats, mixBpmA));
             }
             return;
         }

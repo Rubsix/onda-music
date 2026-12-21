@@ -45,6 +45,8 @@ export interface PlayerApi {
   crossfading: boolean;
   /** Sesión del Mezclador DJ en curso (A fundiendo hacia B). */
   mixing?: boolean;
+  /** Canción que entra mientras suena la transición en directo (solo Android). */
+  mixIncoming?: Track | null;
   /** Velocidad actual del motor nativo, de 0.5x a 2x. */
   playbackSpeed: number;
   /** Ajuste de tono independiente, en semitonos (-12 a +12). */

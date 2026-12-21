@@ -13,6 +13,28 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Mix como el de Spotify: editor nuevo, bucles y velocidad a mano
+
+El usuario mandó dos videos de las playlists mezcladas de Spotify y pidió «la fase 1 y 2» para probarlas en el teléfono.
+
+**Hecho (solo ONDA Test, con `useChannel()` / `<OnlyOn>`):**
+
+- **Lista del Mix** (`PlaylistMixPanel`): cada canción muestra BPM y clave Camelot con su color; la píldora de la transición lleva ✓ si tempo y tonalidad combinan y ⚠ si no. Los datos salen solo de la caché de análisis con `Onda.cachedAnalyses` (método nuevo): no pide nada a YouTube y lo no analizado no se muestra.
+- **Editor nuevo** (`TransitionEditor` en ONDA Test): filas Volumen, Ecualizador, Filtro, Efectos, Bucles, Duración, Beatmatching y Velocidad; cada una abre una hoja con ✓ en la opción elegida (`src/components/mix/MixSheets.tsx`). Filtro y efecto van por separado (9 filtros, eco); los programas antiguos pasan su filtro de `fx` a `filter` al editarlos. Volumen «Personalizado»: 5 puntos por canción que se arrastran. Velocidad de −30 % a +30 % cuando el beatmatching está apagado. Sugerencias: canciones de la playlist que combinan con la que sale; al tocarlas se escucha esa transición sin guardarla.
+- **«Transición en directo»** en el reproductor: las dos portadas mientras A y B suenan juntas (`mixLive`, `mixIncomingIndex` en el estado nativo; `mixIncoming` en `PlayerApi`).
+- **Motor Java:** bucle de 1 a 16 pulsos en `TransitionFxAudioProcessor` (graba, repite y funde 256 muestras en cada vuelta); `TransitionProgram` lee `filter`, `loopBeats`, `curve` y `speedPct`; `speedFor()` decide entre beatmatching y velocidad a mano. Al terminar la transición se apagan el bucle y la velocidad.
+- **Paridad TS/Java:** tabla compartida `android/app/src/test/resources/transition-parity.json` generada desde `tests/transition-parity-cases.ts`; `TransitionProgramTest` la compara en Java.
+
+**Comprobado:**
+
+- lint 0 errores (6 avisos de siempre), tipos sin errores, `npm test` 1312 pruebas sin fallos. Nuevas: `TransitionEditor.v2.test.tsx` (hojas, ✓, filtro y eco a la vez, bucle, curva y velocidad se guardan; compatibilidad y sugerencias) y `tests/transition-parity.test.ts`.
+- Java en local con javac 21 y sustitutos mínimos de Media3: `TransitionProgramTest` (4) y `TransitionLoopTest` (3) pasan. La prueba del bucle encontró un chasquido al pasar de grabar a repetir (salto 0,47 frente a 0,0065); corregido, queda 0,0086.
+- El editor se vio en el navegador (Pixel 7 emulado) con una página temporal que no se subió.
+
+**Sin comprobar:** el sonido en un teléfono real y `OndaPlugin.cachedAnalyses` compilado contra Capacitor (lo compila CI).
+
+**Sigue:** que el usuario pruebe en ONDA Test y diga qué ajustar.
+
 ## 2026-12-21 · Los modos de reproducción en el aleatorio junto al play
 
 El usuario pidió simplificar el tipo de lista con el botón que está al lado de reproducir.

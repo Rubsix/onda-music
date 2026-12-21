@@ -64,6 +64,10 @@ export interface NativePlayerState {
   spatial8dRoom?: number;
   /** Sesión del Mezclador DJ en curso (A fundiendo hacia B). */
   mixing?: boolean;
+  /** La transición entre canciones está sonando ahora (A y B a la vez). */
+  mixLive?: boolean;
+  /** Índice en la cola de la canción que entra durante la transición (-1 si no hay). */
+  mixIncomingIndex?: number;
   error: string | null;
   /** Código del error (AUDIO_PROVIDER_BLOCKED = YouTube rechaza esta red por un rato). */
   errorCode?: string | null;
@@ -152,6 +156,8 @@ export interface OndaPlugin {
   setListeningControls(options: { controls: ListeningControls }): Promise<void>;
   setMixConfig(options: { config: MixConfig }): Promise<void>;
   analyzeTrack(options: { track: Track; region: "start" | "end"; backend: string }): Promise<TrackAnalysis>;
+  /** BPM y tonalidad ya analizados (solo caché: no pide nada a YouTube). */
+  cachedAnalyses(options: { keys: string[] }): Promise<{ items: { key: string; bpm: number; camelot: string; tone: string }[] }>;
   enqueueDownload(options: { track: Track; backend: string; wifiOnly: boolean; chargingOnly?: boolean; quality: DownloadQuality; origin?: "manual" | "automatic"; priority?: "normal" | "collection" | "automatic"; playlist?: DownloadPlaylistRef }): Promise<void>;
   listDownloads(): Promise<{ downloads: NativeDownload[] }>;
   getDownloadStorage(): Promise<{ availableBytes: number; totalBytes: number; low: boolean }>;

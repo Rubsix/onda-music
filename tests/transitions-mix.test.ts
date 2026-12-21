@@ -29,7 +29,8 @@ describe("transiciones de Mix (estilo Spotify)", () => {
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
     expect(service).toContain("mixProgram.at(p, mixLanes)");
     expect(service).toContain("maybeArmPlaylistTransition()");
-    expect(service).toContain("TransitionProgram.tempoRatio(bpmA, bpmB)");
+    expect(service).toContain("program.speedFor(bpmA, bpmB)");
+    expect(read("android/app/src/main/java/app/onda/music/TransitionProgram.java")).toContain("TransitionProgram.tempoRatio(bpmA, bpmB)");
     const plugin = read("android/app/src/main/java/app/onda/music/OndaPlugin.java");
     expect(plugin).toContain("@PluginMethod public void analyzeTrack");
     expect(plugin).toContain("@PluginMethod public void setMixConfig");

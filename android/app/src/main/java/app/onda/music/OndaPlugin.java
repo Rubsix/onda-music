@@ -565,6 +565,29 @@ public final class OndaPlugin extends Plugin {
             }
         });
     }
+    /**
+     * BPM y tonalidad ya analizados de varias canciones. Solo lee la caché: no pide nada
+     * a YouTube, así que la lista del Mix puede mostrarlos sin gastar el presupuesto.
+     */
+    @PluginMethod public void cachedAnalyses(PluginCall call) {
+        JSArray keys = call.getArray("keys");
+        analysis.execute(() -> {
+            JSArray items = new JSArray();
+            try {
+                int limit = keys == null ? 0 : Math.min(500, keys.length());
+                for (int i = 0; i < limit; i++) {
+                    String key = keys.optString(i, "");
+                    if (key.isEmpty()) continue;
+                    JSONObject hit = TrackAnalyzer.cached(getContext(), key, "start");
+                    if (hit == null) hit = TrackAnalyzer.cached(getContext(), key, "end");
+                    if (hit == null) continue;
+                    items.put(new JSObject().put("key", key).put("bpm", hit.optDouble("bpm", 0))
+                            .put("camelot", hit.optString("camelot", "")).put("tone", hit.optString("key", "")));
+                }
+            } catch (Exception ignored) { /* lo que se haya leído basta */ }
+            call.resolve(new JSObject().put("items", items));
+        });
+    }
     @PluginMethod public void enqueueDownload(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") == PermissionState.PROMPT) {
             requestPermissionForAlias("notifications", call, "downloadsPermission");

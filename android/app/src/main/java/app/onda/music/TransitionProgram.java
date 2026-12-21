@@ -1,5 +1,6 @@
 package app.onda.music;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -8,33 +9,59 @@ import org.json.JSONObject;
  *  - Volumen: suave (potencia constante), cruzado (lineal), superposición, corte al
  *    centro o fundido con hueco.
  *  - EQ: intercambio de graves al centro, corte rápido de graves o fundido de 3 bandas.
- *  - Efectos: filtro pasa-bajos de salida, pasa-altos de entrada, ambos, o eco de salida.
+ *  - Filtro: pasa-bajos y pasa-altos de salida (A) y de entrada (B), solos o combinados.
+ *  - Efectos: eco de salida.
+ *  - Bucle de A al empezar la transición (1–16 pulsos) y velocidad de B a mano.
  * La duración se mide en compases del tempo de la canción que sale.
+ * Los programas antiguos llevaban el filtro en {@code fx}: se siguen entendiendo.
  *
  * Réplica exacta de src/lib/transitions.ts (transitionLanes): el editor dibuja las
  * mismas curvas que suenan aquí.
  */
 final class TransitionProgram {
-    static final String[] VOLUMES = {"smooth", "crossfade", "overlap", "cut", "gap"};
-    static final String[] EQS = {"none", "bassSwap", "quickBassCut", "threeBand"};
+    static final String[] VOLUMES = {"smooth", "crossfade", "overlap", "cut", "gap", "cutInFadeOut", "fadeInCutOut", "custom"};
+    static final String[] EQS = {"none", "bassSwap", "quickBassCut", "threeBand", "bassSwapStart", "bassSwapEnd", "longBassCut", "bassFadeOut"};
     static final String[] FXS = {"none", "lowpassOut", "highpassIn", "filterSwap", "echoOut"};
+    static final String[] FILTERS = {"none", "lowpassOut", "lowpassIn", "highpassOut", "highpassIn",
+            "lowpassInLowpassOut", "lowpassInHighpassOut", "highpassInLowpassOut", "highpassInHighpassOut"};
+    static final int[] LOOPS = {0, 1, 2, 4, 8, 16};
 
     final int bars;
     final String volume, eq, fx;
+    /** Filtro efectivo (el campo nuevo o el que iba en {@code fx} en programas antiguos). */
+    final String filter;
     /** Punto de salida de A y de entrada de B en ms; −1 = automático (rejilla de compases). */
     final long outMs, inMs;
     final long nudgeMs;
     final boolean tempoMatch;
+    /** Bucle de A en pulsos (0 = sin bucle). */
+    final int loopBeats;
+    /** Velocidad de B a mano en % (−30..30); solo sin beatmatching. */
+    final int speedPct;
+    /** Volumen a mano: 5 puntos por canción (p = 0, ¼, ½, ¾, 1), o null. */
+    final double[] curveA, curveB;
 
     TransitionProgram(int bars, String volume, String eq, String fx, long outMs, long inMs, long nudgeMs, boolean tempoMatch) {
+        this(bars, volume, eq, fx, null, outMs, inMs, nudgeMs, tempoMatch, 0, 0, null, null);
+    }
+
+    TransitionProgram(int bars, String volume, String eq, String fx, String filter, long outMs, long inMs, long nudgeMs,
+                      boolean tempoMatch, int loopBeats, int speedPct, double[] curveA, double[] curveB) {
         this.bars = bars == 2 || bars == 4 || bars == 8 || bars == 16 ? bars : 8;
         this.volume = oneOf(volume, VOLUMES, "smooth");
         this.eq = oneOf(eq, EQS, "none");
         this.fx = oneOf(fx, FXS, "none");
+        this.filter = filter != null && contains(FILTERS, filter) ? filter : legacyFilter(this.fx);
         this.outMs = outMs;
         this.inMs = inMs;
         this.nudgeMs = Math.max(-500, Math.min(500, nudgeMs));
         this.tempoMatch = tempoMatch;
+        int loop = 0;
+        for (int option : LOOPS) if (option == loopBeats) loop = option;
+        this.loopBeats = loop;
+        this.speedPct = Math.max(-30, Math.min(30, speedPct));
+        this.curveA = validCurve(curveA);
+        this.curveB = validCurve(curveB);
     }
 
     /** «Auto» de Spotify: 8 compases suaves con intercambio de graves y tempo igualado. */
@@ -42,11 +69,60 @@ final class TransitionProgram {
 
     static TransitionProgram fromJson(JSONObject json) {
         if (json == null) return auto();
+        JSONObject curve = json.optJSONObject("curve");
         return new TransitionProgram(json.optInt("bars", 8), json.optString("volume", "smooth"),
                 json.optString("eq", "none"), json.optString("fx", "none"),
+                json.has("filter") && !json.isNull("filter") ? json.optString("filter", null) : null,
                 json.isNull("outMs") ? -1 : json.optLong("outMs", -1),
                 json.isNull("inMs") ? -1 : json.optLong("inMs", -1),
-                json.optLong("nudgeMs", 0), json.optBoolean("tempoMatch", true));
+                json.optLong("nudgeMs", 0), json.optBoolean("tempoMatch", true),
+                json.optInt("loopBeats", 0), (int) Math.round(json.optDouble("speedPct", 0)),
+                curve == null ? null : points(curve.optJSONArray("a")),
+                curve == null ? null : points(curve.optJSONArray("b")));
+    }
+
+    private static double[] points(JSONArray array) {
+        if (array == null || array.length() != 5) return null;
+        double[] out = new double[5];
+        for (int i = 0; i < 5; i++) out[i] = array.optDouble(i, Double.NaN);
+        return out;
+    }
+
+    private static double[] validCurve(double[] curve) {
+        if (curve == null || curve.length != 5) return null;
+        double[] out = new double[5];
+        for (int i = 0; i < 5; i++) {
+            if (Double.isNaN(curve[i]) || Double.isInfinite(curve[i])) return null;
+            out[i] = clamp01(curve[i]);
+        }
+        return out;
+    }
+
+    private static boolean contains(String[] allowed, String value) {
+        for (String option : allowed) if (option.equals(value)) return true;
+        return false;
+    }
+
+    /** Programas antiguos: el filtro iba en {@code fx}. */
+    static String legacyFilter(String fx) {
+        switch (fx) {
+            case "lowpassOut": return "lowpassOut";
+            case "highpassIn": return "highpassIn";
+            case "filterSwap": return "highpassInLowpassOut";
+            default: return "none";
+        }
+    }
+
+    /** Velocidad de B: beatmatching automático o la velocidad a mano. Réplica de speedFor (transitions.ts). */
+    double speedFor(double bpmA, double bpmB) {
+        return tempoMatch ? TransitionProgram.tempoRatio(bpmA, bpmB) : 1 + speedPct / 100.0;
+    }
+
+    /** Duración de {@code beats} pulsos a {@code bpm}; réplica de loopMs (transitions.ts). */
+    static long loopMs(int beats, double bpm) {
+        if (beats <= 0) return 0;
+        double safe = bpm >= 40 && bpm <= 240 ? bpm : 120;
+        return Math.round(beats * 60_000.0 / safe);
     }
 
     private static String oneOf(String value, String[] allowed, String fallback) {
@@ -96,6 +172,12 @@ final class TransitionProgram {
                 l.gainA = Math.cos(clamp01(p / 0.5) * Math.PI / 2);
                 l.gainB = Math.sin(clamp01((p - 0.5) / 0.5) * Math.PI / 2);
                 break;
+            case "cutInFadeOut": l.gainA = Math.cos(p * Math.PI / 2); l.gainB = ramp(p, 0, 0.02); break;
+            case "fadeInCutOut": l.gainA = 1 - ramp(p, 0.97, 0.99); l.gainB = Math.sin(p * Math.PI / 2); break;
+            case "custom":
+                l.gainA = curveAt(curveA, p, Math.cos(p * Math.PI / 2));
+                l.gainB = curveAt(curveB, p, Math.sin(p * Math.PI / 2));
+                break;
             default: l.gainA = Math.cos(p * Math.PI / 2); l.gainB = Math.sin(p * Math.PI / 2);
         }
         l.lowA = l.midA = l.highA = l.lowB = l.midB = l.highB = 1;
@@ -107,14 +189,26 @@ final class TransitionProgram {
                 l.midA = l.highA = 1 - smooth(p, 0.1, 0.9);
                 l.midB = l.highB = smooth(p, 0.1, 0.9);
                 break;
+            case "bassSwapStart": l.lowA = 1 - ramp(p, 0.1, 0.16); l.lowB = ramp(p, 0.1, 0.16); break;
+            case "bassSwapEnd": l.lowA = 1 - ramp(p, 0.84, 0.9); l.lowB = ramp(p, 0.84, 0.9); break;
+            case "longBassCut": l.lowA = 1 - ramp(p, 0.2, 0.3); l.lowB = ramp(p, 0.7, 0.8); break;
+            case "bassFadeOut": l.lowA = 1 - smooth(p, 0, 1); break;
             default: break;
         }
         l.lowpassA = l.highpassB = l.highpassA = l.lowpassB = 0;
         l.echoSendA = 0; l.dryA = 1;
-        switch (fx) {
+        switch (filter) {
             case "lowpassOut": l.lowpassA = sweepDown(p); break;
+            case "lowpassIn": l.lowpassB = sweepOpen(p); break;
+            case "highpassOut": l.highpassA = sweepThin(p); break;
             case "highpassIn": l.highpassB = sweepUp(p); break;
-            case "filterSwap": l.lowpassA = sweepDown(p); l.highpassB = sweepUp(p); break;
+            case "lowpassInLowpassOut": l.lowpassA = sweepDown(p); l.lowpassB = sweepOpen(p); break;
+            case "lowpassInHighpassOut": l.highpassA = sweepThin(p); l.lowpassB = sweepOpen(p); break;
+            case "highpassInLowpassOut": l.lowpassA = sweepDown(p); l.highpassB = sweepUp(p); break;
+            case "highpassInHighpassOut": l.highpassA = sweepThin(p); l.highpassB = sweepUp(p); break;
+            default: break;
+        }
+        switch (fx) {
             case "echoOut":
                 // El eco crece y la señal seca de A se va: quedan las repeticiones sonando.
                 l.echoSendA = smooth(p, 0.15, 0.55) * (1 - smooth(p, 0.7, 0.85));
@@ -131,6 +225,21 @@ final class TransitionProgram {
 
     /** Pasa-altos que se abre: 3 kHz → 20 Hz (B entra delgada y se llena). */
     static double sweepUp(double p) { return 3_000 * Math.pow(20.0 / 3_000, smooth(p, 0.05, 1)); }
+
+    /** Pasa-bajos que se abre: 250 Hz → 20 kHz (B entra sorda). */
+    static double sweepOpen(double p) { return 20_000 * Math.pow(250.0 / 20_000, 1 - smooth(p, 0.05, 1)); }
+
+    /** Pasa-altos que sube: 20 Hz → 3 kHz (A se adelgaza). */
+    static double sweepThin(double p) { return 20 * Math.pow(3_000.0 / 20, smooth(p, 0, 0.95)); }
+
+    /** Punto de una curva de 5 puntos en p (interpolación lineal); réplica de curveAt (transitions.ts). */
+    static double curveAt(double[] points, double p, double fallback) {
+        if (points == null || points.length != 5) return fallback;
+        double x = clamp01(p) * 4;
+        int i = Math.min(3, (int) Math.floor(x));
+        double t = x - i;
+        return clamp01(points[i] + (points[i + 1] - points[i]) * t);
+    }
 
     static double ramp(double p, double from, double to) { return clamp01((p - from) / (to - from)); }
 

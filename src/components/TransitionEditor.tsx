@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, Square } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, Repeat, Square } from "lucide-react";
+import { CurveEditor, MixSheet, OptionList, SpeedControl } from "@/components/mix/MixSheets";
+import { camelotColor } from "@/hooks/useMixAnalyses";
+import { useChannel } from "@/lib/channel";
 import { usePlayer } from "@/hooks/player";
 import { useDismiss } from "@/hooks/useDismiss";
 import { getBackendUrl } from "@/lib/backend";
@@ -9,20 +12,34 @@ import { pseudoWaveform } from "@/lib/mixer";
 import { isAndroid, Onda } from "@/lib/native";
 import {
   BAR_OPTIONS,
+  EFFECT_OPTIONS,
   EQ_OPTIONS,
+  EQ_OPTIONS_V2,
+  FILTER_OPTIONS,
   FX_OPTIONS,
+  LOOP_OPTIONS,
   TRANSITION_PRESETS,
   VOLUME_OPTIONS,
+  VOLUME_OPTIONS_V2,
   autoOutPoint,
   autoProgram,
   barsDurationMs,
   camelotCompatible,
+  defaultCurve,
+  loopMs,
   presetProgram,
+  resolvedEffect,
+  resolvedFilter,
   snapToGrid,
-  tempoRatio,
+  speedFor,
   transitionLanes,
   type Bars,
+  type EffectMode,
+  type EqMode,
+  type FilterMode,
+  type LoopBeats,
   type TrackAnalysis,
+  type VolumeMode,
   type TransitionProgram,
 } from "@/lib/transitions";
 import type { Track } from "@/lib/types";
@@ -99,22 +116,35 @@ export interface TransitionEditorProps {
   onCancel: () => void;
   /** Sin onSave (mezclador suelto) el editor solo previsualiza. */
   onSave?: (program: TransitionProgram) => void;
+  /** Canciones de la playlist que combinan con A (BPM y tonalidad ya analizados). */
+  suggestions?: { track: Track; bpm: number; camelot: string }[];
+  /** Escuchar la transición de A a una sugerencia (sin guardarla). */
+  onTry?: (track: Track) => void;
 }
 
-export default function TransitionEditor({ a, b, initial, onCancel, onSave }: TransitionEditorProps) {
+/** Pasa los filtros antiguos de `fx` al campo `filter`: así filtro y efecto se eligen por separado. */
+const splitFx = (program: TransitionProgram): TransitionProgram =>
+  ({ ...program, filter: resolvedFilter(program), fx: resolvedEffect(program) });
+
+type Sheet = "volume" | "eq" | "filter" | "fx" | "loop" | "bars" | "speed" | null;
+
+export default function TransitionEditor({ a, b, initial, onCancel, onSave, suggestions, onTry }: TransitionEditorProps) {
   const player = usePlayer();
   const android = isAndroid();
   useDismiss(true, onCancel, 92);
   const [program, setProgram] = useState<TransitionProgram>(() => initial ?? autoProgram());
   const [previewRequested, setPreviewRequested] = useState(false);
   const [starting, setStarting] = useState(false);
+  // Editor nuevo (filas y hojas como el Mix de Spotify): de momento solo en ONDA Test.
+  const v2 = useChannel() === "android-test";
+  const [sheet, setSheet] = useState<Sheet>(null);
   const analysisA = useTrackAnalysis(a, "end");
   const analysisB = useTrackAnalysis(b, "start");
   const anaA = analysisA.data, anaB = analysisB.data;
 
   const bpmA = anaA?.bpm ?? 120;
   const bpmB = anaB?.bpm ?? 120;
-  const speedB = program.tempoMatch ? tempoRatio(bpmA, bpmB) : 1;
+  const speedB = speedFor(program, bpmA, bpmB);
   const durationA = a.durationMs || anaA?.durationMs || 0;
   const durationB = b.durationMs || anaB?.durationMs || 0;
   const transitionMs = barsDurationMs(program.bars, bpmA);
@@ -145,7 +175,11 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
   useEffect(() => () => { if (previewRef.current) void Onda.stopMixPreview().catch(() => undefined); }, []);
 
   const edit = (patch: Partial<TransitionProgram>, keepPreset = false) =>
-    setProgram((current) => ({ ...current, ...patch, preset: keepPreset ? current.preset : "custom" }));
+    setProgram((current) => {
+      const preset = keepPreset ? current.preset : "custom" as const;
+      // En el editor nuevo se separa antes el filtro del efecto: elegir un eco no borra el filtro.
+      return v2 ? splitFx({ ...splitFx(current), ...patch, preset }) : { ...current, ...patch, preset };
+    });
 
   const togglePreview = async () => {
     if (!android) { player.flash("La vista previa necesita el motor de audio de Android."); return; }
@@ -224,6 +258,9 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
     const steps = 48;
     let volA = "", volB = "", eqA = "", eqB = "", fxA = "", fxB = "";
     const x0 = xOf(outMs), x1 = xOf(outMs + transitionMs);
+    // Cuánto deja pasar el filtro (1 = abierto): el pasa-bajos cierra arriba y el pasa-altos abajo.
+    const open = (lowpass: number, highpass: number, dry: number) =>
+      (lowpass > 0 ? cutoffLevel(lowpass) : 1) * (highpass > 0 ? 1 - cutoffLevel(highpass) * 0.85 : 1) * dry;
     for (let i = 0; i <= steps; i++) {
       const p = i / steps;
       const x = (x0 + (x1 - x0) * p).toFixed(1);
@@ -233,15 +270,18 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
       volB += `${cmd}${x} ${(1 - l.gainB) * 92 + 104} `;
       eqA += `${cmd}${x} ${(1 - l.lowA) * 92 + 4} `;
       eqB += `${cmd}${x} ${(1 - l.lowB) * 92 + 104} `;
-      fxA += `${cmd}${x} ${(1 - cutoffLevel(l.lowpassA) * l.dryA) * 92 + 4} `;
-      fxB += `${cmd}${x} ${(program.fx === "highpassIn" || program.fx === "filterSwap" ? cutoffLevel(l.highpassB) : 0) * 92 + 104} `;
+      fxA += `${cmd}${x} ${(1 - open(l.lowpassA, l.highpassA, l.dryA)) * 92 + 4} `;
+      fxB += `${cmd}${x} ${(1 - open(l.lowpassB, l.highpassB, 1)) * 92 + 104} `;
     }
-    return { waveA: pathA, waveB: pathB, grid: gridLines, lanes: { volA, volB, eqA, eqB, fxA, fxB, x0, x1 } };
+    const loopEnd = program.loopBeats ? xOf(outMs + Math.min(transitionMs, loopMs(program.loopBeats, bpmA))) : x0;
+    return { waveA: pathA, waveB: pathB, grid: gridLines, lanes: { volA, volB, eqA, eqB, fxA, fxB, x0, x1, loopEnd } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anaA, anaB, fallbackA, fallbackB, durationA, durationB, viewStart, viewSpan, outMs, inMs, speedB, transitionMs, program.volume, program.eq, program.fx, barMs]);
+  }, [anaA, anaB, fallbackA, fallbackB, durationA, durationB, viewStart, viewSpan, outMs, inMs, speedB, transitionMs, program.volume, program.eq, program.fx, program.filter, program.curve, program.loopBeats, bpmA, barMs]);
 
   const showEq = program.eq !== "none";
-  const showFx = program.fx !== "none";
+  const filter = resolvedFilter(program);
+  const effect = resolvedEffect(program);
+  const showFx = filter !== "none" || effect !== "none";
   const compatible = anaA && anaB ? camelotCompatible(anaA.camelot, anaB.camelot) : false;
 
   return (
@@ -280,6 +320,10 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
             {/* A ya terminó y B aún no entra: se atenúan fuera de su tramo */}
             <rect x={lanes.x1} y={0} width={Math.max(0, 1000 - lanes.x1)} height={100} fill="rgba(18,18,18,0.6)" />
             <rect x={0} y={100} width={Math.max(0, lanes.x0)} height={100} fill="rgba(18,18,18,0.6)" />
+            {program.loopBeats ? (
+              <rect x={lanes.x0} y={2} width={Math.max(4, lanes.loopEnd - lanes.x0)} height={96} rx={8}
+                fill="rgba(176,110,232,0.16)" stroke={COLORS.fx} strokeDasharray="6 5" strokeWidth={1.5} />
+            ) : null}
             {showFx && <path d={lanes.fxA} stroke={COLORS.fx} strokeWidth={2.4} fill="none" />}
             {showFx && <path d={lanes.fxB} stroke={COLORS.fx} strokeWidth={2.4} fill="none" />}
             {showEq && <path d={lanes.eqA} stroke={COLORS.eq} strokeWidth={2.4} fill="none" />}
@@ -301,6 +345,12 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
         <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
           <button type="button" aria-label="Adelantar B 10 ms" onClick={() => edit({ nudgeMs: Math.max(-500, program.nudgeMs - 10) }, true)}
             className="grid h-8 w-8 place-items-center rounded-full bg-black/70"><ChevronLeft className="h-4 w-4" /></button>
+          {v2 ? (
+            <button type="button" onClick={() => setSheet("bars")} aria-label="Duración de la transición"
+              className="flex items-center gap-1 rounded-full bg-black/80 py-1.5 pl-3.5 pr-2.5 text-xs font-bold text-white">
+              {program.bars} barras <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+          ) : (
           <label className="relative">
             <span className="sr-only">Duración de la transición</span>
             <select
@@ -312,6 +362,7 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
             </select>
             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
           </label>
+          )}
           <button type="button" aria-label="Retrasar B 10 ms" onClick={() => edit({ nudgeMs: Math.min(500, program.nudgeMs + 10) }, true)}
             className="grid h-8 w-8 place-items-center rounded-full bg-black/70"><ChevronRight className="h-4 w-4" /></button>
         </div>
@@ -320,11 +371,61 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
       <TrackRow track={b} analysis={anaB} loading={analysisB.loading} badgeTone={compatible ? "good" : "plain"}
         extra={speedB !== 1 ? `${(speedB * 100).toFixed(1)} % durante la mezcla` : undefined} />
 
+      {v2 ? (
+        <div className="mx-4 mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10">
+          <ControlTile label="Volumen" color="text-[#7fa6ff]" value={optionLabel(VOLUME_OPTIONS_V2, program.volume)} onClick={() => setSheet("volume")} />
+          <ControlTile label="Ecualizador" color="text-[#e6b93c]" value={optionLabel(EQ_OPTIONS_V2, program.eq)} onClick={() => setSheet("eq")} />
+          <ControlTile label="Filtro" color="text-[#c793f2]" value={optionLabel(FILTER_OPTIONS, filter)} onClick={() => setSheet("filter")} />
+          <ControlTile label="Efectos" color="text-[#c793f2]" value={optionLabel(EFFECT_OPTIONS, effect)} onClick={() => setSheet("fx")} />
+          <ControlTile label="Bucles" color="text-[#c793f2]" value={optionLabel(LOOP_OPTIONS, program.loopBeats ?? 0)} onClick={() => setSheet("loop")} />
+          <ControlTile label="Duración" color="text-white/70" value={`${program.bars} barras`} onClick={() => setSheet("bars")} />
+          <ControlTile
+            label="Beatmatching"
+            color="text-cyan-300"
+            value={program.tempoMatch ? "Activado" : "Desactivado"}
+            onClick={() => edit({ tempoMatch: !program.tempoMatch }, true)}
+            toggle={program.tempoMatch}
+          />
+          <ControlTile
+            label="Velocidad"
+            color="text-cyan-300"
+            value={program.tempoMatch ? "Automática" : `${(program.speedPct ?? 0) > 0 ? "+" : ""}${program.speedPct ?? 0} %`}
+            onClick={() => setSheet("speed")}
+          />
+        </div>
+      ) : (
       <div className="mx-4 mt-3 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 py-2">
         <LaneSelect label="Volumen" color="text-[#7fa6ff]" value={program.volume} options={VOLUME_OPTIONS} onChange={(volume) => edit({ volume })} />
         <LaneSelect label="Ecualizador" color="text-[#e6b93c]" value={program.eq} options={EQ_OPTIONS} onChange={(eq) => edit({ eq })} />
         <LaneSelect label="Efectos" color="text-[#c793f2]" value={program.fx} options={FX_OPTIONS} onChange={(fx) => edit({ fx })} />
       </div>
+      )}
+
+      {v2 && suggestions && suggestions.length > 0 && onTry && (
+        <div className="mt-3 px-4">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-sub">Combinan con «{a.title}»</p>
+          <div className="no-scrollbar mt-1.5 flex gap-2 overflow-x-auto">
+            {suggestions.map((s) => (
+              <button
+                key={s.track.key}
+                type="button"
+                onClick={() => onTry(s.track)}
+                aria-label={`Escuchar la transición hacia ${s.track.title}`}
+                className="flex min-h-[48px] max-w-[220px] shrink-0 items-center gap-2 rounded-xl bg-white/10 py-1.5 pl-1.5 pr-3 text-left hover:bg-white/15"
+              >
+                <Cover src={s.track.image} alt="" className="h-9 w-9 rounded" />
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-bold">{s.track.title}</span>
+                  <span className="flex items-center gap-1 text-[11px] text-sub tabular-nums">
+                    {Math.round(s.bpm)} bpm
+                    {s.camelot && <CamelotBadge camelot={s.camelot} />}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-4 pb-[calc(env(safe-area-inset-bottom)+14px)]">
         <PresetChip active={program.preset === "custom"} label="Personalizada" onClick={() => edit({}, false)} />
@@ -334,16 +435,127 @@ export default function TransitionEditor({ a, b, initial, onCancel, onSave }: Tr
             active={program.preset === preset.id}
             label={preset.id === "auto" ? "✦ Auto" : preset.label}
             // «Auto» reinicia todo (como en Spotify); los demás conservan posición y ajuste fino.
-            onClick={() => setProgram(preset.id === "auto" ? autoProgram() : presetProgram(preset.id, program))}
+            onClick={() => {
+              const next = preset.id === "auto" ? autoProgram() : presetProgram(preset.id, program);
+              setProgram(v2 ? splitFx(next) : next);
+            }}
           />
         ))}
-        <PresetChip
+        {!v2 && <PresetChip
           active={program.tempoMatch}
           label={program.tempoMatch ? "Tempo igualado" : "Tempo libre"}
           onClick={() => edit({ tempoMatch: !program.tempoMatch }, true)}
-        />
+        />}
       </div>
+
+      {sheet === "volume" && (
+        <MixSheet title="Volumen" onClose={() => setSheet(null)}>
+          {program.volume === "custom" && (
+            <>
+              <CurveEditor curve={program.curve ?? defaultCurve()} onChange={(curve) => edit({ curve })} />
+              <div className="px-6 pb-3">
+                <button type="button" onClick={() => setSheet(null)} className="min-h-[44px] w-full rounded-full bg-white text-sm font-black text-black">Listo</button>
+              </div>
+            </>
+          )}
+          <OptionList<VolumeMode>
+            options={VOLUME_OPTIONS_V2}
+            value={program.volume}
+            onPick={(volume) => {
+              if (volume === "custom") edit({ volume, curve: program.curve ?? defaultCurve() });
+              else { edit({ volume }); setSheet(null); }
+            }}
+          />
+        </MixSheet>
+      )}
+      {sheet === "eq" && (
+        <MixSheet title="Ecualizador" onClose={() => setSheet(null)}>
+          <OptionList<EqMode> options={EQ_OPTIONS_V2} value={program.eq} onPick={(eq) => { edit({ eq }); setSheet(null); }} />
+        </MixSheet>
+      )}
+      {sheet === "filter" && (
+        <MixSheet title="Filtro" onClose={() => setSheet(null)}>
+          <OptionList<FilterMode> options={FILTER_OPTIONS} value={filter} onPick={(next) => { edit({ filter: next }); setSheet(null); }} />
+        </MixSheet>
+      )}
+      {sheet === "fx" && (
+        <MixSheet title="Efectos" onClose={() => setSheet(null)}>
+          <OptionList<EffectMode> options={EFFECT_OPTIONS} value={effect} onPick={(fx) => { edit({ fx }); setSheet(null); }} />
+        </MixSheet>
+      )}
+      {sheet === "loop" && (
+        <MixSheet title="Bucles" onClose={() => setSheet(null)}>
+          <p className="flex items-start gap-2 px-6 pb-1 text-xs text-sub">
+            <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            Repite un trozo de la canción que sale al empezar la transición, al ritmo.
+          </p>
+          <OptionList<LoopBeats> options={LOOP_OPTIONS} value={program.loopBeats ?? 0} onPick={(loopBeats) => { edit({ loopBeats }); setSheet(null); }} />
+        </MixSheet>
+      )}
+      {sheet === "bars" && (
+        <MixSheet title="Duración de la transición" onClose={() => setSheet(null)}>
+          <OptionList<Bars>
+            options={BAR_OPTIONS.map((bars) => ({ id: bars, label: `${bars} barras`, hint: `${(barsDurationMs(bars, bpmA) / 1000).toFixed(1)} s a ${Math.round(bpmA)} bpm` }))}
+            value={program.bars}
+            onPick={(bars) => { edit({ bars }); setSheet(null); }}
+          />
+        </MixSheet>
+      )}
+      {sheet === "speed" && (
+        <MixSheet title="Velocidad de la canción" onClose={() => setSheet(null)}>
+          {program.tempoMatch && (
+            <div className="mx-6 mb-3 flex items-center justify-between gap-3 rounded-xl bg-white/5 p-3">
+              <p className="text-xs text-sub">El beatmatching está activado: la velocidad se ajusta sola.</p>
+              <button type="button" onClick={() => edit({ tempoMatch: false }, true)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black">
+                Ajustar a mano
+              </button>
+            </div>
+          )}
+          {!program.tempoMatch && <SpeedControl pct={program.speedPct ?? 0} onChange={(speedPct) => edit({ speedPct }, true)} />}
+        </MixSheet>
+      )}
     </div>
+  );
+}
+
+function optionLabel<T>(options: readonly { id: T; label: string }[], value: T): string {
+  return options.find((option) => option.id === value)?.label ?? options[0]?.label ?? "";
+}
+
+function ControlTile({ label, color, value, onClick, toggle }: {
+  label: string; color: string; value: string; onClick: () => void; toggle?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      {...(toggle === undefined ? {} : { role: "switch", "aria-checked": toggle })}
+      className="flex min-h-[52px] items-center gap-2 bg-[#121212] px-3 py-2 text-left hover:bg-white/5"
+    >
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[11px] font-bold ${color}`}>{label}</span>
+        <span className="block truncate text-xs font-bold text-white">{value}</span>
+      </span>
+      {toggle === undefined ? (
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-sub" aria-hidden />
+      ) : (
+        <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${toggle ? "bg-green" : "bg-white/20"}`} aria-hidden>
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${toggle ? "left-[18px]" : "left-0.5"}`} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function CamelotBadge({ camelot, tone }: { camelot: string; tone?: string }) {
+  return (
+    <span
+      className="rounded px-1 text-[11px] font-black text-white"
+      style={{ backgroundColor: camelotColor(camelot) }}
+      title={tone ? `Tonalidad ${tone}` : undefined}
+    >
+      {camelot}
+    </span>
   );
 }
 
