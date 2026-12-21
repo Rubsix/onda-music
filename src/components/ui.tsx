@@ -48,6 +48,7 @@ import { openDedicate } from "@/components/DedicateModal";
 import TrackSheet from "@/components/TrackSheet";
 import { Reorder, useDragControls } from "framer-motion";
 import { registerModeSource } from "@/lib/mode-sources";
+import { OnlyOn } from "@/lib/channel";
 
 /* ---------------------------------- EQ ---------------------------------- */
 export function EqBars({ active, className = "" }: { active: boolean; className?: string }) {
@@ -2000,7 +2001,148 @@ export function DetailHeader({
  * Barra de modos de reproducción en vivo (Aleatorio Variado, Aleatorio Inteligente 2+1 con brillo,
  * Modo Temática y Full Random). Opera directamente sobre la cola activa sin crear playlists aparte.
  */
-export function PlaylistModeBar({
+export function PlaylistModeBar(props: {
+  tracks: Track[];
+  contextId: string;
+  /** True while the source list is still being paginated. */
+  loading?: boolean;
+}) {
+  /* Botón único de modos: por ahora solo en ONDA Test. Para llevarlo a la app
+     oficial o a la web, añade "android" o "web" a la lista. */
+  return (
+    <OnlyOn channels={["android-test"]} fallback={<PlaylistModeChips {...props} />}>
+      <PlaylistModeMenu {...props} />
+    </OnlyOn>
+  );
+}
+
+/** Versión clásica: los cuatro modos como botones separados (app oficial y web). */
+export function PlaylistModeChips({
+  tracks,
+  contextId,
+  loading = false,
+}: {
+  tracks: Track[];
+  contextId: string;
+  /** True while the source list is still being paginated. */
+  loading?: boolean;
+}) {
+  const player = usePlayer();
+  const isThisContext = player.contextId === contextId;
+  const activeMode: ShuffleMode = isThisContext ? player.shuffleMode : "off";
+
+  /* Conserva la lista canónica para los controles globales del reproductor. */
+  useEffect(() => {
+    registerModeSource(contextId, tracks, !loading);
+  }, [contextId, tracks, loading]);
+
+  /* `tracks` debe ser la lista CANÓNICA de la vista (su orden real con orden
+     y filtro aplicados), garantizado por cada vista. Se pasa siempre —activar,
+     cambiar o restaurar—: así cada restauración reinstala el orden real de la
+     lista y regraba limpia la base guardada por el reproductor, curando
+     también estados contaminados por versiones anteriores. */
+  const triggerMode = (mode: ShuffleMode) => {
+    if (loading) return;
+    if (isThisContext && activeMode === mode) {
+      void player.setShuffleMode("off", tracks, contextId, false);
+      return;
+    }
+    void player.setShuffleMode(mode, tracks, contextId, true);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {loading && (
+        <span role="status" className="w-full text-xs text-sub">
+          Cargando todas las canciones antes de aplicar el modo…
+        </span>
+      )}
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => triggerMode("shuffle")}
+        title={loading ? "Espera a que termine de cargar la lista completa" : "Baraja al azar sin repetir canciones; espacia artistas y álbumes cuando hay alternativas"}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+          activeMode === "shuffle"
+            ? "border-green bg-green text-black shadow-[0_0_18px_rgba(29,185,84,0.45)]"
+            : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
+        } disabled:cursor-wait disabled:opacity-50`}
+      >
+        <Shuffle className="h-3.5 w-3.5" />
+        Aleatorio Variado
+      </button>
+
+      <button
+        type="button"
+        disabled={loading || player.shuffleBusy}
+        onClick={() => triggerMode("smart")}
+        title="Cada 2 canciones de la playlist añade 1 canción recomendada (marcada con brillo)"
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+          activeMode === "smart"
+            ? "border-emerald-300 bg-gradient-to-r from-emerald-400 via-cyan-300 to-fuchsia-300 text-black shadow-[0_0_22px_rgba(56,189,248,0.55)]"
+            : "border-emerald-400/35 bg-emerald-500/10 text-emerald-200 hover:border-emerald-300 hover:bg-emerald-500/20"
+        } disabled:cursor-wait disabled:opacity-50`}
+      >
+        {player.shuffleBusy && activeMode === "smart" ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Sparkles className="h-3.5 w-3.5" />
+        )}
+        Inteligente (2+1)
+      </button>
+
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => triggerMode("thematic")}
+        title="Organiza las canciones de esta playlist en bloques temáticos dentro de la cola"
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+          activeMode === "thematic"
+            ? "border-cyan-300 bg-cyan-400 text-black shadow-[0_0_18px_rgba(56,189,248,0.45)]"
+            : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
+        } disabled:cursor-wait disabled:opacity-50`}
+      >
+        <Layers className="h-3.5 w-3.5" />
+        Modo Temática
+      </button>
+
+      <button
+        type="button"
+        disabled={player.shuffleBusy}
+        onClick={() => void player.setShuffleMode("fullrandom", undefined, "fullrandom", true)}
+        title="Agarra cualquier canción al azar de todo Spotify para recomendar"
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+          player.shuffleMode === "fullrandom"
+            ? "border-fuchsia-300 bg-fuchsia-400 text-black shadow-[0_0_18px_rgba(232,121,249,0.5)]"
+            : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
+        }`}
+      >
+        {player.shuffleBusy && player.shuffleMode === "fullrandom" ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Dices className="h-3.5 w-3.5" />
+        )}
+        Full Random
+      </button>
+
+      {isThisContext && activeMode !== "off" && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void player.setShuffleMode("off", tracks, contextId, false)}
+          title="Volver al orden original de la playlist"
+          className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-sub hover:border-white/40 hover:text-white disabled:cursor-wait disabled:opacity-50"
+        >
+          <RotateCcw className="h-3 w-3" />
+          Orden original
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Los cuatro modos en un solo botón con menú (ONDA Test). */
+export function PlaylistModeMenu({
   tracks,
   contextId,
   loading = false,

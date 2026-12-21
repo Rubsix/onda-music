@@ -50,7 +50,7 @@ vi.mock("@/hooks/player", () => ({
   usePlayer: () => playerStub,
 }));
 
-import { PlaylistModeBar } from "./ui";
+import { PlaylistModeMenu as PlaylistModeBar } from "./ui";
 import type { Track } from "@/lib/types";
 
 const viewTracks: Track[] = ["a", "b", "c"].map((key) => ({

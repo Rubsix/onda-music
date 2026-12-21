@@ -26,7 +26,7 @@ En GitHub → **Actions → Android APK → ejecución correcta → Artifacts**,
 
 Los APK creados desde esta rama y desde `master` usan `https://spotv3.vercel.app` por defecto, ahora que la API principal permite el origen nativo de Capacitor. Para probar otro backend, usa `ONDA_BACKEND_URL` en tu build local, el input manual del workflow o cambia el origen en Ajustes. El push a una rama con este workflow activa la build automáticamente.
 
-Para compilar localmente: [guía de Android](docs/ANDROID.md). Para saber cuándo hace falta otro APK y cómo conservar datos: [guía de actualizaciones](docs/UPDATES.md).
+Para compilar localmente: [guía de Android](docs/ANDROID.md). Para que un cambio solo aparezca en ONDA Test, la app oficial o la web: [canales](docs/CANALES.md). Para saber cuándo hace falta otro APK y cómo conservar datos: [guía de actualizaciones](docs/UPDATES.md).
 
 ## Backend Vercel y Android
 

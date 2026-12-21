@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isAndroid } from "@/lib/native";
+import { detectChannel, isTestAppId } from "@/lib/channel";
 
 /**
  * «Laboratorio»: funciones nuevas que se prueban solo en ONDA Test (paquete
@@ -24,21 +24,12 @@ function webOverride(): boolean {
   }
 }
 
-export function isTestAppId(appId: string | null | undefined): boolean {
-  return Boolean(appId?.endsWith(".test"));
-}
+export { isTestAppId };
 
 export async function detectLabEnabled(): Promise<boolean> {
   if (testApp !== null) return testApp;
   let enabled = process.env.NODE_ENV !== "production" || webOverride();
-  if (!enabled && isAndroid()) {
-    try {
-      const { App } = await import("@capacitor/app");
-      enabled = isTestAppId((await App.getInfo()).id);
-    } catch {
-      enabled = false;
-    }
-  }
+  if (!enabled) enabled = (await detectChannel()) === "android-test";
   testApp = enabled;
   listeners.forEach((listener) => listener(enabled));
   return enabled;

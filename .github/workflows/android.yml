@@ -35,6 +35,11 @@ jobs:
       - name: Código de versión
         run: echo "ONDA_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          # Commit anterior para el aviso de canales.
+          fetch-depth: 2
+      - name: Aviso de canales (solo ONDA Test)
+        run: bash .github/scripts/check-channels.sh
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
