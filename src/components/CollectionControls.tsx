@@ -194,7 +194,7 @@ export function SelectionBar({
         type="button"
         onClick={onExit}
         aria-label="Salir de la selección"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+        className="tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
       >
         <X className="h-4.5 w-4.5" />
       </button>
@@ -256,7 +256,7 @@ export function FilterBar({
         type="button"
         onClick={onClose}
         aria-label="Quitar el filtro y cerrar"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+        className="tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
       >
         <X className="h-4.5 w-4.5" />
       </button>

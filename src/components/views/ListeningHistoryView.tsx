@@ -18,7 +18,9 @@ import {
 import { artistLine, type Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
+import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 import { useListeningArchive } from "@/lib/listening-archive";
 import { buildAnnualWrappedStats, isAnnualWrappedAvailable, type AnnualWrappedStats } from "@/lib/annual-wrapped";
 import { buildWrappedStats, latestWrappedMonth, monthLabelOf, type WrappedStats } from "@/lib/wrapped";
@@ -176,6 +178,7 @@ export default function ListeningHistoryView() {
   const backupInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [backupPreview, setBackupPreview] = useState<{ json: string; preview: ListeningHistoryBackupPreview } | null>(null);
+  useDismiss(backupPreview !== null, () => setBackupPreview(null), 100);
   const [historyPlaylistSaving, setHistoryPlaylistSaving] = useState(false);
   const [historyPlaylistSaved, setHistoryPlaylistSaved] = useState(false);
   useEffect(() => {
@@ -238,6 +241,7 @@ export default function ListeningHistoryView() {
         "ONDA · Más escuchadas del historial",
         "Una selección de tus canciones más reproducidas en ONDA, basada en tu historial de escucha.",
         selectedTracks.find((track) => track.image)?.image ?? null,
+        { localOnly: tracksRequireLocalOnlyPlaylist(selectedTracks) },
       );
       setHistoryPlaylistSaved(true);
       await addTracksToPlaylist(playlistId, selectedTracks);
@@ -470,7 +474,7 @@ export default function ListeningHistoryView() {
         onPlay={(capsule) => player.play(capsule.tracks, 0, `time-capsule:${capsule.month}`)}
         onSave={async (capsule) => {
           try {
-            const id = await createPlaylist(`Cápsula · ${capsule.label.split(" · ")[1] ?? capsule.month}`, `Lo que más escuchabas en ${capsule.label.toLowerCase()}. Creada por ONDA.`);
+            const id = await createPlaylist(`Cápsula · ${capsule.label.split(" · ")[1] ?? capsule.month}`, `Lo que más escuchabas en ${capsule.label.toLowerCase()}. Creada por ONDA.`, null, { localOnly: tracksRequireLocalOnlyPlaylist(capsule.tracks) });
             await addTracksToPlaylist(id, capsule.tracks);
             toast("Cápsula guardada en tu biblioteca");
           } catch (error) {

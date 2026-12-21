@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, Square } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
+import { useDismiss } from "@/hooks/useDismiss";
 import { getBackendUrl } from "@/lib/backend";
 import { pseudoWaveform } from "@/lib/mixer";
 import { isAndroid, Onda } from "@/lib/native";
@@ -103,6 +104,7 @@ export interface TransitionEditorProps {
 export default function TransitionEditor({ a, b, initial, onCancel, onSave }: TransitionEditorProps) {
   const player = usePlayer();
   const android = isAndroid();
+  useDismiss(true, onCancel, 92);
   const [program, setProgram] = useState<TransitionProgram>(() => initial ?? autoProgram());
   const [previewRequested, setPreviewRequested] = useState(false);
   const [starting, setStarting] = useState(false);

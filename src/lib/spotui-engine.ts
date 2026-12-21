@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { parseSpotifyCredits } from "@/lib/track-credits";
 import { cookies } from "next/headers";
 import { isTrustedNativeRequest } from "@/lib/request-security";
@@ -82,7 +82,28 @@ const FALLBACK_NUANCE: Nuance = {
 };
 
 let cachedNuance: { nuance: Nuance; fetchedAt: number } | null = null;
-const tokenCache = new Map<string, { accessToken: string; expiresAtMs: number; isAnonymous: boolean }>();
+type WebPlayerToken = { accessToken: string; expiresAtMs: number; isAnonymous: boolean };
+const tokenCache = new Map<string, WebPlayerToken>();
+const MAX_CACHED_TOKENS = 500;
+
+/** Huella de la sesión completa: con solo un trozo, dos cuentas podrían compartir token. */
+function tokenCacheKey(spDc: string): string {
+  return spDc ? `dc:${createHash("sha256").update(spDc).digest("hex")}` : "anon";
+}
+
+/** Guarda el token y, al llegar al tope, suelta los vencidos y después los más antiguos. */
+function rememberToken(key: string, token: WebPlayerToken): void {
+  tokenCache.delete(key);
+  if (tokenCache.size >= MAX_CACHED_TOKENS) {
+    const now = Date.now();
+    for (const [cachedKey, cached] of tokenCache) if (cached.expiresAtMs <= now) tokenCache.delete(cachedKey);
+    for (const oldest of tokenCache.keys()) {
+      if (tokenCache.size < MAX_CACHED_TOKENS) break;
+      tokenCache.delete(oldest);
+    }
+  }
+  tokenCache.set(key, token);
+}
 let topTracksRestQuotaBlocked = false;
 
 function base32Decode(input: string): Buffer {
@@ -164,7 +185,7 @@ export async function fetchWebPlayerToken(
   spDc = "",
   spKey = "",
 ): Promise<{ accessToken: string; expiresAtMs: number; isAnonymous: boolean }> {
-  const cacheKey = spDc ? `dc:${spDc.slice(0, 24)}:${spDc.slice(-12)}` : "anon";
+  const cacheKey = tokenCacheKey(spDc);
   const cached = tokenCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAtMs - 60_000) {
     return cached;
@@ -204,7 +225,7 @@ export async function fetchWebPlayerToken(
         expiresAtMs: data.accessTokenExpirationTimestampMs ?? Date.now() + 3600_000,
         isAnonymous: Boolean(data.isAnonymous),
       };
-      tokenCache.set(cacheKey, entry);
+      rememberToken(cacheKey, entry);
       return entry;
     } catch (e) {
       lastErr = e as Error;

@@ -19,6 +19,7 @@ import {
   type MailTheme,
   type MailTrack,
 } from "@/lib/mail-repo";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
 import { apiFetch } from "@/lib/backend";
 import { giftLink } from "@/lib/public-web";
@@ -138,6 +139,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
   const [excerptStartMs, setExcerptStartMs] = useState(0);
   const [excerptEndMs, setExcerptEndMs] = useState(() => Math.min(track.durationMs || 30_000, 30_000));
   const msgRef = useRef<HTMLTextAreaElement | null>(null);
+  useDismiss(true, onClose, 85);
 
   useEffect(() => {
     msgRef.current?.focus();
@@ -488,12 +490,12 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
   return createPortal(
     <div className="fixed inset-0 z-[70] grid animate-fade-in place-items-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="mailbox-modal dedicate-modal relative max-h-[92dvh] w-full max-w-md animate-pop-in overflow-y-auto rounded-[1.75rem] border border-white/10 p-6 pt-0 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="dedicate-title" className="mailbox-modal dedicate-modal relative max-h-[92dvh] w-full max-w-md animate-pop-in overflow-y-auto rounded-[1.75rem] border border-white/10 p-6 pt-0 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/25 text-white transition-colors hover:bg-black/40"
+          className="tap absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/25 text-white transition-colors hover:bg-black/40"
         >
           <X className="h-4 w-4" />
         </button>
@@ -505,7 +507,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
             <Gift className="relative mt-2 h-5 w-5 text-[#c81d4e]" />
           </span>
           <div className="relative">
-            <h2 className="text-xl font-black tracking-tight">{miniMix ? "Crear una mini-mixtape" : "Dedicar esta canción"}</h2>
+            <h2 id="dedicate-title" className="text-xl font-black tracking-tight">{miniMix ? "Crear una mini-mixtape" : "Dedicar esta canción"}</h2>
             <p className="text-xs text-white/80">
               {miniMix ? "Elige varias canciones para un solo regalo." : "Elige YouTube, sube un audio o pega un enlace directo."}
             </p>

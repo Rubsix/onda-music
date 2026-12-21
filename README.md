@@ -22,7 +22,7 @@ No hay un tope numérico artificial para las descargas guardadas en Android ni e
 
 El workflow [Android APK](.github/workflows/android.yml) se ejecuta con los pushes que modifican código o configuración. Ejecuta lint, TypeScript, pruebas, builds web/móvil y `testDebugUnitTest assembleDebug lintDebug` de Android.
 
-En GitHub → **Actions → Android APK → ejecución correcta → Artifacts**, descarga **ONDA-Android-debug**. Descomprime `app-debug.apk` e instálalo en un teléfono Android 7.0+ con Android System WebView actualizado. Es un APK **debug**, no una publicación en Google Play ni una versión firmada para producción.
+En GitHub → **Releases**, descarga el APK de la versión más reciente e instálalo en un teléfono Android 7.0+ con Android System WebView actualizado. Las versiones «solo pruebas» traen **ONDA Test**, que se instala junto a la app normal. Solo se publican las versiones marcadas con `[apk]` o `[apk-test]` en la rama principal; las demás ejecuciones compilan y prueban sin dejar un APK para descargar. No es una publicación en Google Play.
 
 Los APK creados desde esta rama y desde `master` usan `https://spotv3.vercel.app` por defecto, ahora que la API principal permite el origen nativo de Capacitor. Para probar otro backend, usa `ONDA_BACKEND_URL` en tu build local, el input manual del workflow o cambia el origen en Ajustes. El push a una rama con este workflow activa la build automáticamente.
 
@@ -104,7 +104,7 @@ Las pruebas automatizadas cubren validación del backend, sesiones, letras, desc
 | `android/app/src/main/java/app/onda/music` | Media3, resolución HTTP nativa, WorkManager, SQLite, exportación y Keystore |
 | `src/lib/downloads.ts` / `offline.ts` | Cola compartida y biblioteca offline |
 | `src/lib/jam-*` | Salas con almacenamiento compartido y actualizaciones transaccionales |
-| `.github/workflows/android.yml` | Compilación y artefacto APK debug |
+| `.github/workflows/android.yml` | Compilación, pruebas y publicación del APK en Releases |
 
 ## Licencias y atribución
 

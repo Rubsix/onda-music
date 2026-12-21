@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { hasSameOrigin } from "@/lib/request-security";
 import {
   addJamRequest,
   chatJam,
@@ -33,6 +34,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // La app Android y su servicio de fondo envían siempre el origen de ONDA.
+  if (!hasSameOrigin(req)) {
+    return NextResponse.json({ ok: false, reason: "forbidden_origin", error: "Solicitud de otro origen rechazada." }, { status: 403 });
+  }
   const decision = await checkRateLimit(req, { name: "jam-actions", limit: 180, windowSeconds: 60 });
   if (!decision.allowed) {
     return rateLimitResponse(decision, { ok: false, reason: "rate_limited" });

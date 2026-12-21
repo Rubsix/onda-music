@@ -186,61 +186,53 @@ export function perceivedShuffle(
   }
   const pool = fisherYatesShuffle(source);
   const out: Track[] = head ? [head] : [];
-  const recent = [...(previousTrack ? [previousTrack] : []), ...(head ? [head] : [])];
-  const poolAndRecent = [...pool, ...recent];
-  const meta = new Map<Track, AffinityMeta>(
-    affinityFor(poolAndRecent).map((item, index) => [poolAndRecent[index], item] as [Track, AffinityMeta]),
-  );
-  const sharesArtistFast = (left: Track, right: Track) =>
-    intersects(meta.get(left)!.artists, meta.get(right)!.artists);
-  const sharesAlbumFast = (left: Track, right: Track) => {
-    const album = meta.get(left)!.album;
-    return Boolean(album && album === meta.get(right)!.album);
-  };
-  const takeAt = (index: number): Track => {
-    const picked = pool[index];
-    const last = pool.length - 1;
-    if (index !== last) pool[index] = pool[last];
-    pool.pop();
-    return picked;
-  };
-  const findIndex = (eligible: (candidate: Track) => boolean, start: number, limit: number): number => {
-    const steps = Math.min(pool.length, limit);
-    let cursor = start % pool.length;
-    for (let step = 0; step < steps; step++) {
-      if (eligible(pool[cursor])) return cursor;
-      cursor = cursor + 1 >= pool.length ? 0 : cursor + 1;
-    }
-    return -1;
-  };
+  // Los metadatos van en paralelo al pool: se consultan cientos de veces por elección.
+  const poolMeta = affinityFor(pool);
+  const recent = affinityFor([...(previousTrack ? [previousTrack] : []), ...(head ? [head] : [])]);
 
   while (pool.length > 0) {
     const cooldown = recent.slice(-2);
-    const artistFree = (candidate: Track) =>
-      cooldown.every((played) => !sharesArtistFast(candidate, played));
-    const albumFree = (candidate: Track) =>
-      cooldown.every((played) => !sharesAlbumFast(candidate, played));
-    const bothFree = (candidate: Track) => artistFree(candidate) && albumFree(candidate);
+    const artistFree = (candidate: AffinityMeta) =>
+      cooldown.every((played) => !intersects(candidate.artists, played.artists));
+    const albumFree = (candidate: AffinityMeta) =>
+      cooldown.every((played) => !candidate.album || candidate.album !== played.album);
 
     let picked = -1;
-    const probes = Math.min(SHUFFLE_PROBE_LIMIT, pool.length);
     let cursor = randomInt(pool.length);
-    for (let attempt = 0; attempt < probes; attempt++) {
-      if (bothFree(pool[cursor])) {
+    const advance = () => { cursor = cursor + 1 >= pool.length ? 0 : cursor + 1; };
+    for (let attempt = Math.min(SHUFFLE_PROBE_LIMIT, pool.length); attempt > 0; attempt--) {
+      if (artistFree(poolMeta[cursor]) && albumFree(poolMeta[cursor])) {
         picked = cursor;
         break;
       }
-      cursor = cursor + 1 >= pool.length ? 0 : cursor + 1;
+      advance();
     }
-    const scanLimit = Math.min(pool.length, SHUFFLE_SCAN_LIMIT);
-    if (picked < 0) picked = findIndex(bothFree, cursor, scanLimit);
-    if (picked < 0) picked = findIndex(artistFree, cursor, scanLimit);
-    if (picked < 0) picked = findIndex(albumFree, cursor, scanLimit);
+    if (picked < 0) {
+      // Un solo barrido recuerda la mejor alternativa: antes eran tres sobre las mismas canciones.
+      let otherArtist = -1;
+      let otherAlbum = -1;
+      for (let step = Math.min(pool.length, SHUFFLE_SCAN_LIMIT); step > 0; step--) {
+        const artist = artistFree(poolMeta[cursor]);
+        const album = albumFree(poolMeta[cursor]);
+        if (artist && album) {
+          picked = cursor;
+          break;
+        }
+        if (artist && otherArtist < 0) otherArtist = cursor;
+        if (album && otherAlbum < 0) otherAlbum = cursor;
+        advance();
+      }
+      if (picked < 0) picked = otherArtist >= 0 ? otherArtist : otherAlbum;
+    }
     if (picked < 0) picked = randomInt(pool.length);
 
-    const selected = takeAt(picked);
-    out.push(selected);
-    recent.push(selected);
+    out.push(pool[picked]);
+    recent.push(poolMeta[picked]);
+    const last = pool.length - 1;
+    pool[picked] = pool[last];
+    poolMeta[picked] = poolMeta[last];
+    pool.pop();
+    poolMeta.pop();
   }
   return out;
 }

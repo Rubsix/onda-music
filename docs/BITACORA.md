@@ -1,0 +1,309 @@
+# Bitácora
+
+Registro del trabajo en ONDA, lo más reciente arriba. Cada entrada dice qué se hizo, cómo se comprobó y qué sigue. Lo que falta por hacer vive en [PENDIENTES.md](PENDIENTES.md).
+
+Formato de una entrada:
+
+```markdown
+## AAAA-MM-DD · Título corto
+
+**Hecho:** qué cambió y por qué.
+**Comprobado:** comandos y resultado real.
+**Sin comprobar:** lo que no se pudo probar y el motivo.
+**Sigue:** el próximo paso.
+```
+
+## 2026-12-21 · Fallos que reportó el autor de ONDA
+
+El autor de ONDA pasó una lista de fallos. `origin/main` no tenía cambios nuevos (sigue en `4caa8de`).
+
+**Hecho:**
+
+- **Tirón entre canciones con crossfade, también sin conexión.** Si el archivo dura un poco menos de lo que dice su cabecera, o el pulso del servicio llega tarde, el deck viejo saltaba solo a la canción siguiente antes de acabar el fundido. Ese salto cancelaba el crossfade: se cortaba la canción entrante, que ya sonaba desde hacía segundos, y volvía a empezar desde 0. Ahora ese salto completa el fundido (`finishCrossfade`) y el fundido acaba 400 ms antes del final anunciado.
+- Al terminar un crossfade no se actualizaban la notificación (el corazón de «me gusta»), los recientes ni las letras del coche para la canción nueva. Ya se actualizan.
+- **Demora al empezar a sonar.** Lo único de `neutron` que toca el arranque es la comprobación de identidad de YouTube: una petición del último byte, una vez por identidad. Si no daba una respuesta clara, se repetía en cada canción y podía sumar hasta 6 s. Ahora espera 2 s como máximo y, tras dos respuestas dudosas, no vuelve a preguntar. No se ha medido en un teléfono.
+- **El buscador de Descargas tocaba otra canción.** El número de fila de la lista filtrada se usaba sobre la lista completa. Pasaba lo mismo en una playlist con aleatorio y la tabla filtrada u ordenada.
+- **El DJ usaba la cola actual o creaba listas vacías.**
+  - «Crea una playlist llamada Viaje con canciones de carretera» guardaba la cola actual. Ahora crea «Viaje» con canciones de carretera.
+  - «Algo parecido pero de los 90 / más tranquilo / en inglés» ponía la radio de lo que suena. Ahora manda lo que va después de «pero».
+  - «Agrega 10 canciones de Feid a la cola» buscaba un título; ahora es una sesión.
+  - «Música para una fiesta» ya no pide una sola canción.
+  - Se reconocen más formas de los ánimos: «tranquilas», «románticos», «calmada»…
+  - Las listas del DJ, de la IA, de la cola y del historial se creaban vinculadas a Spotify. Si llevaban una canción que solo está en YouTube, no se añadía ninguna y la lista quedaba vacía. Ahora se crean solo en ONDA en ese caso, como ya hacía la pantalla de gustos.
+- **Textos negros.** El color de fondo se llamaba `base`, como el tamaño de letra `text-base`. Tailwind generaba `text-base` como color negro en lugar de tamaño, y 26 textos (títulos de tarjetas, Ajustes, Inicio, Cola, Créditos…) salían negros sobre fondo oscuro. El color pasa a llamarse `canvas`.
+- **Botones táctiles.** La utilidad `tap` da 44 px de zona táctil a 22 botones de 24–32 px sin cambiar cómo se ven.
+
+**Comprobado:**
+
+- Pruebas nuevas: intérprete del DJ y `localOnly` en cada `createPlaylist` (`tests/dj-requests.test.ts`), buscador de Descargas, ningún color con nombre de tamaño de letra, el crossfade (prueba de texto) y la identidad con respuestas dudosas (Java).
+- Java con Gradle en este PC: 229 pruebas, 0 fallos.
+- Lint: 0 errores y 6 avisos, los de siempre. Tipos sin errores.
+- `vite build` del móvil: `.text-base` vuelve a ser tamaño de letra y ya no aparece `color-base`.
+- Zona táctil medida en Chrome sin ventana, con puntero grueso: botón de 32 px dibujado y 44 px que responden.
+- Tanda web completa, en dos mitades: 1285 pruebas. Falló una del historial que esperaba `createPlaylist` sin el ajuste `localOnly`; se actualizó y, repetida, pasa.
+
+**Sin comprobar:** nada de esto se ha probado en un teléfono. El crossfade y la demora necesitan escucharse y medirse en uno.
+
+**Sigue:** D-07, cómo unificar el aleatorio.
+
+## 2026-12-20 · Letra sincronizada cuando Spotify solo da el texto
+
+**Hecho:**
+
+- Si Spotify da la letra sin tiempos, `/api/lyrics` busca la sincronizada en LRCLIB. Si no existe, tarda más de 4 segundos o falla, se queda la de Spotify.
+- Solo se busca cuando se conoce la duración, para no usar los tiempos de otra versión de la canción.
+- El teléfono ya no cambia una letra sincronizada guardada por otra sin tiempos.
+
+**Comprobado:**
+
+- Tanda completa: 1272 pruebas web y 228 Java sin fallos. Lint y tipos, sin errores.
+- En este PC, Vitest solo arranca si la carpeta se abre como `D:\`, con mayúscula. Con `d:\` falla con «Cannot read properties of undefined (reading 'config')».
+
+**Sin comprobar:** con cuántas canciones reales ayuda, porque hace falta una sesión de Spotify. La búsqueda en LRCLIB solo funcionará cuando se despliegue el servidor.
+
+**APK:** `apk/ONDA-Test-1.1.167.apk`, con esta corrección y la del botón Atrás. El usuario va a pasar a un amigo el 1.1.164 para probar en un teléfono lo de YouTube.
+
+**Sigue:** las ideas que quedan en los pendientes.
+
+## 2026-12-20 · Atrás, teclado y lectura de textos
+
+**Hecho:**
+
+- Diez ventanas ignoraban el botón Atrás de Android: la app cambiaba de pantalla o se minimizaba con la ventana abierta. Eran buscar por audio, dedicar, historial de dedicatorias, tarjeta para compartir, crear playlist, editor de transiciones, visualizador, modo inmersivo del álbum, revisar respaldo y guardar la cola. Ahora Atrás hace lo mismo que su botón Cerrar.
+- `useDismiss` une Atrás y Escape. Siete ventanas que no se cerraban con Escape, incluida la del Jam, ya lo hacen. Con varias abiertas, solo se cierra la de encima.
+- Once campos y dos botones sin nombre para el lector de pantalla ya lo tienen. Las ventanas del Jam y de dedicar se anuncian como diálogos.
+- El foco del teclado se ve también en listas, cuadros de texto y secciones desplegables.
+- El gris más oscuro de los textos pasa de `#6a6a6a` a `#8b8b8b`: el contraste mínimo sube de 2,87 a 4,5.
+- `tests/accessibility.test.ts` falla si aparece una ventana a pantalla completa sin Atrás, un gris poco legible o un control sin foco visible.
+
+**Comprobado:**
+
+- Tanda completa: 1269 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+- En Chrome, con la interfaz del APK: dedicar y la tarjeta para compartir se abren, muestran el foco y se cierran con Escape, sin errores en consola.
+
+**Sin comprobar:** el botón Atrás en un teléfono. Las pruebas lo simulan.
+
+**Sigue:** buscar la letra sincronizada cuando Spotify solo da el texto.
+
+## 2026-12-20 · Pruebas en todas las rutas de API
+
+**Hecho:**
+
+- `health`, `lab/weather`, `lyrics` y `recognize` ya tienen pruebas. Eran las últimas rutas sin ellas.
+- Los chubascos de nieve (códigos 85 y 86) ya cuentan como nieve en la música según el clima. Antes salía «Frío» o «Nublado».
+
+**Comprobado:**
+
+- Tanda completa: 1262 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+- El ajuste `offset` de las letras se suma, al revés que en el formato LRC. No se cambió: ninguna de 299 letras reales de LRCLIB lo usa y una prueba fija el comportamiento actual.
+
+**Sigue:** las ideas que quedan en los pendientes.
+
+## 2026-12-20 · Letras a medio traducir
+
+**Hecho:**
+
+- Si una línea no se podía traducir, el servidor devolvía el original y el teléfono lo guardaba como traducción. Ahora llega como `null`: se ve el original y se vuelve a pedir solo esa línea la próxima vez.
+- La traducción guardada lleva una huella de la letra. Si la letra cambia de proveedor, se traduce de nuevo en vez de descolocarse. Las traducciones guardadas antes se piden otra vez.
+- Las versiones anteriores de la app siguen funcionando con el servidor nuevo: ante un `null` muestran el original.
+- `auth/callback`, `translate`, `mobile/update` y `mobile/apk` ya tienen pruebas. En el inicio de sesión y en las actualizaciones no aparecieron fallos.
+
+**Comprobado:**
+
+- Tanda completa: 1241 pruebas sin fallos, más 13 nuevas de actualizaciones. Dos archivos no arrancaron por la carga del PC y se repitieron aparte. Lint y tipos, sin errores. No hubo cambios en Java.
+- Se miró si LRCLIB deja sin letra a canciones por el álbum o por el sufijo «Remastered». Con 11 canciones y 10 títulos remasterizados reales, solo faltó «Tengo Ganas», de Andrés Cepeda, que tampoco apareció de otras maneras. La ruta de letras no se cambió.
+
+**Sin comprobar:** un teléfono y el servidor desplegado.
+
+**APK:** `apk/ONDA-Test-1.1.164.apk`, compilado con esta corrección y la de la copia en la nube.
+
+**Sigue:** pruebas para las demás rutas de API que no tienen.
+
+## 2026-12-20 · Copia en la nube con mucha música
+
+**Hecho:**
+
+- El teléfono reservaba 3,5 MB para playlists sin contar el historial, que lleno ocupa unos 2,9 MB. La suma superaba el límite de 5 MB del servidor y el de 4,5 MB de Vercel, y no se sincronizaba nada.
+- `fitMusicSyncState` mide el tamaño real y envía lo más reciente que cabe. Se usa al enviar y al responder. Los ajustes, los borrados y las colas guardadas van siempre.
+- La nube guarda la combinación completa. Como cada parte combina lo que recibe, lo omitido no se borra. La pantalla avisa cuando no cabe todo.
+- Se descartó una sospecha: con el código actual, una copia guardada siempre pasa la validación, así que no se sustituye por error.
+
+**Comprobado:**
+
+- Con 5.000 escuchas y 20 playlists de 400 canciones, la copia pasa de más de 5 MB a menos de 4,2 MB y el servidor la acepta.
+- `music-sync` ya tiene pruebas de combinación, tamaño, origen, cuenta y borrado.
+- Tanda completa: 1229 pruebas sin fallos. Lint y tipos, sin errores. No hubo cambios en Java.
+
+**Sin comprobar:** el límite de Vercel con un envío real y una base de datos de verdad.
+
+**Límite conocido:** un dispositivo nuevo no recibe las playlists más antiguas si la copia completa no cabe en una respuesta.
+
+**Sigue:** pruebas para las demás rutas de API que no tienen.
+
+## 2026-12-20 · Otra canción del mismo disco y radio vacía
+
+**Hecho:**
+
+- En canciones que se llaman como su álbum podía sonar otra del mismo disco: al pedir «After Hours» se aceptaba «Faith». El nombre del álbum contaba como si fuera el título. Corregido en la web y en Android.
+- La web no restaba puntos a reacciones, tutoriales ni letras, y Android sí. Ahora usan las mismas listas de palabras, y `scorer-parity.test.ts` falla si dejan de coincidir.
+- Al subir `SongScorer.VERSION` a 14, cada teléfono vuelve a buscar una vez las canciones que ya tenía emparejadas. Las descargas no cambian.
+- El servidor ya no guarda una radio vacía.
+- `HedgedOpenTest` falló una vez con el PC cargado porque contaba milisegundos. Ahora espera a que salgan las dos conexiones.
+
+**Comprobado:**
+
+- Las dos puntuaciones dan el mismo resultado en 255.195 casos generados. Antes diferían en 36.619, y en 5.003 cambiaba si el video se aceptaba.
+- Con búsquedas reales de diez títulos de disco, dejan de aceptarse «Faith», «ME!» y «Corazón», y las canciones correctas siguen elegidas.
+- Pruebas Java en el PC: 228 sin fallos.
+- Tanda completa: 1222 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** un teléfono y el servidor desplegado.
+
+**Límite conocido:** si el título del video menciona el disco, como «Lithium (Nevermind full album playlist)» al pedir «Nevermind», todavía se acepta.
+
+**APK:** `apk/ONDA-Test-1.1.162.apk`, con la misma firma que el 1.1.158 y el 1.1.161 de este PC.
+
+**Sigue:** pruebas para las rutas de API que no tienen.
+
+## 2026-12-20 · Identidades de YouTube que cortan el audio
+
+**Hecho:**
+
+- Al revisar el servidor apareció un resultado que contradecía el diagnóstico del día 19. Una prueba con 15 identidades mostró la causa real: algunas entregan enlaces que se cortan. Se reescribió el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
+- Android comprueba cada identidad nueva y la cambia si corta. Antes la reutilizaba una hora, también al reintentar.
+- El servidor envía identidad y comprueba el último byte del enlace, no el primero.
+- Con una restricción de edad ya no se lanza el extractor completo.
+
+**Comprobado:**
+
+- El extractor real de ONDA, en este PC, con 12 identidades nuevas y dos intentos: 11 dieron canciones enteras y una agotó los intentos. Después se subió a tres, sin repetir esta prueba.
+- La ruta `/api/yt/audio` en local: tres canciones, las tres enteras. Con la configuración anterior, YouTube rechazó las dos que se probaron.
+- Pruebas Java en el PC: 227 sin fallos, y otra vez sin fallos tras el último ajuste.
+- Tanda completa: 1210 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** un teléfono, la red del autor y el servidor desplegado.
+
+**APK:** `apk/ONDA-Test-1.1.161.apk`, compilado desde `4a34bd1`. Lleva la misma firma que el 1.1.158 de este PC, así que se instala encima de él.
+
+**También:** se actualizaron el README y las guías de Android y versiones, que mandaban a descargar un APK que el CI ya no deja (P-08).
+
+**Sigue:** esperar la prueba en el teléfono. Los pendientes que quedan dependen de una decisión o de medir en un teléfono.
+
+## 2026-12-20 · Tokens de Spotify y modo aleatorio (P-06 y P-12)
+
+**Hecho:**
+
+- La caché de tokens usa un hash de la sesión completa. Antes usaba un trozo, y dos cuentas parecidas podían compartir token. También tiene un tope de 500.
+- `perceivedShuffle` recorre las canciones una vez por elección, no tres.
+
+**Comprobado:**
+
+- El aleatorio da el mismo orden que la versión anterior en 1728 combinaciones con las mismas semillas.
+- Medianas de 7 repeticiones alternadas con 4000 canciones: un solo artista, de 873 a 402 ms; un artista y un álbum, de 1127 a 475 ms; 200 artistas, sin cambio apreciable.
+- Tanda completa: 1206 pruebas sin fallos. Lint y tipos, sin errores.
+
+**Sin comprobar:** los tiempos en un teléfono.
+
+**Sigue:** P-10 y P-11, que son los que afectan a los bloqueos de YouTube.
+
+## 2026-12-20 · Origen en Jam y Wrapped en grupo (P-04 y P-05)
+
+**Hecho:**
+
+- Los `POST` de `jam` y `wrapped-party` rechazan con 403 las peticiones de otras webs o sin origen.
+- `request-security.ts` usa la lista de orígenes de `cors.ts`. Antes tenía otra, con cuatro orígenes que CORS no aceptaba.
+- La app Android ya enviaba el origen desde el primer commit del repositorio, también en las peticiones de Jam en segundo plano. Una prueba nueva lo vigila.
+
+**Comprobado:** pruebas nuevas de origen para las dos rutas y la tanda completa de la entrada anterior.
+
+**Sin comprobar:** un Jam entre dos teléfonos contra el servidor desplegado.
+
+**Sigue:** P-06 y P-12.
+
+## 2026-12-20 · Enlaces de audio caducados (P-02)
+
+**Hecho:**
+
+- Empezó el modo nocturno, con el PC en buen estado.
+- Las rutas `/api/yt/audio` y `/api/yt/stream` comparten una caché que lee la caducidad del enlace. El servidor lo guardaba 4 horas, la CDN hasta 28 y la web otras 4, cuando dura unas 6.
+- `fresh=1` saca un enlace nuevo y `quality` elige la calidad de la descarga. Antes se ignoraban.
+
+**Comprobado:**
+
+- Pruebas nuevas de la caché y de las dos rutas, lint y tipos, sin errores.
+- Tanda completa con el PC cargado: 1185 pruebas pasaron y una falló. Dos archivos no arrancaron y, repetidos aparte, pasaron.
+- La que falló mide la velocidad del modo aleatorio, que no se tocó. Repetida sola tardó entre 2,2 y 11,3 segundos según la carga, con un límite de 3 (P-12).
+
+**Sin comprobar:** el efecto en el servidor desplegado, que además sigue rechazado por YouTube (P-10).
+
+**Sigue:** P-04 y P-05, que van juntos.
+
+## 2026-12-20 · APK de ONDA Test compilado en el PC
+
+**Hecho:** se compiló ONDA Test 1.1.158 desde `4cce2ca`, con las dos correcciones. Está en `apk/ONDA-Test-1.1.158.apk`, que Git ignora. Hubo que instalar el NDK 27.3.13750724 en `D:\Android\sdk`.
+
+**Comprobado:**
+
+- El paquete es `app.onda.music.test`, la firma es válida y la corrección de la restricción de edad está dentro.
+- El CI de `4cce2ca` terminó bien: 221 pruebas Java sin fallos y la prueba de reproducción sin conexión en el emulador.
+
+**Sin comprobar:** el APK en un teléfono.
+
+**A tener en cuenta:** lleva la firma de este PC, distinta de la del CI. No se instala encima de un ONDA Test publicado: hay que desinstalarlo antes, y eso borra sus datos. La app oficial no se toca. Por la misma razón, tampoco acepta las actualizaciones publicadas.
+
+**Sigue:** P-02.
+
+## 2026-12-20 · Cerrar sesión en Android (P-01)
+
+**Hecho:** `/api/auth/logout` acepta `POST`, comprueba el origen y borra las cookies con los mismos atributos con que se crearon. Antes la app recibía un error y la cookie de Spotify podía quedarse en el teléfono.
+
+**Comprobado:** 8 pruebas de las rutas de sesión, lint de la carpeta y tipos del proyecto, sin errores.
+
+**Sin comprobar:** el cierre de sesión en un teléfono contra el servidor desplegado.
+
+**Sigue:** P-02.
+
+## 2026-12-19 · Por qué YouTube restringe la reproducción
+
+**Hecho:**
+
+- Se comparó ONDA con Sonora y se probaron los clientes de YouTube de ambos. El resultado está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md).
+- ONDA anunciaba un bloqueo de toda la red cuando una canción tenía restricción de edad. Ahora la salta, avisa del motivo y no frena las precargas.
+- En las descargas, una canción con restricción de edad muestra ese motivo y no un error genérico.
+- Tres pruebas fallaban en Windows por los saltos de línea CRLF. Ahora los normalizan al leer.
+
+**Comprobado:**
+
+- Antes del cambio: lint sin errores (6 avisos) y tipos sin errores.
+- Tanda completa de pruebas con el PC muy cargado: 1101 pasaron, 24 fallaron y 6 archivos no arrancaron. Repetidos aparte, con un solo proceso y más tiempo, pasaron todos. Los fallos eran por lentitud, por CRLF y por una prueba que esperaba el código anterior al cambio.
+- Lint de las pruebas modificadas y tipos del proyecto, sin errores después del cambio.
+
+**Sin comprobar:**
+
+- Las clases y pruebas Java: las compila GitHub Actions tras el push.
+- El comportamiento en un teléfono.
+
+**Sigue:** revisar el resultado del CI, P-01 y P-02. Publicar la corrección espera a D-05.
+
+## 2026-12-19 · Auditoría y documentación de trabajo
+
+**Hecho:**
+
+- Se creó la rama `neutron` desde `4caa8de`, con un commit inicial vacío (`399356d`).
+- Se revisó el proyecto: interfaz, reproductores, rutas de API, servicios de Spotify y YouTube, código Android, pruebas y CI. Los módulos centrales se leyeron por dentro; de otros, sobre todo pantallas y efectos de audio, solo su estructura.
+- Se escribieron `CLAUDE.md`, la arquitectura, el diccionario, los pendientes, el modo nocturno y esta bitácora.
+- Se añadió `scripts/salud-pc.ps1`, que muestra el estado del PC sin cambiar nada.
+- No se modificó el código de la app. Los hallazgos están en pendientes, de P-01 a P-09.
+
+**Comprobado:**
+
+- Los métodos del diccionario existen en el código, buscados por nombre.
+- `npm ci` terminó bien, en 21 minutos por la carga del PC.
+
+**Sin comprobar:**
+
+- El estado inicial de lint, tipos y pruebas: se estaba ejecutando al escribir esta entrada.
+- La compilación de Android y las pruebas Java. Aquí se anotó que el PC no tenía las herramientas, y era un error: solo se miró el `java` del PATH.
+- Los hallazgos salen de leer el código; ninguno se ha reproducido en un teléfono.
+
+**Sigue:** anotar el resultado de las comprobaciones y empezar la tarea que escriba el usuario.

@@ -9,7 +9,9 @@ import { artistLine } from "@/lib/types";
 import { Cover, EqBars, SectionHead } from "@/components/ui";
 import { saveQueueForLater, removeSavedQueue, useSavedQueues } from "@/lib/saved-queues";
 import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
+import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 
 /** Etiqueta legible a partir del contextId de la cola. */
 function contextLabel(ctx: string | null): string {
@@ -44,6 +46,7 @@ export default function QueueView() {
   const [playlistName, setPlaylistName] = useState("");
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
   const [savingPlaylist, setSavingPlaylist] = useState(false);
+  useDismiss(playlistDialogOpen, () => { if (!savingPlaylist) setPlaylistDialogOpen(false); }, 100);
   const [saveError, setSaveError] = useState("");
   const currentQueueTracks = useMemo(() => queue.slice(queueIndex), [queue, queueIndex]);
 
@@ -63,7 +66,7 @@ export default function QueueView() {
     setSaveError("");
     try {
       const name = playlistName.trim() || `Cola · ${new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(Date.now())}`;
-      const playlistId = await createPlaylist(name, "Cola guardada desde ONDA.");
+      const playlistId = await createPlaylist(name, "Cola guardada desde ONDA.", null, { localOnly: tracksRequireLocalOnlyPlaylist(tracks) });
       await addTracksToPlaylist(playlistId, tracks);
       setPlaylistDialogOpen(false);
       setPlaylistName("");

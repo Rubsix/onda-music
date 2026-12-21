@@ -176,7 +176,7 @@ export default function AddTracksSheet({
                 aria-label="Nombre de la nueva playlist"
                 className="h-11 min-w-0 flex-1 rounded-lg border border-white/20 bg-black/40 px-3 text-sm text-white outline-none focus:border-green"
               />
-              <button type="submit" disabled={!newTitle.trim() || busy !== null} className="rounded-full bg-green px-4 text-sm font-bold text-black disabled:opacity-50">
+              <button type="submit" aria-label="Crear" disabled={!newTitle.trim() || busy !== null} className="rounded-full bg-green px-4 text-sm font-bold text-black disabled:opacity-50">
                 {busy === "new" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Crear"}
               </button>
             </form>

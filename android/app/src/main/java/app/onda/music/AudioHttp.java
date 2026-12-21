@@ -54,6 +54,25 @@ final class AudioHttp {
             return source.markVerified();
         } finally { connection.disconnect(); }
     }
+    /**
+     * ¿YouTube corta este enlace? Con algunas identidades entrega enlaces que abren los primeros
+     * bytes y responden 403 en el resto: se pide el último byte. null si no se pudo saber.
+     */
+    static Boolean cutsOff(SongResolver.Source source) {
+        try {
+            HttpURLConnection connection = open(source.url, endRange(source.url), source.headers, 2000, 2000);
+            try {
+                int status = connection.getResponseCode();
+                return status == 403 ? Boolean.TRUE : status == 200 || status == 206 ? Boolean.FALSE : null;
+            } finally { connection.disconnect(); }
+        } catch (IOException unknown) { return null; }
+    }
+    private static final java.util.regex.Pattern LENGTH = java.util.regex.Pattern.compile("[?&]clen=([0-9]{1,12})(?:&|$)");
+    static String endRange(String url) {
+        java.util.regex.Matcher length = LENGTH.matcher(url);
+        long last = length.find() ? Long.parseLong(length.group(1)) - 1 : -1;
+        return last > 0 ? "bytes=" + last + "-" + last : "bytes=0-";
+    }
     static boolean genericMime(String type) {
         String mime = type.toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
         return mime.equals("application/octet-stream") || mime.equals("binary/octet-stream");

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Pause, Play, SkipForward, X } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { getBackendUrl } from "@/lib/backend";
 import { getVisualizerAnalyser } from "@/lib/equalizer";
 import { setLabLive, useLabLive } from "@/lib/lab/store";
@@ -43,6 +44,8 @@ function VisualizerScreen() {
       .catch(() => { if (alive) setAnalysis({ key, data: null }); });
     return () => { alive = false; };
   }, [current]);
+
+  useAndroidBack(true, () => { setLabLive({ visualizerOpen: false }); return true; }, 300);
 
   // Pantalla siempre encendida mientras miras.
   useEffect(() => {

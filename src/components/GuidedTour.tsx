@@ -436,7 +436,7 @@ export default function GuidedTour({
             <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-green-hi"><CircleHelp className="h-4 w-4" /> {isQuick ? "Recorrido rápido" : "Tutorial guiado"} · {pos + 1}/{path.length}</p>
             <h2 id="onda-tour-title" className="mt-2 text-xl font-black tracking-tight sm:text-2xl">{step.title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar tutorial" title="Cerrar tutorial" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Cerrar tutorial" title="Cerrar tutorial" className="tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white">
             <X className="h-4 w-4" />
           </button>
         </div>

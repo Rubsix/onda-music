@@ -411,6 +411,8 @@ final class SongResolver {
         AudioFailure failed = new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay un stream de esa calidad disponible.");
         try { return maintainedAudio(videoId, quality); }
         catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
+        // Con restricción de edad las demás fuentes responden lo mismo y tapaban el motivo.
+        if (AudioFailure.isAgeRestricted(failed)) throw failed;
         try { return NativeYoutube.audio(videoId, quality); }
         catch (IOException error) { failed = AudioFailure.from(error, "extract"); }
         if (!origin.isEmpty()) for (String route : new String[] { "audio", "stream" }) {
@@ -456,12 +458,14 @@ final class SongResolver {
     /** Fallos de cada ruta: se informa el que explica la causa y, en diagnóstico, todos. */
     private static final class Failures {
         AudioFailure best; final StringBuilder detail = new StringBuilder();
-        void add(String route, IOException error) {
+        /** Con restricción de edad no se prueban más rutas: todas reciben la misma respuesta. */
+        void add(String route, IOException error) throws AudioFailure {
             AudioFailure failure = AudioFailure.from(error, "extract");
             diag(route + " falló " + failure.code + ": " + AudioFailure.describe(error));
             if (detail.length() > 0) detail.append(' ');
             detail.append(route).append('=').append(failure.code);
             if (best == null || AudioFailure.rank(failure) > AudioFailure.rank(best)) best = failure;
+            if (AudioFailure.isAgeRestricted(failure)) throw result();
         }
         AudioFailure result() {
             AudioFailure failure = best != null ? best : new AudioFailure("extract", "AUDIO_NO_STREAM", "No hay una fuente de audio directa disponible.");

@@ -54,6 +54,20 @@ describe("traducción de letras", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("no guarda como traducción una línea que falló, y la próxima vez pide solo esa", async () => {
+    const lines = makeLines(3);
+    fetchMock.mockImplementationOnce(async () => ({ ok: true, json: async () => ({ ok: true, texts: ["ES:línea 0", null, "ES:línea 2"] }) }));
+    expect(await translateLyricsLines("track-partial", lines, () => {}, { aborted: false })).toEqual(["ES:línea 0", null, "ES:línea 2"]);
+    expect((await translateLyricsLines("track-partial", lines, () => {}, { aborted: false }))[1]).toBe("ES:línea 1");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).lines).toEqual(["línea 1"]);
+  });
+
+  it("si cambia la letra no reutiliza las traducciones por número de línea", async () => {
+    await translateLyricsLines("track-provider", makeLines(3), () => {}, { aborted: false });
+    const other = [{ startMs: 0, words: "otra letra" }, ...makeLines(2)];
+    expect(await translateLyricsLines("track-provider", other, () => {}, { aborted: false })).toEqual(["ES:otra letra", "ES:línea 0", "ES:línea 1"]);
+  });
+
   it("notifica progreso hasta el 100 por ciento", async () => {
     const progress: number[] = [];
     await translateLyricsLines("track-progress", makeLines(8), (value) => progress.push(value), { aborted: false });

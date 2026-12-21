@@ -1,6 +1,6 @@
 "use client";
 
-import { useAndroidBack } from "@/hooks/useAndroidBack";
+import { useDismiss } from "@/hooks/useDismiss";
 import { isAndroid, Onda } from "@/lib/native";
 import { App } from "@capacitor/app";
 import { Share } from "@capacitor/share";
@@ -97,7 +97,7 @@ function JamLyricStrip({ onClose }: { onClose: () => void }) {
   if (!player.current) return null;
   return createPortal(
     <div role="status" aria-live="polite" className="jam-lyric-strip pointer-events-auto fixed bottom-[calc(8.4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[55] w-[min(94vw,34rem)] -translate-x-1/2 rounded-3xl border border-white/10 bg-black/80 px-5 py-3 text-center shadow-2xl backdrop-blur-xl md:bottom-36">
-      <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+      <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="tap absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
       {lyric.status === "ready" ? (
         <>
           <p key={lyric.current ?? ""} className="jam-lyric-strip__now text-lg font-black leading-tight text-white sm:text-xl">{lyric.current}</p>
@@ -138,7 +138,7 @@ function JamChatPanel({ messages, myName, onSend, onClose }: {
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <MessageCircle className="h-4 w-4 text-cyan-300" />
         <h2 className="flex-1 text-sm font-extrabold">Chat del Jam</h2>
-        <button type="button" onClick={onClose} aria-label="Cerrar chat" className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar chat" className="tap relative grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
       </header>
       <ol ref={listRef} className="max-h-72 min-h-32 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && <li className="py-6 text-center text-xs text-sub">Nadie ha escrito todavía. ¡Rompe el hielo!</li>}
@@ -260,7 +260,7 @@ export default function JamManager({ me }: { me: SpUser }) {
   const [copied, setCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const initialLinkHandled = useRef(false);
-  useAndroidBack(modalOpen, () => { setModalOpen(false); return true; }, 80);
+  useDismiss(modalOpen, () => setModalOpen(false), 80);
   useEffect(() => {
     if (!initialJamCode || initialLinkHandled.current) return;
     initialLinkHandled.current = true;
@@ -1247,12 +1247,15 @@ export default function JamManager({ me }: { me: SpUser }) {
           onClick={() => setModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="jam-title"
             className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-panel p-4 shadow-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black text-white">🎧 Escuchar juntos</h2>
+                <h2 id="jam-title" className="text-xl font-black text-white">🎧 Escuchar juntos</h2>
                 <p className="mt-1 text-xs text-sub">
                   {jam?.role === "host"
                     ? "Tu Jam está en vivo. Comparte el código o el enlace."
@@ -1265,7 +1268,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Cerrar"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-hover hover:text-white"
+                className="tap relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-hover hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1498,6 +1501,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                         if (e.key === "Enter") void joinJam();
                       }}
                       placeholder="Código, ej: K7M2PQ"
+                      aria-label="Código del Jam"
                       autoFocus
                       className="h-12 w-full rounded-2xl border border-white/15 bg-black/50 px-4 text-center text-lg font-black tracking-[0.25em] text-white outline-none placeholder:font-semibold placeholder:tracking-normal placeholder:text-sub focus:border-fuchsia-400"
                     />

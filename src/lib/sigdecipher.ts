@@ -209,11 +209,20 @@ export async function decipherCipher(jsUrl: string, signatureCipher: string): Pr
   return url.toString();
 }
 
-/** GET de 1 byte: solo 200/206 cuenta como reproducible. Lanza si no. */
+/** El último byte si el enlace declara su tamaño (`clen`); si no, el primero. */
+function lastByteRange(url: string): string {
+  const size = Number(new URL(url).searchParams.get("clen"));
+  return Number.isSafeInteger(size) && size > 1 ? `bytes=${size - 1}-${size - 1}` : "bytes=0-0";
+}
+
+/**
+ * GET de 1 byte: solo 200/206 cuenta como reproducible. Lanza si no. Se pide el último porque
+ * YouTube entrega a veces enlaces que abren el principio y responden 403 en el resto.
+ */
 export async function verifyAudioUrl(url: string): Promise<void> {
   const res = await fetch(url, {
     method: "GET",
-    headers: { "User-Agent": UA, Range: "bytes=0-0" },
+    headers: { "User-Agent": UA, Range: lastByteRange(url) },
     signal: AbortSignal.timeout(3500),
     redirect: "follow",
   });

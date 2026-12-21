@@ -48,8 +48,9 @@ function toSeconds(txt: string | undefined): number {
   return txt.split(":").reduce((a, n) => a * 60 + parseInt(n, 10), 0);
 }
 
-const MATCHER_VERSION = 10;
+const MATCHER_VERSION = 11;
 const MIN_MATCH_SCORE = 60;
+/** Cambian la grabación: si nadie las pidió, el video se descarta (igual que SongScorer.HARD_VERSION_WORDS). */
 const VERSION_MARKERS = new Set([
   "live", "vivo", "viva", "concierto", "directo", "concert", "tour",
   "acoustic", "acustica", "acustico", "unplugged", "cover", "covers", "karaoke",
@@ -57,6 +58,22 @@ const VERSION_MARKERS = new Set([
   "extended", "edit", "loop", "8d", "tribute", "tributo", "parody", "parodia",
   "japanese", "japan", "jpn", "korean", "korea", "chinese", "mandarin",
   "english", "spanish", "thai", "french", "german", "version", "ver",
+]);
+/**
+ * Restan puntos si aparecen en el título o el canal sin haberse pedido (igual que
+ * SongScorer.VERSION_WORDS). Aquí no van «version» ni los idiomas: en el canal suelen venir
+ * del nombre de un álbum oficial («Deluxe Version»).
+ */
+const PENALIZED_MARKERS = new Set([
+  "live", "vivo", "viva", "concierto", "directo", "concert", "tour",
+  "acoustic", "acustica", "acustico", "unplugged",
+  "cover", "covers", "karaoke", "instrumental", "instrumentales",
+  "slowed", "sped", "speed", "nightcore", "reverb", "boosted",
+  "remix", "remixes", "mashup", "extended", "edit",
+  "dj", "mix", "set",
+  "gameplay", "tutorial", "reaction", "reaccion", "review",
+  "parody", "parodia", "loop", "8d", "asmr", "tribute", "tributo",
+  "lyrics", "lyric", "letra",
 ]);
 
 /** Sinónimos de «en vivo» entre idiomas: piden/entregan la misma variante. */
@@ -121,8 +138,6 @@ const TITLE_NOISE = new Set([
   "mv", "m", "v", "topic", "vevo", "full", "song", "cancion", "remaster", "remastered", "remasterizado",
   "feat", "ft", "featuring", "prod", "by", "the", "el", "la", "los", "las", "a", "y", "and", "x",
   "explicit", "clean", "version", "original", "single", "new", "nuevo", "estreno", "premiere",
-  "reverb", "boosted", "mix", "dj", "set", "remixes", "instrumentales", "gameplay", "tutorial",
-  "reaction", "reaccion", "review", "asmr",
 ]);
 
 /**
@@ -142,7 +157,7 @@ export function extraSongWords(wantedTitle: string, foundTitle: string, wantedWo
   let extra = 0;
   for (const word of best.split(" ").filter(Boolean)) {
     if (word === "feat" || word === "ft" || word === "featuring" || word === "prod") break;
-    if (/^\d+$/.test(word) || TITLE_NOISE.has(word) || VERSION_MARKERS.has(word) || wantedWords.has(word)) continue;
+    if (/^\d+$/.test(word) || TITLE_NOISE.has(word) || PENALIZED_MARKERS.has(word) || wantedWords.has(word)) continue;
     extra++;
   }
   return extra;
@@ -199,16 +214,17 @@ export function scoreYoutubeCandidate(c: YoutubeCandidate, title: string, artist
   const delta = expectedMs > 0 && actualMs > 0 ? Math.abs(actualMs - expectedMs) : -1;
   if (delta >= 0 && delta > Math.max(30_000, expectedMs * 0.30)) return Number.NEGATIVE_INFINITY;
 
-  const matchesWanted = (word: string) =>
-    candidateWords.has(word) ||
-    (LIVE_MARKERS.has(word) && containsAny(candidateWords, LIVE_MARKERS)) ||
-    (ACOUSTIC_MARKERS.has(word) && containsAny(candidateWords, ACOUSTIC_MARKERS));
-  const ratio = (wanted: string[]) => wanted.length === 0
+  const ratio = (wanted: string[], found = candidateWords) => wanted.length === 0
     ? 0
-    : wanted.filter(matchesWanted).length / wanted.length;
+    : wanted.filter((word) =>
+      found.has(word) ||
+      (LIVE_MARKERS.has(word) && containsAny(found, LIVE_MARKERS)) ||
+      (ACOUSTIC_MARKERS.has(word) && containsAny(found, ACOUSTIC_MARKERS))).length / wanted.length;
   const titleCoverage = ratio(wantedTitle);
   // El mínimo se exige sobre el título base: el sufijo de sala/gira es opcional.
-  const coreCoverage = ratio(norm(coreTitle(title)).split(" ").filter(Boolean));
+  // Y se busca solo en el título: el canal trae el álbum, y en un disco homónimo («After Hours»)
+  // cualquier otra de sus canciones («Faith») parecería la pedida.
+  const coreCoverage = ratio(norm(coreTitle(title)).split(" ").filter(Boolean), new Set(titleWords));
   const artistCoverage = ratio(wantedArtist);
   if (coreCoverage < 0.6 || (wantedArtist.length > 0 && artistCoverage < 0.5)) return Number.NEGATIVE_INFINITY;
   // Palabras de más en el nombre de la canción: es OTRA canción del mismo artista.
@@ -223,7 +239,7 @@ export function scoreYoutubeCandidate(c: YoutubeCandidate, title: string, artist
   let points = coreCoverage * 55 + titleCoverage * 10 + artistCoverage * 35;
   const channelWords = new Set(norm(c.byline).split(" ").filter(Boolean));
   if (wantedArtist.length > 0 && wantedArtist.every((word) => channelWords.has(word))) points += 6;
-  const unwantedVersions = [...candidateWords].filter((word) => VERSION_MARKERS.has(word) && !versionWordRequested(word, wantedWords)).length;
+  const unwantedVersions = [...candidateWords].filter((word) => PENALIZED_MARKERS.has(word) && !versionWordRequested(word, wantedWords)).length;
   points -= Math.min(50, unwantedVersions * 20);
   // Números no pedidos en el título del candidato («Tengo Ganas 2.0» cuando se
   // pidió la clásica): es otra grabación, debe quedar debajo de la original.
@@ -946,8 +962,11 @@ export async function radioFor(videoId: string): Promise<Track[]> {
         source: "youtube",
       });
     }
-    if (radioCache.size > 100) radioCache.clear();
-    radioCache.set(videoId, { at: Date.now(), tracks: out });
+    // Una lista vacía suele ser un fallo pasajero de YouTube: no se guarda.
+    if (out.length > 0) {
+      if (radioCache.size > 100) radioCache.clear();
+      radioCache.set(videoId, { at: Date.now(), tracks: out });
+    }
     return out;
   } catch {
     return [];

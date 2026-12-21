@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   removeTrackOffline: vi.fn(async (_key: string) => {}),
   removeTracksFromQueue: vi.fn(async (_keys: readonly string[]) => 0),
   flash: vi.fn(),
+  play: vi.fn(),
   offlineEntries: null as unknown[] | null,
 }));
 
@@ -54,7 +55,7 @@ vi.mock("@/hooks/player", () => ({
     paused: false,
     prefetch: vi.fn(),
     flash: mocks.flash,
-    play: vi.fn(),
+    play: mocks.play,
     removeTracksFromQueue: mocks.removeTracksFromQueue,
   }),
 }));
@@ -111,6 +112,22 @@ describe("Descargas: eliminar una y selección múltiple por pulsación larga", 
   function buttonWith(text: string): HTMLButtonElement | undefined {
     return [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
   }
+
+  it("al buscar, suena la canción que tocas y después las demás descargas", () => {
+    act(() => { root.render(<OfflineView />); });
+    const search = container.querySelector("input[aria-label='Buscar canciones descargadas']") as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "tres");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(rowEls()).toHaveLength(1);
+    mocks.play.mockClear();
+    act(() => { rowEls()[0].dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(mocks.play).toHaveBeenCalledTimes(1);
+    const [queue, index] = mocks.play.mock.calls[0] as [{ key: string }[], number];
+    expect(queue[index].key).toBe("k3");
+    expect(queue.map((track) => track.key)).toEqual(["k1", "k2", "k3"]);
+  });
 
   it("la papelera de cada fila está visible sin hover y abre la confirmación propia", () => {
     act(() => { root.render(<OfflineView />); });

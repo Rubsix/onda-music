@@ -576,7 +576,7 @@ function AlarmCard() {
               </p>
             ) : (
               <>
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca la canción para despertar"
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca la canción para despertar" aria-label="Canción para despertar"
                   className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40" />
                 <ul className="divide-y divide-white/5">
                   {(query.trim().length >= 2 ? results : []).map((item) => (
@@ -592,7 +592,7 @@ function AlarmCard() {
             )}
           </div>
         )}
-        <input value={greeting} onChange={(event) => setGreeting(event.target.value)} maxLength={200} placeholder="Mensaje para Livi (opcional): «Hoy tienes gym»"
+        <input value={greeting} onChange={(event) => setGreeting(event.target.value)} maxLength={200} placeholder="Mensaje para Livi (opcional): «Hoy tienes gym»" aria-label="Mensaje para Livi (opcional)"
           className="w-full rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40" />
         <div className="flex flex-wrap gap-2">
           <Primary onClick={() => void save()} busy={busy} disabled={!valid || inPast}>{info?.enabled ? "Guardar cambios" : "Activar"}</Primary>

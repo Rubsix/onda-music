@@ -8,13 +8,13 @@ const resolver = readFileSync(join(__dirname, "..", "android/app/src/main/java/a
 
 describe("recuperación de reproducción nativa", () => {
   it("rehace una sola vez la resolución de una pista que falla antes de producir audio", () => {
-    expect(source).toContain("(expired || startupPending) && !notFound && !blocked && item != null && !item.mediaId.equals(retriedKey)");
+    expect(source).toContain("(expired || startupPending) && !notFound && !ageRestricted && !blocked && item != null && !item.mediaId.equals(retriedKey)");
     // YouTube rechazando la red no se reintenta (no cambia en segundos): salta a una canción guardada.
     expect(source).toContain("boolean blocked = SongResolver.isProviderBlocked(error);");
     expect(source).toContain("if (blocked && skipToSavedSong(item == null ? null : item.mediaId)) return;");
     // Una canción que no está en YouTube no repite la búsqueda: se salta a la siguiente.
     expect(source).toContain("boolean notFound = AudioFailure.isNotFound(error);");
-    expect(source).toContain("labAlarmSkipFailed(notFound, item == null ? null : item.mediaId)");
+    expect(source).toContain("labAlarmSkipFailed(notFound, ageRestricted, item == null ? null : item.mediaId)");
     expect(source).toContain("resolver.forget(item.mediaId)");
     expect(source).toContain("retriedKey = item.mediaId");
     expect(source).toContain("player.prepare();");
@@ -68,5 +68,18 @@ describe("recuperación de reproducción nativa", () => {
     expect(source).toContain("secondary.setMediaItems(preloadItems, next, 0)");
     const finish = source.slice(source.indexOf("private void finishCrossfade()"), source.indexOf("void cancelCrossfade()"));
     expect(finish).not.toContain("addMediaItems");
+  });
+
+  it("si la canción vieja termina antes de tiempo, completa el fundido en vez de reiniciar la entrante", () => {
+    const transition = source.slice(source.indexOf("public void onMediaItemTransition"), source.indexOf("public void onPlaybackStateChanged"));
+    const finishEarly = transition.indexOf("finishCrossfade();");
+    expect(transition).toContain("crossfading && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO");
+    expect(transition).toContain("result.getCurrentMediaItemIndex() == preloadIndex");
+    expect(finishEarly).toBeGreaterThan(-1);
+    expect(finishEarly).toBeLessThan(transition.indexOf("cancelCrossfade();"));
+    expect(source).toContain("fadeDurationMs = Math.max(1, remaining - CROSSFADE_END_MARGIN_MS)");
+    const finish = source.slice(source.indexOf("private void finishCrossfade()"), source.indexOf("void cancelCrossfade()"));
+    expect(finish).toContain("rememberAutoRecent();");
+    expect(finish).toContain("updateMediaButtonPreferences();");
   });
 });

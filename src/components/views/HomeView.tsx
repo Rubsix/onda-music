@@ -385,6 +385,7 @@ export default function HomeView({
                 setLinkErr(false);
               }}
               placeholder="Pega cualquier link de playlist, álbum o artista de Spotify…"
+              aria-label="Enlace de Spotify"
               className="w-full bg-transparent text-xs text-white outline-none placeholder:text-sub"
             />
           </div>

@@ -91,6 +91,12 @@ public class ExtractorDownloaderTest {
         assertNull(ExtractorDownloader.visitorKey("https://evil.example/youtubei/v1/visitor_id", body));
         assertNull(ExtractorDownloader.visitorKey("https://www.youtube.com/youtubei/v1/visitor_id", new byte[0]));
     }
+    @Test public void anAgeRestrictedVideoDoesNotDiscardTheIdentity() {
+        assertFalse(ExtractorDownloader.rejectsVisitor("{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"Inicia sesión y confirma tu edad\"}}"));
+        assertTrue(ExtractorDownloader.rejectsVisitor("{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\",\"reason\":\"Inicia sesión para confirmar que no eres un bot\"}}"));
+        assertTrue(ExtractorDownloader.rejectsVisitor("{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\"}}"));
+        assertFalse(ExtractorDownloader.rejectsVisitor("{\"playabilityStatus\":{\"status\":\"OK\"}}"));
+    }
     @Test public void anIdentityThatYoutubeRejectsIsNotReused() throws Exception {
         ExtractorDownloader.forgetVisitors();
         int[] opened = {0};

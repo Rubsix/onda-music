@@ -14,6 +14,7 @@ import { useUnreadArtistNotificationCount } from "@/lib/artist-notification-stat
 import { getTasteScopeId } from "@/lib/taste-profile";
 import { getLocalPlaylistById, restorePlaylist, useLocalPlaylists, useTrash, type CustomPlaylist } from "@/hooks/useLocalPlaylists";
 import { isYouTubeOnlyTrack } from "@/lib/youtube-search";
+import { useDismiss } from "@/hooks/useDismiss";
 import { toast } from "@/lib/toast";
 import {
   pickImage,
@@ -170,6 +171,7 @@ function LocalPlaylistMenu({ pl, title, libId, folderId, x, y, onClose }: { pl?:
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-label="Nombre nuevo"
             className="h-8 w-full rounded-md border border-white/20 bg-black/60 px-2 text-xs text-white outline-none focus:border-green"
           />
           <div className="flex gap-1.5">
@@ -358,6 +360,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useDismiss(createOpen, () => setCreateOpen(false), 96);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [createCollaborative, setCreateCollaborative] = useState(false);
   const cs = useClientSession();
@@ -995,7 +998,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
       <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="presentation">
         <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute inset-0 cursor-default" />
         <section role="dialog" aria-modal="true" aria-labelledby="create-playlist-title" className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#171a18] p-5 shadow-2xl sm:p-6">
-          <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+          <button type="button" aria-label="Cerrar" onClick={() => setCreateOpen(false)} className="tap absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-green-hi">Nueva colección</p>
           <h2 id="create-playlist-title" className="mt-1 text-2xl font-black">Crear playlist</h2>
           <label className="mt-5 block text-xs font-bold text-white/75" htmlFor="new-playlist-name">Nombre</label>

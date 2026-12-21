@@ -41,7 +41,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://www.youtube.com" />
         <link rel="preconnect" href="https://i.ytimg.com" />
       </head>
-      <body className="bg-base font-sans text-text antialiased">
+      <body className="bg-canvas font-sans text-text antialiased">
         <SwRegister />
         {children}
       </body>

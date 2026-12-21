@@ -8,7 +8,7 @@ import BootSplash from "@/components/BootSplash";
 // La app completa solo se descarga tras el login (code-splitting).
 const MusicApp = dynamic(() => import("@/components/MusicApp"), {
   loading: () => (
-    <div className="grid min-h-dvh place-items-center bg-base">
+    <div className="grid min-h-dvh place-items-center bg-canvas">
       <div className="flex flex-col items-center gap-4">
         <SpotifyLogo className="h-12 w-12 animate-pulse text-green" />
         <p className="text-sm text-sub">Cargando tu música…</p>

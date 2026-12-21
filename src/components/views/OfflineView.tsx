@@ -160,6 +160,12 @@ export default function OfflineView() {
     player.play(sourceTracks, index, contextId);
   };
   const playIdx = (index: number) => playEntries(pageEntries, index, selectedGroup ? `offline-collection:${selectedGroup.playlist.id}` : "offline");
+  // Con una búsqueda, la fila tocada se ubica en la lista completa: suena esa
+  // canción y después siguen las demás descargas en su orden.
+  const playVisible = (index: number) => {
+    const entry = visibleEntries[index];
+    if (entry) playIdx(Math.max(0, pageEntries.indexOf(entry)));
+  };
   // Lo que se borra de Descargas tampoco sigue en la cola: se quita antes de
   // borrar el archivo, así la que sonaba pasa a la siguiente sin cortarse a medias.
   const removeAll = async () => {
@@ -550,7 +556,7 @@ export default function OfflineView() {
       )}
       {tracks.length > 0 && <TrackTable
         tracks={tracks}
-        onPlayRow={playIdx}
+        onPlayRow={playVisible}
         removeLabel={selectedGroup && !selectedIsVirtual ? `Quitar ${selectedIsAlbum ? "del álbum" : "de la playlist"} (conservar archivo)` : "Eliminar archivo descargado"}
         onRemoveTrack={(track) => selectedGroup && !selectedIsVirtual ? removeFromPlaylist(track) : setConfirmDelete({ kind: "track", key: track.key, title: track.title })}
         exposeRemove

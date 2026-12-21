@@ -3,6 +3,7 @@
 import { Download, Loader2, Share2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useState } from "react";
+import { useDismiss } from "@/hooks/useDismiss";
 import type { Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 
@@ -112,6 +113,7 @@ export default function ShareTrackCard({ track }: { track: Track }) {
   const [phrase, setPhrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  useDismiss(open, () => setOpen(false), 92);
 
   const share = async () => {
     setBusy(true);
@@ -159,7 +161,7 @@ export default function ShareTrackCard({ track }: { track: Track }) {
           <section role="dialog" aria-modal="true" aria-labelledby="share-track-heading" className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-green-hi">Tarjeta musical</p><h2 id="share-track-heading" className="mt-1 text-lg font-extrabold">Comparte esta canción</h2></div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar tarjeta" className="grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar tarjeta" className="tap relative grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-black/20 p-3">
               <Cover src={track.image} alt="" className="h-14 w-14 shrink-0" rounded="rounded-xl" />

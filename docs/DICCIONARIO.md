@@ -1,0 +1,160 @@
+# Diccionario de métodos
+
+Los métodos que más conviene conocer antes de tocar ONDA, por tema. No es una lista completa. Se citan por nombre y archivo, sin número de línea, para que no caduque: búscalos con `git grep -n nombre`.
+
+## Reproductor: contrato común
+
+`src/hooks/player-context.ts`
+
+| Método | Qué hace |
+|---|---|
+| `usePlayer()` | Estado y controles. Vuelve a renderizar cerca de una vez por segundo. |
+| `usePlayerControls()` | Lo mismo sin la posición. Es la opción normal para pantallas. |
+| `usePlayerClock(ms)` | Posición fluida; solo renderiza el componente que lo usa. |
+| `play(tracks, index, contextId)` | Sustituye la cola y reproduce. |
+| `syncQueue(tracks, index, contextId)` | Cambia la cola sin reiniciar lo que suena. |
+| `removeTracksFromQueue(keys)` | Quita canciones; su promesa se cumple cuando el reproductor ya las soltó y se puede borrar el archivo. |
+| `setPlaybackPaused(paused)` | Fija la pausa sin alternarla. Es la que usa Jam. |
+| `setShuffleMode(mode, …)` | Cambia el modo y reordena la cola. |
+| `setTransientGain(gain)` | Baja el volumen un momento, por ejemplo cuando habla Livi, sin cambiar el del usuario. |
+
+## Reproductor web
+
+`src/hooks/player.tsx` (internos salvo los que exporta)
+
+| Método | Qué hace |
+|---|---|
+| `resolveVideo(track, retry, exclude)` | Devuelve el video de una canción: memoria, `localStorage` o servidor. |
+| `primeVideoIds(tracks, limit)` | Adelanta esa búsqueda para una lista, tres a la vez. |
+| `ensureStream(videoId)` | Enlace de audio directo, con caché de 4 horas y memoria de fallos de 5 minutos. |
+| `raceStream(videoId)` | Compite entre servidor y Piped; gana el primer enlace. |
+| `makeAudioShim(audio)` | Da a `<audio>` la misma interfaz que el iframe de YouTube. |
+| `loadTrack(track)` | Carga una canción, vigila si se atasca y cancela la carga anterior. |
+| `step(dir, auto)` | Avanza o retrocede y decide qué hacer al final de la cola. |
+| `runCrossfade` / `completeFadeNow` | Ejecuta el fundido o lo termina de inmediato. |
+| `playInGesture()` | Recarga dentro del toque del usuario cuando el navegador bloqueó el inicio. |
+| `lastStreamDiag()` | Resume la última carrera de enlaces; útil para depurar. |
+
+## Contexto, cola y modos
+
+| Método | Archivo | Qué hace |
+|---|---|---|
+| `getQueueEndPolicy(contextId)` | `playback-context.ts` | Qué pasa al acabar la cola: radio, continuación, fin o autoplay. |
+| `isUntrackedPlaybackContext(contextId)` | `playback-context.ts` | Indica si la escucha no debe contar. Incluye la sesión privada. |
+| `capturePlaybackCursor` / `isPlaybackCursorCurrent` | `playback-context.ts` | Evitan que una respuesta tardía cambie una selección nueva. |
+| `resolveModeBase(base, queue, seed)` | `shuffle-modes.ts` | Recupera la lista original antes de aplicar otro modo. |
+| `perceivedShuffle(tracks, …)` | `shuffle-modes.ts` | Aleatorio que evita repetir artista o álbum seguidos. |
+| `trueShuffle(tracks)` | `shuffle-modes.ts` | Aleatorio puro, sin ese criterio. |
+| `buildSmartShuffleQueue(…)` | `shuffle-modes.ts` | Intercala una recomendación por cada dos canciones. |
+| `organizeByThemes(tracks)` | `shuffle-modes.ts` | Agrupa la lista por temáticas. |
+| `registerModeSource` / `resolveModeSource` | `mode-sources.ts` | Guardan o reconstruyen la lista original de un contexto. |
+| `songIdentity(track)` | `radio-sources.ts` | Reconoce la misma canción aunque venga de otra fuente. |
+
+Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
+
+## Servidor y sesión
+
+| Método | Archivo | Qué hace |
+|---|---|---|
+| `apiFetch(path, init)` | `backend.ts` | Llama a la API en web y Android. Úsalo en lugar de `fetch`. |
+| `sp(path)` | `api.ts` | Petición a Spotify a través del servidor. |
+| `spAll` / `spAllFast` / `spAllFastStreaming` | `api.ts` | Listas paginadas: en serie, en paralelo o entregando por partes. |
+| `useSpAllFast(…)` | `use-sp-fast.ts` | Versión en hook, con caché y actualización. |
+| `getClientSession` / `setClientSession` | `session-client.ts` | Leen y guardan la sesión. En Android, los secretos van a Keystore. |
+| `hasSameOrigin(request)` | `request-security.ts` | Rechaza cambios que vengan de otra web. |
+| `isTrustedNativeRequest(request)` | `request-security.ts` | Reconoce a la app; solo entonces se aceptan credenciales en cabeceras. |
+| `withCors` / `applyCorsHeaders` | `cors.ts` | Aplican CORS sin abrirlo a todos. |
+| `checkRateLimit(…)` | `rate-limit.ts` | Límite de peticiones con Redis o, sin él, por proceso. |
+
+## Spotify
+
+| Método | Archivo | Qué hace |
+|---|---|---|
+| `resolveSpotuiSession(headers)` | `spotui-engine.ts` | Obtiene la sesión desde cookies o cabeceras de la app. |
+| `fetchWebPlayerToken(spDc, spKey)` | `spotui-engine.ts` | Cambia la cookie por un token temporal. |
+| `gqlQuery(…)` | `spotui-engine.ts` | Consulta GraphQL; prueba hashes anteriores si el actual falla. |
+| `parseGqlTrack(data)` | `spotui-engine.ts` | Convierte una canción de GraphQL al formato interno. |
+| `spotuiSearch`, `spotuiGetPlaylistItems`, `spotuiGetTrackRadio`, `spotuiGetLyrics` | `spotui-engine.ts` | Búsqueda, playlist, radio y letras. |
+| `createSpotifyPlaylist` / `replaceSpotifyPlaylistItems` | `spotify-writes.ts` | Crean una playlist o reemplazan todo su contenido. |
+| `toTrack(spTrack)` | `types.ts` | Convierte al tipo `Track` que usa toda la app. |
+
+## YouTube en el servidor
+
+`youtube-server.ts`
+
+| Método | Qué hace |
+|---|---|
+| `resolveVideo(…)` | Encuentra el video que mejor coincide con una canción. |
+| `scoreYoutubeCandidate(…)` | Puntúa un candidato por título, artista, duración, álbum y versión. Equivale a `SongScorer.java`; `scorer-parity.test.ts` falla si sus listas de palabras dejan de coincidir. |
+| `albumVariant(album)` | Detecta si el álbum es en vivo o acústico. |
+| `searchYouTubeTracks` / `searchYouTubeVideos` | Búsqueda de canciones y de videos. |
+| `AudioLinkCache` / `shareableUntil(url, now)` | En `audio-link-cache.ts`: guardan los enlaces de audio solo mientras les quede vida suficiente. |
+| `radioFor` / `videoRadioFor` | Radio musical y radio de videos parecidos. |
+
+## Android
+
+| Método | Clase | Qué hace |
+|---|---|---|
+| `setQueue(…)` | `OndaPlaybackService` | Sustituye la cola y prepara Media3. |
+| `updateQueue(…)` | `OndaPlaybackService` | Cambia la cola y conserva la canción activa y su búfer. |
+| `control(action, value)` | `OndaPlaybackService` | Play, pausa, salto, volumen, repetición, temporizador y más. |
+| `warmNext()` | `OndaPlaybackService` | Prepara las cuatro siguientes. |
+| `maybeRadio()` | `OndaPlaybackService` | Añade recomendaciones cerca del final. |
+| `snapshot(includeQueue)` | `OndaPlaybackService` | Estado que recibe la interfaz. |
+| `restoreQueue()` / `save(…)` | `OndaPlaybackService` | Recuperan y guardan la sesión; siempre vuelve en pausa. |
+| `mixTick()` / `crossfadeTick()` | `OndaPlaybackService` | Avanzan la transición del mezclador o el fundido. |
+| `finishCrossfade()` | `OndaPlaybackService` | Cambia de deck al acabar el fundido. También se llama si el deck viejo salta solo a la canción entrante; cancelar ahí la reiniciaba desde 0. |
+| `prefetch` / `prefetchMatch` / `prefetchVisible` | `SongResolver` | Adelantan el enlace o solo la coincidencia. |
+| `forgetAllSources()` | `SongResolver` | Descarta los enlaces al cambiar de red. |
+| `DownloadWorker` | clase | Descarga con reintentos y guarda archivo e índice juntos. |
+| `DownloadStore.completedFile(…)` | `DownloadStore` | Archivo descargado de una canción, si existe. |
+| `SecureSessionStore` | clase | Cifra la sesión con Android Keystore. |
+| `RequestBudget` | clase | Frena las peticiones para que YouTube no bloquee la red. |
+| `withWorkingIdentity(…)` | `YoutubeExtractor` | Comprueba una vez cada identidad de YouTube y la cambia si sus enlaces se cortan. Tras dos respuestas dudosas deja de preguntar, para no frenar cada arranque. En el servidor, `visitorDataFor` (`innertube-visitor.ts`). |
+| `refusal` | `YoutubeExtractor` | Traduce una respuesta distinta de `OK`: edad, bloqueo de la red o canción sin audio. |
+| `isAgeRestricted` | `AudioFailure` | Indica si el fallo es por restricción de edad. Es definitivo, pero solo para ese video. |
+| `AndroidUpdateManager` | clase | Descarga y verifica una actualización. |
+
+El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `OndaPlugin.java`. `isAndroid()` indica si se está dentro de la app.
+
+## Datos del usuario
+
+| Método | Archivo | Qué hace |
+|---|---|---|
+| `useLikes(…)` / `setTracksLiked(…)` | `src/hooks/useLikes.ts` | Me gusta con respuesta inmediata y envío a Spotify. |
+| `getLocalLikedEntries()` | `src/hooks/useLikes.ts` | Me gusta guardados en este dispositivo. |
+| `useLocalPlaylists()` | `src/hooks/useLocalPlaylists.ts` | Playlists locales, con papelera. |
+| `recordListeningTrack(…)` | `listening-history.ts` | Registra una escucha sin duplicarla. |
+| `recordTrackPlay` / `recordEarlySkip` | `taste-profile.ts` | Ajustan el perfil de gustos. |
+| `getTasteSnapshot()` | `taste-profile.ts` | Artistas y canciones favoritos del momento. |
+| `syncMusicCloudNow()` | `music-cloud-sync.ts` | Envía el estado local, recibe el combinado y lo aplica. |
+| `mergeMusicSyncStates(…)` | `music-sync-contract.ts` | Combina dos estados. Un dato nuevo sincronizado empieza aquí. |
+| `fitMusicSyncState(state)` | `music-sync-contract.ts` | Recorta la copia para que quepa en un envío: deja lo más reciente y avisa con `trimmed`. |
+| `queueDownloads(…)` / `removeTrackOffline(…)` | `downloads.ts`, `offline.ts` | Encolan o borran descargas. |
+
+## DJ Livi, Jam y buzón
+
+| Método | Archivo | Qué hace |
+|---|---|---|
+| `parseDjRequest(texto)` | `dj-nlu.ts` | Convierte una petición en intención, artistas, cantidad y duración. |
+| `applyRefinement(…)` | `dj-refine.ts` | Ajusta una selección ya hecha. |
+| `synthesizeLiviSpeech(…)` | `dj-tts.ts` | Genera la voz en el servidor. |
+| `speakLiviSpanish(…)` | `src/components/DjLivi.tsx` | Habla con la mejor voz disponible y baja la música. |
+| `createJamSession` / `joinJam` / `heartbeatJam` | `jam-store.ts` | Crean un Jam, entran y publican el estado del anfitrión. |
+| `mutateStoredJam(…)` | `jam-persistence.ts` | Cambia un Jam guardado dentro de una transacción. |
+| `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición. |
+| `createMail` / `openMail` / `revokeMail` | `mail-store.ts` | Crean, abren y anulan una dedicatoria. |
+
+## Interfaz
+
+| Elemento | Archivo | Qué hace |
+|---|---|---|
+| `MusicApp` | `src/components/MusicApp.tsx` | Navegación, diálogos y procesos de fondo. |
+| `TrackTable`, `DetailHeader`, `Cover`, `HeartBtn` | `src/components/ui.tsx` | Piezas comunes de las pantallas. |
+| `useAndroidBack(…)` | `src/hooks/useAndroidBack.ts` | Permite que un panel responda al botón Atrás. |
+| `useDismiss(…)` | `src/hooks/useDismiss.ts` | Cierra una ventana con Atrás y con Escape. Es lo que debe usar una ventana nueva. |
+| `tap` | `globals.css` | Utilidad CSS: amplía a 44 px la zona táctil de un botón pequeño sin cambiar cómo se ve. Necesita `relative` o `absolute`. |
+| `bg-canvas` / `--color-canvas` | `globals.css` | Fondo de la app. Un color del tema no puede llamarse como un tamaño de letra (`base`, `sm`, `lg`…): Tailwind convertiría `text-base` en ese color. |
+| `tracksRequireLocalOnlyPlaylist(…)` | `playlist-sources.ts` | Indica si una lista debe crearse solo en ONDA porque lleva canciones que no están en Spotify. Toda llamada a `createPlaylist` con canciones de YouTube lo usa. |
+| `toast(…)` | `toast.ts` | Aviso breve. |
+| `useLabEnabled()` | `lab/flags.ts` | Indica si el Laboratorio está disponible. |

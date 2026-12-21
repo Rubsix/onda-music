@@ -17,6 +17,7 @@ import { apiFetch } from "@/lib/backend";
 import { aiPlaylistName, AI_PLAYLIST_IDEAS, cleanAiTracks } from "@/lib/ai-playlist";
 import { getYouTubeMode } from "@/lib/youtube-mode";
 import { toast } from "@/lib/toast";
+import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 import { artistLine, type Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 
@@ -61,7 +62,7 @@ export default function AiPlaylistSheet({ onClose, onCreated }: { onClose: () =>
     if (!result || saving) return;
     setSaving(true);
     try {
-      const id = await createPlaylist(name.trim() || result.title, `Creada con IA: «${result.prompt}»`);
+      const id = await createPlaylist(name.trim() || result.title, `Creada con IA: «${result.prompt}»`, null, { localOnly: tracksRequireLocalOnlyPlaylist(result.tracks) });
       await addTracksToPlaylist(id, result.tracks);
       toast(`Playlist «${name.trim() || result.title}» creada`);
       onCreated(id);
@@ -74,7 +75,7 @@ export default function AiPlaylistSheet({ onClose, onCreated }: { onClose: () =>
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[115] flex flex-col bg-base text-text" role="dialog" aria-label="Playlist con IA">
+    <div className="fixed inset-0 z-[115] flex flex-col bg-canvas text-text" role="dialog" aria-label="Playlist con IA">
       <header className="flex items-center gap-3 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 hover:bg-white/10">
           <X className="h-6 w-6" />

@@ -3,6 +3,7 @@
 import { Loader2, Mic, Music2, Radio, RotateCcw, Square, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch } from "@/lib/backend";
 
 const MAX_RECORDING_MS = 10_000;
@@ -92,6 +93,7 @@ export default function AudioSearchButton({
     setOpen(false);
   }, [clearTimers, releaseStream]);
 
+  useAndroidBack(open, () => { close(); return true; }, 95);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -291,7 +293,7 @@ export default function AudioSearchButton({
               type="button"
               onClick={close}
               aria-label="Cerrar"
-              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+              className="tap absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>

@@ -3,6 +3,7 @@
 import { Check, Copy, Eye, ExternalLink, History, Loader2, Mail, MailOpen, RefreshCw, Send, Share2, ShieldCheck, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { toast } from "@/lib/toast";
 import { forgetMailHistoryItem, readMailHistory, type MailHistoryItem } from "@/lib/mail-history";
 import { MAIL_TTL_MS } from "@/lib/mail-repo";
@@ -86,6 +87,7 @@ function MailHistoryModal() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  useAndroidBack(true, () => { closeMailHistory(); return true; }, 85);
 
   useEffect(() => {
     let active = true;
@@ -218,7 +220,7 @@ function MailHistoryModal() {
             type="button"
             onClick={closeMailHistory}
             aria-label="Cerrar"
-            className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub transition-colors hover:bg-white/10 hover:text-white"
+            className="tap absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-sub transition-colors hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>

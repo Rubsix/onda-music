@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
    Ordenar · Seleccionar y chips de modos debajo) y las filas de canciones
    abren el menú con su botón «⋮». */
 
-const liked = readFileSync("src/components/views/LikedView.tsx", "utf8");
+// En Windows, git puede dejar los archivos con CRLF: se normaliza para comparar varias líneas.
+const liked = readFileSync("src/components/views/LikedView.tsx", "utf8").replace(/\r\n/g, "\n");
 const ui = readFileSync("src/components/ui.tsx", "utf8");
 
 describe("Tus me gusta estilo Spotify", () => {

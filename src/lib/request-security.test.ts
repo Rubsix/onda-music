@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { hasSameOrigin } from "@/lib/request-security";
 
 function request(origin?: string, appOrigin = "https://onda.example") {
@@ -24,6 +24,15 @@ describe("validación de origen", () => {
   it("rechaza un origen del shell sin la marca nativa", () => {
     const headers = new Headers({ origin: "https://onda.local" });
     expect(hasSameOrigin({ headers, nextUrl: { origin: "https://onda.example" } })).toBe(false);
+  });
+
+  it("usa la misma lista de orígenes de la app que CORS", () => {
+    const native = (origin: string) => new Headers({ origin, "x-onda-native": "1" });
+    const accepted = (origin: string) => hasSameOrigin({ headers: native(origin), nextUrl: { origin: "https://onda.example" } });
+    expect(accepted("http://localhost")).toBe(false);
+    vi.stubEnv("ONDA_NATIVE_ORIGINS", "capacitor://localhost");
+    expect(accepted("capacitor://localhost")).toBe(true);
+    vi.unstubAllEnvs();
   });
 
   it("rechaza Origin ausente o mal formado en operaciones mutables", () => {

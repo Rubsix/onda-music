@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const workflow = readFileSync(".github/workflows/android.yml", "utf8");
+// En Windows, git puede dejar los archivos con CRLF: se normaliza para comparar varias líneas.
+const workflow = readFileSync(".github/workflows/android.yml", "utf8").replace(/\r\n/g, "\n");
 
 describe("[apk-test] publica solo ONDA Test", () => {
   it("la Release de pruebas no lleva el manifiesto ni el APK de la app oficial", () => {

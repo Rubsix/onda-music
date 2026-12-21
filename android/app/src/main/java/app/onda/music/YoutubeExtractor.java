@@ -31,7 +31,43 @@ final class YoutubeExtractor {
     }
     static List<SongResolver.Source> audio(String id) throws IOException { return audioInternal(id, null); }
     static List<SongResolver.Source> audio(String id, String requestedQuality) throws IOException { return audioInternal(id, DownloadQuality.normalize(requestedQuality)); }
+    interface Extraction { List<SongResolver.Source> run() throws IOException; }
+    interface CutCheck { Boolean cutsOff(SongResolver.Source source); }
+    /** Identidades que se prueban por intento. */
+    static final int IDENTITIES_PER_TRY = 3;
+    /**
+     * Sin respuesta clara (red lenta, código raro) la comprobación se repetía en cada canción y
+     * sumaba hasta su tiempo máximo al arranque de todas. Tras estas veces la identidad se da por buena.
+     */
+    static final int UNCLEAR_CHECKS = 2;
+    /** Si YouTube cortara todas, cambiar sin parar sería justo lo que hace que bloquee la red. */
+    static RequestBudget identityChanges = new RequestBudget(4, 20);
+    /**
+     * Medido el 19 y 20-dic-2026: YouTube asigna a algunas identidades anónimas enlaces que se cortan
+     * (403 tras el principio), sea cual sea la canción. Como la identidad se guarda una hora, una mala
+     * dejaba sin sonar todo lo que se tocara en esa hora. Cada identidad nueva se comprueba una vez.
+     */
+    static List<SongResolver.Source> withWorkingIdentity(Extraction extraction, CutCheck check) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            List<SongResolver.Source> sources = extraction.run();
+            ExtractorDownloader.CachedVisitor identity = ExtractorDownloader.audioIdentity();
+            if (identity == null || identity.proven) return sources;
+            Boolean cutsOff = check.cutsOff(sources.get(0));
+            if (cutsOff == null) { // sin respuesta clara no se acusa a la identidad
+                if (identity.unclear.incrementAndGet() >= UNCLEAR_CHECKS) identity.proven = true;
+                return sources;
+            }
+            if (!cutsOff) { identity.proven = true; return sources; }
+            if (!identityChanges.tryTake(System.currentTimeMillis())) throw AudioFailure.http(403, "probe");
+            SongResolver.diag("YouTube corta los enlaces de esta identidad: se pide otra");
+            ExtractorDownloader.discard(identity);
+            if (attempt >= IDENTITIES_PER_TRY) throw AudioFailure.http(403, "probe");
+        }
+    }
     private static List<SongResolver.Source> audioInternal(String id, String quality) throws IOException {
+        return withWorkingIdentity(() -> audioOnce(id, quality), AudioHttp::cutsOff);
+    }
+    private static List<SongResolver.Source> audioOnce(String id, String quality) throws IOException {
         initialize();
         try {
             StreamExtractor extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id);
@@ -68,6 +104,9 @@ final class YoutubeExtractor {
      * Si no sirve, la carrera de SongResolver sigue con el extractor completo.
      */
     static List<SongResolver.Source> quickAudio(String id) throws IOException {
+        return withWorkingIdentity(() -> quickAudioOnce(id), AudioHttp::cutsOff);
+    }
+    private static List<SongResolver.Source> quickAudioOnce(String id) throws IOException {
         initialize();
         try {
             String cpn = YoutubeParsingHelper.generateContentPlaybackNonce();
@@ -75,11 +114,12 @@ final class YoutubeExtractor {
             JsonObject status = response.getObject("playabilityStatus");
             String playability = status.getString("status", "");
             if (!"OK".equals(playability)) {
-                SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + status.getString("reason", "") + ")");
+                String reason = status.getString("reason", "");
+                SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + reason + ")");
+                AudioFailure failure = refusal(playability, reason);
                 // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
-                ExtractorDownloader.forgetVisitors();
-                if ("LOGIN_REQUIRED".equals(playability)) throw AudioFailure.providerBlocked("extract");
-                throw new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
+                if (!AudioFailure.isAgeRestricted(failure)) ExtractorDownloader.forgetVisitors();
+                throw failure;
             }
             List<SongResolver.Source> candidates = quickCandidates(id, response, cpn,
                     url -> YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, url));
@@ -87,6 +127,14 @@ final class YoutubeExtractor {
             return candidates;
         } catch (IOException error) { throw error; }
         catch (Exception error) { throw AudioFailure.from(error, "extract"); }
+    }
+    /** Qué significa una respuesta distinta de OK: límite del video, rechazo de la red o ruta sin audio. */
+    static AudioFailure refusal(String playability, String reason) {
+        if ("LOGIN_REQUIRED".equals(playability)) {
+            if (AudioFailure.isAgeCheck(reason)) return AudioFailure.ageRestricted("extract");
+            if (reason == null || reason.isEmpty() || AudioFailure.isBotCheck(reason)) return AudioFailure.providerBlocked("extract");
+        }
+        return new AudioFailure("extract", "AUDIO_UNAVAILABLE", "La ruta rápida no ofrece audio para esta canción.");
     }
     interface UrlFixer { String fix(String url) throws Exception; }
     /** Audio directo (sin cifrado ni DRM), pista original, mp4 primero y luego mayor bitrate; hasta 4. */

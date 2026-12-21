@@ -28,13 +28,29 @@ final class ExtractorDownloader extends Downloader {
      */
     static final long VISITOR_TTL_MS = 60L * 60_000L;
     private static final java.util.concurrent.ConcurrentHashMap<String, CachedVisitor> visitors = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final class CachedVisitor {
+    static final class CachedVisitor {
         final Response response; final long expiresAt;
+        /** Ya se comprobó que sus enlaces bajan enteros. */
+        volatile boolean proven;
+        /** Comprobaciones sin respuesta clara: tras {@link YoutubeExtractor#UNCLEAR_CHECKS} se deja de preguntar. */
+        final java.util.concurrent.atomic.AtomicInteger unclear = new java.util.concurrent.atomic.AtomicInteger();
         CachedVisitor(Response response, long expiresAt) { this.response = response; this.expiresAt = expiresAt; }
     }
     static void forgetVisitors() { visitors.clear(); }
+    /** Identidad en uso para pedir el audio (cliente VISIONOS), o null si no hay ninguna vigente. */
+    static CachedVisitor audioIdentity() {
+        for (Map.Entry<String, CachedVisitor> entry : visitors.entrySet())
+            if (entry.getKey().startsWith("VISIONOS|") && entry.getValue().expiresAt > System.currentTimeMillis()) return entry.getValue();
+        return null;
+    }
+    /** Suelta solo esa identidad: otra ruta pudo haber guardado ya una nueva. */
+    static void discard(CachedVisitor identity) { visitors.values().remove(identity); }
+    private static final java.util.regex.Pattern REASON = java.util.regex.Pattern.compile("\"reason\"\\s*:\\s*\"([^\"]*)\"");
+    /** Un video con restricción de edad también responde LOGIN_REQUIRED, pero la identidad sigue sirviendo. */
     static boolean rejectsVisitor(String body) {
-        return body != null && body.contains("\"playabilityStatus\"") && body.contains("\"LOGIN_REQUIRED\"");
+        if (body == null || !body.contains("\"playabilityStatus\"") || !body.contains("\"LOGIN_REQUIRED\"")) return false;
+        java.util.regex.Matcher reason = REASON.matcher(body);
+        return !reason.find() || !AudioFailure.isAgeCheck(reason.group(1));
     }
     /** Clave de caché para una petición «visitor_id» (cliente + versión), o null si no lo es. */
     static String visitorKey(String url, byte[] body) {

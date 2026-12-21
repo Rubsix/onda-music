@@ -47,6 +47,26 @@ public class YoutubeExtractorTest {
         assertEquals("newpipe-quick", sources.get(0).provider);
         assertEquals("https://rr1.googlevideo.com/a251?n=fixed&cpn=CPN123", sources.get(1).url);
     }
+    @Test public void anAgeRestrictedSongIsNotReportedAsABlockedNetwork() {
+        // Respuestas reales de YouTube (19-dic-2026): el mismo estado por dos motivos distintos.
+        assertEquals("AUDIO_AGE_RESTRICTED", YoutubeExtractor.refusal("LOGIN_REQUIRED", "Inicia sesión y confirma tu edad").code);
+        assertEquals("AUDIO_AGE_RESTRICTED", YoutubeExtractor.refusal("LOGIN_REQUIRED", "Este vídeo puede ser inadecuado para algunos usuarios.").code);
+        assertEquals("AUDIO_PROVIDER_BLOCKED", YoutubeExtractor.refusal("LOGIN_REQUIRED", "Inicia sesión para confirmar que no eres un bot").code);
+        assertEquals("AUDIO_PROVIDER_BLOCKED", YoutubeExtractor.refusal("LOGIN_REQUIRED", "Sign in to confirm you’re not a bot").code);
+        assertEquals("sin motivo se mantiene la lectura prudente", "AUDIO_PROVIDER_BLOCKED", YoutubeExtractor.refusal("LOGIN_REQUIRED", "").code);
+        assertEquals("AUDIO_UNAVAILABLE", YoutubeExtractor.refusal("UNPLAYABLE", "No disponible").code);
+    }
+    @Test public void newPipeNoticesInSpanishAreUnderstood() {
+        assertEquals("AUDIO_AGE_RESTRICTED", AudioFailure.from(new Exception("Got error LOGIN_REQUIRED: \"Inicia sesión y confirma tu edad\""), "extract").code);
+        assertEquals("AUDIO_PROVIDER_BLOCKED", AudioFailure.from(new Exception("Got error LOGIN_REQUIRED: \"Inicia sesión para confirmar que no eres un bot\""), "extract").code);
+    }
+    @Test public void anAgeRestrictionIsDefinitiveButDoesNotBlockTheProvider() {
+        Exception wrapped = new java.io.IOException("Media3", AudioFailure.ageRestricted("extract"));
+        assertTrue(AudioFailure.isAgeRestricted(wrapped));
+        assertTrue(DefinitiveFailurePolicy.isDefinitive(wrapped));
+        assertFalse(SongResolver.isProviderBlocked(wrapped));
+        assertFalse(AudioFailure.isNotFound(wrapped));
+    }
     @Test public void aResponseWithoutDirectAudioGivesNoShortRouteCandidates() throws Exception {
         com.grack.nanojson.JsonObject empty = com.grack.nanojson.JsonParser.object().from("{\"playabilityStatus\":{\"status\":\"LOGIN_REQUIRED\"}}");
         assertTrue(YoutubeExtractor.quickCandidates("jNQXAC9IVRw", empty, "CPN", url -> url).isEmpty());

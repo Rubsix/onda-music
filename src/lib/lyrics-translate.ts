@@ -21,6 +21,8 @@ const MAX_CACHED_TRACKS = 30;
 interface CacheEntry {
   at: number;
   lines: (string | null)[];
+  /** Huella de la letra: si cambia el proveedor, los números de línea ya no corresponden. */
+  source?: string;
 }
 
 type CacheMap = Record<string, CacheEntry>;
@@ -48,13 +50,19 @@ function writeCache(map: CacheMap): void {
   }
 }
 
-async function translateBatch(texts: string[]): Promise<string[]> {
+function lyricsFingerprint(lines: { words: string }[]): string {
+  let hash = 5381;
+  for (const { words } of lines) for (const char of `${words ?? ""}\n`) hash = (Math.imul(hash, 33) ^ char.codePointAt(0)!) >>> 0;
+  return `${lines.length}:${hash.toString(36)}`;
+}
+
+async function translateBatch(texts: string[]): Promise<(string | null)[]> {
   const res = await apiFetch("/api/translate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ lines: texts, to: "es" }),
   });
-  const d = (await res.json().catch(() => ({}))) as { ok?: boolean; texts?: string[]; error?: string };
+  const d = (await res.json().catch(() => ({}))) as { ok?: boolean; texts?: (string | null)[]; error?: string };
   if (!d.ok || !Array.isArray(d.texts)) throw new Error(d.error ?? "translate_failed");
   return d.texts;
 }
@@ -73,7 +81,8 @@ export async function translateLyricsLines(
   onLine?: (idx: number, text: string) => void,
 ): Promise<(string | null)[]> {
   const cache = readCache();
-  const cached = cache[trackKey]?.lines;
+  const source = lyricsFingerprint(lines);
+  const cached = cache[trackKey]?.source === source ? cache[trackKey].lines : undefined;
   const out: (string | null)[] = lines.map(() => null);
 
   let todo = 0;
@@ -109,7 +118,9 @@ export async function translateLyricsLines(
         const texts = await translateBatch(batch.map((j) => lines[j.idx].words.trim()));
         if (signal.aborted) return;
         batch.forEach((j, i) => {
-          const t = texts[i] || lines[j.idx].words.trim();
+          // Sin traducción se queda en null: se ve el original y se reintenta la próxima vez.
+          const t = texts[i];
+          if (!t) return;
           out[j.idx] = t;
           onLine?.(j.idx, t);
         });
@@ -125,7 +136,7 @@ export async function translateLyricsLines(
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, worker));
 
   if (!signal.aborted) {
-    cache[trackKey] = { at: Date.now(), lines: out };
+    cache[trackKey] = { at: Date.now(), lines: out, source };
     writeCache(cache);
   }
   return out;

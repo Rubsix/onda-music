@@ -20,6 +20,8 @@ export async function fetchLyrics(track: Track): Promise<LyricsResponse> {
     const response = await apiFetch(`/api/lyrics?${query}`, { headers: sessionHeaders(), signal: AbortSignal.timeout(15_000) });
     if (!response.ok) return cached || { synced: false, lines: [] };
     const lyrics = await response.json() as LyricsResponse;
+    // Una respuesta sin tiempos no sustituye a la letra sincronizada que ya estaba guardada.
+    if (cached?.synced && !lyrics.synced) return cached;
     if (lyrics.lines?.length) {
       const entries = Object.entries(read()).filter(([key]) => key !== track.key).slice(-199);
       try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...entries, [track.key, lyrics]]))); }
