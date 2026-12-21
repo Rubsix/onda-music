@@ -139,9 +139,9 @@ export function SpeedControl({ pct, onChange }: { pct: number; onChange: (pct: n
   return (
     <div className="px-6 pb-4">
       <div className="flex items-center justify-center gap-5 py-2">
-        <button type="button" aria-label="Más lenta" onClick={() => set(pct - 1)} className="tap grid h-12 w-12 place-items-center rounded-full bg-white/10"><Minus className="h-5 w-5" /></button>
+        <button type="button" aria-label="Más lenta" onClick={() => set(pct - 1)} className="tap relative grid h-12 w-12 place-items-center rounded-full bg-white/10"><Minus className="h-5 w-5" /></button>
         <output className="w-28 text-center text-3xl font-black tabular-nums" aria-live="polite">{label}</output>
-        <button type="button" aria-label="Más rápida" onClick={() => set(pct + 1)} className="tap grid h-12 w-12 place-items-center rounded-full bg-white/10"><Plus className="h-5 w-5" /></button>
+        <button type="button" aria-label="Más rápida" onClick={() => set(pct + 1)} className="tap relative grid h-12 w-12 place-items-center rounded-full bg-white/10"><Plus className="h-5 w-5" /></button>
       </div>
       <input
         type="range"
@@ -265,7 +265,7 @@ export function SongSpeedSheet({ track, bpm, initialPct, previous, onListen, lis
           <p className={`mt-1 text-lg font-black tabular-nums ${pct ? "text-green" : "text-white/70"}`}>{pct > 0 ? "+" : ""}{pct} %</p>
         </div>
         <div className="mt-3 flex items-center gap-3">
-          <button type="button" aria-label="Más lenta" onClick={() => set(pct - 1)} className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10"><Minus className="h-5 w-5" /></button>
+          <button type="button" aria-label="Más lenta" onClick={() => set(pct - 1)} className="tap relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10"><Minus className="h-5 w-5" /></button>
           <div className="relative flex-1">
             {/* Regla: una marca por cada 5 % */}
             <div className="pointer-events-none absolute inset-x-1.5 top-1/2 flex -translate-y-1/2 justify-between" aria-hidden>
@@ -276,7 +276,7 @@ export function SongSpeedSheet({ track, bpm, initialPct, previous, onListen, lis
             <input type="range" min={-30} max={30} step={1} value={pct} onChange={(event) => set(Number(event.target.value))}
               aria-label="Velocidad de la canción" className="relative w-full accent-[#1ed760]" />
           </div>
-          <button type="button" aria-label="Más rápida" onClick={() => set(pct + 1)} className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10"><Plus className="h-5 w-5" /></button>
+          <button type="button" aria-label="Más rápida" onClick={() => set(pct + 1)} className="tap relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10"><Plus className="h-5 w-5" /></button>
         </div>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {[-30, -10, -5, 0, 5, 10, 30].map((value) => (

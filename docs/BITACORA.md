@@ -13,6 +13,14 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Los botones de velocidad solo subían la velocidad
+
+**Hecho:** el usuario avisó que en la hoja de velocidad cualquier botón, y hasta la barra, subía la velocidad. Los botones − y + usaban la utilidad `tap` sin `relative`, y en pantallas táctiles su zona ampliada (`::after` absoluto) cubría la hoja entera: ganaba siempre «Más rápida». Pasaba en la hoja del editor (desde 1.1.177) y en «Cambiar velocidad de la canción». Se añadió `relative` y la prueba `tests/tap-zone.test.ts`, que exige posición en todo botón con `tap`.
+
+**Comprobado:** con un Pixel 7 emulado con toques, «Más lenta», los botones de % y la barra funcionan en las dos hojas. La prueba nueva falla sin el arreglo y pasa con él. lint 0 errores, tipos sin errores y 1320 pruebas sin fallos.
+
+**Sin comprobar:** en un teléfono real.
+
 ## 2026-12-21 · Mix: lo que faltaba frente a los videos
 
 El usuario probó la primera versión y pidió lo que faltaba de los videos: la línea verde, las ondas a color y el resto. Todo va solo en ONDA Test.
