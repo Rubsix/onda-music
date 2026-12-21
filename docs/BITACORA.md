@@ -31,7 +31,9 @@ El usuario mandó dos videos de las playlists mezcladas de Spotify y pidió «la
 - Java en local con javac 21 y sustitutos mínimos de Media3: `TransitionProgramTest` (4) y `TransitionLoopTest` (3) pasan. La prueba del bucle encontró un chasquido al pasar de grabar a repetir (salto 0,47 frente a 0,0065); corregido, queda 0,0086.
 - El editor se vio en el navegador (Pixel 7 emulado) con una página temporal que no se subió.
 
-**Sin comprobar:** el sonido en un teléfono real y `OndaPlugin.cachedAnalyses` compilado contra Capacitor (lo compila CI).
+- CI (primera vuelta): compiló todo, pero 3 de 236 pruebas Java fallaron porque el `org.json` de `android.jar` está vacío en las pruebas JVM. Se añadió `testImplementation "org.json:json"`.
+
+**Sin comprobar:** el sonido en un teléfono real.
 
 **Sigue:** que el usuario pruebe en ONDA Test y diga qué ajustar.
 
