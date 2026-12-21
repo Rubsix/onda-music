@@ -13,6 +13,25 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-21 · Los modos de reproducción en el aleatorio junto al play
+
+El usuario pidió simplificar el tipo de lista con el botón que está al lado de reproducir.
+
+**Hecho (solo ONDA Test):**
+
+- El aleatorio junto al play (`ShuffleToggle`) abre la hoja «Modo de reproducción»: Orden normal, Aleatorio Variado, Inteligente (2+1), Modo Temática y Full Random. El icono y el color del botón muestran el modo activo. Atrás cierra la hoja.
+- En Playlist y Tus me gusta desaparece la fila de modos (`PlaylistModeBar besidePlay`), pero se sigue registrando la lista canónica.
+- Álbum, mix, descargas y DJ Livi, que no tienen aleatorio junto al play, conservan el botón único con menú.
+- La lógica de los modos está en `usePlaylistModes()`, compartida por los dos botones.
+- La app oficial y la web no cambian.
+- Las letras: el usuario avisó de que ya se arreglaron por otra vía; no se tocó nada.
+
+**Comprobado:** lint 0 errores (6 avisos de siempre), tipos sin errores, `npm test` 1304 pruebas sin fallos. Prueba nueva: `src/components/CollectionControls.modes.test.tsx`.
+
+**Sin comprobar:** la hoja en un teléfono real; no se vio en el navegador porque solo aparece en ONDA Test.
+
+**Sigue:** el usuario mandó dos videos sobre las playlists mezcladas de Spotify (BPM y clave por canción, editor de transiciones). Se le propone el plan antes de implementarlo.
+
 ## 2026-12-21 · Canales, botón único de modos y unión con `neutron`
 
 Trabajo en la rama `claude/upbeat-knuth-aep5d9`, que parte de `main` (`4caa8de`) e incorpora `neutron` (`f1a429c`) sin conflictos.

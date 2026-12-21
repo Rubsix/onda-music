@@ -8,10 +8,12 @@
  */
 
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, Shuffle, X, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpDown, Check, ListMusic, Loader2, Shuffle, X, type LucideIcon } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
-import type { TrackSortBy } from "@/components/ui";
+import { usePlaylistModes, type TrackSortBy } from "@/components/ui";
+import { OnlyOn } from "@/lib/channel";
 import type { Track } from "@/lib/types";
 
 /* --------------------------------- Píldoras -------------------------------- */
@@ -285,11 +287,128 @@ export function FilterBar({
 
 /* -------------------------------- Aleatorio -------------------------------- */
 
+interface ShuffleProps {
+  tracks: Track[];
+  contextId: string;
+  loading?: boolean;
+}
+
+/**
+ * Aleatorio junto al play. En ONDA Test abre los modos de reproducción (Orden
+ * normal, Aleatorio Variado, Inteligente, Temática y Full Random); en la app
+ * oficial y la web alterna el aleatorio como Spotify.
+ */
+export function ShuffleToggle(props: ShuffleProps) {
+  return (
+    <OnlyOn channels={["android-test"]} fallback={<ClassicShuffleToggle {...props} />}>
+      <ShuffleModeButton {...props} />
+    </OnlyOn>
+  );
+}
+
+/** ONDA Test: el botón muestra el modo activo y abre la hoja de modos. */
+function ShuffleModeButton({ tracks, contextId, loading = false }: ShuffleProps) {
+  const [open, setOpen] = useState(false);
+  const { options, current, busy, restore } = usePlaylistModes(tracks, contextId, loading, () => setOpen(false));
+  const Icon = current?.Icon ?? Shuffle;
+  const label = current ? `Modo: ${current.label}. Cambiar modo` : "Elegir modo de reproducción";
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        disabled={tracks.length === 0}
+        onClick={() => setOpen(true)}
+        className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-50 ${
+          current ? current.accent : "text-white/80 hover:text-white"
+        }`}
+      >
+        {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <Icon className="h-6 w-6" />}
+        {current && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-current" aria-hidden="true" />}
+      </button>
+      {open && (
+        <ShuffleModeSheet
+          loading={loading}
+          options={options}
+          normalOn={!current}
+          onNormal={restore}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function ShuffleModeSheet({
+  loading,
+  options,
+  normalOn,
+  onNormal,
+  onClose,
+}: {
+  loading: boolean;
+  options: ReturnType<typeof usePlaylistModes>["options"];
+  normalOn: boolean;
+  onNormal: () => void;
+  onClose: () => void;
+}) {
+  useAndroidBack(true, () => { onClose(); return true; }, 96);
+  const rows = [
+    {
+      key: "off",
+      label: "Orden normal",
+      desc: "Reproduce la lista tal cual está ordenada",
+      Icon: ListMusic,
+      accent: "text-white",
+      on: normalOn,
+      disabled: loading,
+      run: () => (normalOn ? onClose() : onNormal()),
+    },
+    ...options.map((option) => ({ key: option.mode, ...option })),
+  ];
+  return createPortal(
+    <div className="fixed inset-0 z-[116] text-white" role="dialog" aria-modal="true" aria-label="Modo de reproducción">
+      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 h-full w-full bg-black/60" />
+      <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-3xl border-t border-white/10 bg-[#1f1f1f] pb-[max(env(safe-area-inset-bottom),1rem)] animate-[sheet-up_.26s_cubic-bezier(0.22,0.68,0.36,1)]">
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/25" aria-hidden="true" />
+        <p className="px-6 pb-1 pt-4 text-base font-extrabold text-white">Modo de reproducción</p>
+        {loading && (
+          <p role="status" className="px-6 pb-1 text-xs text-sub">Cargando todas las canciones antes de aplicar el modo…</p>
+        )}
+        <ul className="pb-2">
+          {rows.map(({ key, label, desc, Icon, accent, on, disabled, run }) => (
+            <li key={key}>
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={disabled}
+                onClick={run}
+                className="flex w-full items-center gap-4 px-6 py-3 text-left transition-colors hover:bg-white/5 disabled:cursor-wait disabled:opacity-50"
+              >
+                <Icon className={`h-6 w-6 shrink-0 ${accent}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className={`block text-[15px] ${on ? "font-bold text-green" : "text-white"}`}>{label}</span>
+                  <span className="block text-xs text-white/60">{desc}</span>
+                </span>
+                {on && <Check className="h-5 w-5 shrink-0 text-green" aria-hidden="true" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * Aleatorio junto al play (como Spotify): si la lista no suena, empieza a
  * sonar barajada; si ya suena barajada, vuelve a su orden.
  */
-export function ShuffleToggle({
+function ClassicShuffleToggle({
   tracks,
   contextId,
   loading = false,

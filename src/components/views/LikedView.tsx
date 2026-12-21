@@ -358,7 +358,7 @@ export default function LikedView({ me, navigate }: { me: SpUser; navigate: (v: 
               />
             </div>
             <div className="order-5 mt-2 pb-3 md:order-6">
-              <PlaylistModeBar tracks={modeBarTracks} contextId="liked" loading={!likedDone} />
+              <PlaylistModeBar tracks={modeBarTracks} contextId="liked" loading={!likedDone} besidePlay />
             </div>
           </>
         )}

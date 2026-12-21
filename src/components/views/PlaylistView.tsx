@@ -1113,7 +1113,7 @@ export default function PlaylistView({
                 </p>
               ) : (
                 <div className="order-7 mt-2 pb-3">
-                  <PlaylistModeBar tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} />
+                  <PlaylistModeBar tracks={modeBarTracks} contextId={id} loading={!isLocal && !itemsDone} besidePlay />
                 </div>
               )}
             </>

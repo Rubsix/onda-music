@@ -2001,19 +2001,32 @@ export function DetailHeader({
  * Barra de modos de reproducción en vivo (Aleatorio Variado, Aleatorio Inteligente 2+1 con brillo,
  * Modo Temática y Full Random). Opera directamente sobre la cola activa sin crear playlists aparte.
  */
-export function PlaylistModeBar(props: {
+export function PlaylistModeBar({
+  besidePlay = false,
+  ...props
+}: {
   tracks: Track[];
   contextId: string;
   /** True while the source list is still being paginated. */
   loading?: boolean;
+  /** La vista tiene el aleatorio junto al play: en ONDA Test los modos viven ahí y esta fila desaparece. */
+  besidePlay?: boolean;
 }) {
-  /* Botón único de modos: por ahora solo en ONDA Test. Para llevarlo a la app
-     oficial o a la web, añade "android" o "web" a la lista. */
+  /* Por ahora solo en ONDA Test. Para llevarlo a la app oficial o a la web,
+     añade "android" o "web" a la lista. */
   return (
     <OnlyOn channels={["android-test"]} fallback={<PlaylistModeChips {...props} />}>
-      <PlaylistModeMenu {...props} />
+      {besidePlay ? <ModeSourceOnly {...props} /> : <PlaylistModeMenu {...props} />}
     </OnlyOn>
   );
+}
+
+/** Sin interfaz: solo conserva la lista canónica para los controles globales del reproductor. */
+function ModeSourceOnly({ tracks, contextId, loading = false }: { tracks: Track[]; contextId: string; loading?: boolean }) {
+  useEffect(() => {
+    registerModeSource(contextId, tracks, !loading);
+  }, [contextId, tracks, loading]);
+  return null;
 }
 
 /** Versión clásica: los cuatro modos como botones separados (app oficial y web). */
@@ -2141,72 +2154,49 @@ export function PlaylistModeChips({
   );
 }
 
-/** Los cuatro modos en un solo botón con menú (ONDA Test). */
-export function PlaylistModeMenu({
-  tracks,
-  contextId,
-  loading = false,
-}: {
-  tracks: Track[];
-  contextId: string;
-  /** True while the source list is still being paginated. */
-  loading?: boolean;
-}) {
+export interface PlaylistModeOption {
+  mode: ShuffleMode;
+  label: string;
+  desc: string;
+  Icon: typeof Shuffle;
+  accent: string;
+  disabled: boolean;
+  on: boolean;
+  run: () => void;
+}
+
+/**
+ * Modos de reproducción de una lista: los usan el menú de modos y el botón de
+ * aleatorio junto al play (ONDA Test). `after` se llama al elegir uno (cerrar).
+ *
+ * `tracks` debe ser la lista CANÓNICA de la vista (su orden real con orden y
+ * filtro aplicados), garantizado por cada vista. Se pasa siempre —activar,
+ * cambiar o restaurar—: así cada restauración reinstala el orden real de la
+ * lista y regraba limpia la base guardada por el reproductor, curando también
+ * estados contaminados por versiones anteriores.
+ */
+export function usePlaylistModes(tracks: Track[], contextId: string, loading: boolean, after?: () => void) {
   const player = usePlayer();
   const isThisContext = player.contextId === contextId;
   const activeMode: ShuffleMode = isThisContext ? player.shuffleMode : "off";
   const fullRandomOn = player.shuffleMode === "fullrandom";
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
 
-  /* Conserva la lista canónica para los controles globales del reproductor. */
-  useEffect(() => {
-    registerModeSource(contextId, tracks, !loading);
-  }, [contextId, tracks, loading]);
-
-  /* Cierra el menú al tocar fuera o con Escape. */
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  /* `tracks` debe ser la lista CANÓNICA de la vista (su orden real con orden
-     y filtro aplicados), garantizado por cada vista. Se pasa siempre —activar,
-     cambiar o restaurar—: así cada restauración reinstala el orden real de la
-     lista y regraba limpia la base guardada por el reproductor, curando
-     también estados contaminados por versiones anteriores. */
   const triggerMode = (mode: ShuffleMode) => {
     if (loading) return;
-    setOpen(false);
+    after?.();
     if (isThisContext && activeMode === mode) {
       void player.setShuffleMode("off", tracks, contextId, false);
       return;
     }
     void player.setShuffleMode(mode, tracks, contextId, true);
   };
+  const restore = () => {
+    if (loading) return;
+    after?.();
+    void player.setShuffleMode("off", tracks, contextId, false);
+  };
 
-  /* Los cuatro modos viven en un solo botón: muestra el modo activo y abre la lista. */
-  const options: {
-    mode: ShuffleMode;
-    label: string;
-    desc: string;
-    Icon: typeof Shuffle;
-    accent: string;
-    disabled: boolean;
-    on: boolean;
-    run: () => void;
-  }[] = [
+  const options: PlaylistModeOption[] = [
     {
       mode: "shuffle",
       label: "Aleatorio Variado",
@@ -2246,14 +2236,54 @@ export function PlaylistModeMenu({
       disabled: player.shuffleBusy,
       on: fullRandomOn,
       run: () => {
-        setOpen(false);
+        after?.();
         void player.setShuffleMode("fullrandom", undefined, "fullrandom", true);
       },
     },
   ];
   const current = options.find((option) => option.on) ?? null;
-  const CurrentIcon = current?.Icon ?? Shuffle;
   const busy = player.shuffleBusy && (activeMode === "smart" || fullRandomOn);
+  return { options, current, busy, isThisContext, activeMode, restore };
+}
+
+/** Los cuatro modos en un solo botón con menú (ONDA Test, pantallas sin aleatorio junto al play). */
+export function PlaylistModeMenu({
+  tracks,
+  contextId,
+  loading = false,
+}: {
+  tracks: Track[];
+  contextId: string;
+  /** True while the source list is still being paginated. */
+  loading?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const { options, current, busy, isThisContext, activeMode, restore } = usePlaylistModes(tracks, contextId, loading, () => setOpen(false));
+
+  /* Conserva la lista canónica para los controles globales del reproductor. */
+  useEffect(() => {
+    registerModeSource(contextId, tracks, !loading);
+  }, [contextId, tracks, loading]);
+
+  /* Cierra el menú al tocar fuera o con Escape. */
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const CurrentIcon = current?.Icon ?? Shuffle;
 
   return (
     <div ref={boxRef} className="flex flex-wrap items-center gap-2">
@@ -2314,10 +2344,7 @@ export function PlaylistModeMenu({
               type="button"
               role="menuitem"
               disabled={loading}
-              onClick={() => {
-                setOpen(false);
-                void player.setShuffleMode("off", tracks, contextId, false);
-              }}
+              onClick={restore}
               className="mt-1 flex w-full items-center gap-3 border-t border-white/10 px-3 py-2.5 text-left text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white disabled:cursor-wait disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4 shrink-0" />
