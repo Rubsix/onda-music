@@ -89,11 +89,11 @@ export function LyricsPreviewCard({
   return (
     <section
       aria-label="Vista previa de la letra"
-      className="mb-4 overflow-hidden rounded-xl bg-card p-4"
+      className="mb-4 overflow-hidden rounded-xl bg-card p-4 text-white"
       style={{ backgroundColor: tintedCard(color) }}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-base font-extrabold">Vista previa de la letra</p>
+        <p className="min-w-0 truncate text-base font-extrabold text-white">Vista previa de la letra</p>
         <div className="flex shrink-0 items-center gap-1.5">
           <LyricsLangToggle lang={lang} onToggleLang={onToggleLang} transProgress={transProgress} />
           {onShare && (
@@ -176,7 +176,7 @@ export function ArtistAboutCard({
   const bio = data?.biography?.trim() ?? "";
   const open = onOpenArtist ? () => onOpenArtist(artistId) : undefined;
   return (
-    <section ref={ref} aria-label="Acerca del artista" className="mb-4 overflow-hidden rounded-xl bg-card">
+    <section ref={ref} aria-label="Acerca del artista" className="mb-4 overflow-hidden rounded-xl bg-card text-white">
       <button
         type="button"
         onClick={open}
@@ -190,8 +190,8 @@ export function ArtistAboutCard({
         ) : (
           <UserRound className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 text-white/25" aria-hidden />
         )}
-        <span className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" aria-hidden />
-        <span className="absolute left-4 top-3 text-base font-extrabold drop-shadow">Acerca del artista</span>
+        <span className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/10 to-transparent" aria-hidden />
+        <span className="absolute left-4 top-3 text-base font-extrabold text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.85)]">Acerca del artista</span>
       </button>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
@@ -302,7 +302,7 @@ export function CreditsCard({
   );
   const rows = creditRows(track, credits);
   return (
-    <section ref={ref} aria-label="Créditos" className="mb-4 rounded-xl bg-card p-4">
+    <section ref={ref} aria-label="Créditos" className="mb-4 rounded-xl bg-card p-4 text-white">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-base font-extrabold">Créditos</p>
         <button type="button" onClick={onShowAll} className="text-sm font-bold text-sub transition-colors hover:text-white">
@@ -403,7 +403,7 @@ export function ExploreCard({
     }
   }
   return (
-    <section ref={ref} aria-label={`Explora ${artistName}`} className="mb-4 rounded-xl bg-card py-4">
+    <section ref={ref} aria-label={`Explora ${artistName}`} className="mb-4 rounded-xl bg-card py-4 text-white">
       <p className="mb-3 truncate px-4 text-base font-extrabold">Explora {artistName}</p>
       <div className="no-scrollbar flex gap-3 overflow-x-auto px-4">
         {items.map((item) => (

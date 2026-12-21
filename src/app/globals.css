@@ -41,6 +41,12 @@
   }
 }
 
+html {
+  /* La app es siempre oscura: así el WebView (p. ej. el modo oscuro forzado
+     de algunos teléfonos) no recolorea textos que heredan el color. */
+  color-scheme: dark;
+}
+
 html,
 body {
   height: 100%;

@@ -86,8 +86,17 @@ afterEach(async () => {
   host.remove();
 });
 
+/* Los modos viven en un menú: se abre con el botón único antes de elegir. */
+function openMenu() {
+  if (host.querySelector('[role="menu"]')) return;
+  const toggle = host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+  expect(toggle, "botón único de modos visible").toBeTruthy();
+  act(() => toggle!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+}
+
 function click(label: string) {
-  const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
+  openMenu();
+  const button = [...host.querySelectorAll('[role="menu"] button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined;
   expect(button, `botón «${label}» visible`).toBeTruthy();
   act(() => button!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
@@ -97,6 +106,21 @@ async function rerender(loading = false) {
     root.render(<PlaylistModeBar tracks={viewTracks} contextId="liked" loading={loading} />);
   });
 }
+
+describe("PlaylistModeBar: un solo botón para los cuatro modos", () => {
+  it("cerrado solo muestra un botón; al abrirlo aparecen los cuatro modos", () => {
+    expect(host.querySelectorAll("button")).toHaveLength(1);
+    openMenu();
+    const items = [...host.querySelectorAll('[role="menuitemradio"]')].map((b) => b.textContent);
+    expect(items.join("|")).toMatch(/Aleatorio Variado.*Inteligente \(2\+1\).*Modo Temática.*Full Random/);
+  });
+
+  it("el botón muestra el modo activo de esta lista", async () => {
+    playerStub.shuffleMode = "thematic";
+    await rerender();
+    expect(host.querySelector('button[aria-haspopup="menu"]')?.textContent).toContain("Modo Temática");
+  });
+});
 
 describe("PlaylistModeBar: siembre canónica en todos los caminos", () => {
   it("desactivar un modo activo restaura con la lista canónica de la vista", async () => {
@@ -146,11 +170,12 @@ describe("PlaylistModeBar: siembre canónica en todos los caminos", () => {
     playerStub.shuffleMode = "thematic";
     await rerender(true);
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Cargando todas las canciones");
+    openMenu();
     for (const label of ["Aleatorio Variado", "Inteligente (2+1)", "Modo Temática", "Orden original"]) {
-      const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
+      const button = [...host.querySelectorAll('[role="menu"] button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined;
       expect(button?.disabled, `botón «${label}» deshabilitado`).toBe(true);
     }
-    const fullRandom = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Full Random"));
+    const fullRandom = [...host.querySelectorAll('[role="menu"] button')].find((b) => b.textContent?.includes("Full Random")) as HTMLButtonElement | undefined;
     expect(fullRandom?.disabled).toBe(false);
     click("Aleatorio Variado");
     expect(setShuffleMode).not.toHaveBeenCalled();

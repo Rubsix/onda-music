@@ -363,7 +363,7 @@ export default function NowPlayingPanel({
     return (
       <>
         <button type="button" aria-label="Cerrar" onClick={onClose} className="fixed inset-0 z-[50] cursor-default bg-black/60 xl:hidden" />
-        <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] flex flex-col rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:static xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
+        <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] flex flex-col text-white rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:static xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
           <div className="flex items-center justify-between px-4 pb-1 pt-4"><p className="text-[15px] font-bold">Duelo a ciegas</p><button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-8 w-8 place-items-center rounded-full text-sub hover:bg-hover hover:text-white"><X className="h-4.5 w-4.5" /></button></div>
           <div className="flex flex-1 flex-col items-center justify-center px-5 pb-8 text-center">
             <Cover src={null} alt="Portada oculta durante el duelo" className="h-44 w-44" rounded="rounded-2xl" />
@@ -385,7 +385,7 @@ export default function NowPlayingPanel({
         onClick={onClose}
         className="fixed inset-0 z-[50] cursor-default bg-black/60 xl:hidden"
       />
-      <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
+      <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex text-white flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
       {animatedBackdrop && current?.image && (
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   Check,
   CheckCircle2,
+  ChevronDown,
   Circle,
   Clock3,
   Dices,
@@ -2012,11 +2013,31 @@ export function PlaylistModeBar({
   const player = usePlayer();
   const isThisContext = player.contextId === contextId;
   const activeMode: ShuffleMode = isThisContext ? player.shuffleMode : "off";
+  const fullRandomOn = player.shuffleMode === "fullrandom";
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   /* Conserva la lista canónica para los controles globales del reproductor. */
   useEffect(() => {
     registerModeSource(contextId, tracks, !loading);
   }, [contextId, tracks, loading]);
+
+  /* Cierra el menú al tocar fuera o con Escape. */
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   /* `tracks` debe ser la lista CANÓNICA de la vista (su orden real con orden
      y filtro aplicados), garantizado por cada vista. Se pasa siempre —activar,
@@ -2025,6 +2046,7 @@ export function PlaylistModeBar({
      también estados contaminados por versiones anteriores. */
   const triggerMode = (mode: ShuffleMode) => {
     if (loading) return;
+    setOpen(false);
     if (isThisContext && activeMode === mode) {
       void player.setShuffleMode("off", tracks, contextId, false);
       return;
@@ -2032,8 +2054,67 @@ export function PlaylistModeBar({
     void player.setShuffleMode(mode, tracks, contextId, true);
   };
 
+  /* Los cuatro modos viven en un solo botón: muestra el modo activo y abre la lista. */
+  const options: {
+    mode: ShuffleMode;
+    label: string;
+    desc: string;
+    Icon: typeof Shuffle;
+    accent: string;
+    disabled: boolean;
+    on: boolean;
+    run: () => void;
+  }[] = [
+    {
+      mode: "shuffle",
+      label: "Aleatorio Variado",
+      desc: "Baraja sin repetir y separa artistas y álbumes cercanos",
+      Icon: Shuffle,
+      accent: "text-green",
+      disabled: loading,
+      on: activeMode === "shuffle",
+      run: () => triggerMode("shuffle"),
+    },
+    {
+      mode: "smart",
+      label: "Inteligente (2+1)",
+      desc: "Cada 2 canciones añade 1 recomendada con brillo",
+      Icon: Sparkles,
+      accent: "text-emerald-300",
+      disabled: loading || player.shuffleBusy,
+      on: activeMode === "smart",
+      run: () => triggerMode("smart"),
+    },
+    {
+      mode: "thematic",
+      label: "Modo Temática",
+      desc: "Ordena la lista en bloques temáticos",
+      Icon: Layers,
+      accent: "text-cyan-300",
+      disabled: loading,
+      on: activeMode === "thematic",
+      run: () => triggerMode("thematic"),
+    },
+    {
+      mode: "fullrandom",
+      label: "Full Random",
+      desc: "Cualquier canción al azar de todo Spotify",
+      Icon: Dices,
+      accent: "text-fuchsia-300",
+      disabled: player.shuffleBusy,
+      on: fullRandomOn,
+      run: () => {
+        setOpen(false);
+        void player.setShuffleMode("fullrandom", undefined, "fullrandom", true);
+      },
+    },
+  ];
+  const current = options.find((option) => option.on) ?? null;
+  const CurrentIcon = current?.Icon ?? Shuffle;
+  const busy = player.shuffleBusy && (activeMode === "smart" || fullRandomOn);
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div ref={boxRef} className="flex flex-wrap items-center gap-2">
       {loading && (
         <span role="status" className="w-full text-xs text-sub">
           Cargando todas las canciones antes de aplicar el modo…
@@ -2041,83 +2122,67 @@ export function PlaylistModeBar({
       )}
       <button
         type="button"
-        disabled={loading}
-        onClick={() => triggerMode("shuffle")}
-        title={loading ? "Espera a que termine de cargar la lista completa" : "Baraja al azar sin repetir canciones; espacia artistas y álbumes cuando hay alternativas"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        title="Elegir cómo se reproduce esta lista"
         className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
-          activeMode === "shuffle"
-            ? "border-green bg-green text-black shadow-[0_0_18px_rgba(29,185,84,0.45)]"
-            : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
-        } disabled:cursor-wait disabled:opacity-50`}
-      >
-        <Shuffle className="h-3.5 w-3.5" />
-        Aleatorio Variado
-      </button>
-
-      <button
-        type="button"
-        disabled={loading || player.shuffleBusy}
-        onClick={() => triggerMode("smart")}
-        title="Cada 2 canciones de la playlist añade 1 canción recomendada (marcada con brillo)"
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
-          activeMode === "smart"
-            ? "border-emerald-300 bg-gradient-to-r from-emerald-400 via-cyan-300 to-fuchsia-300 text-black shadow-[0_0_22px_rgba(56,189,248,0.55)]"
-            : "border-emerald-400/35 bg-emerald-500/10 text-emerald-200 hover:border-emerald-300 hover:bg-emerald-500/20"
-        } disabled:cursor-wait disabled:opacity-50`}
-      >
-        {player.shuffleBusy && activeMode === "smart" ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Sparkles className="h-3.5 w-3.5" />
-        )}
-        Inteligente (2+1)
-      </button>
-
-      <button
-        type="button"
-        disabled={loading}
-        onClick={() => triggerMode("thematic")}
-        title="Organiza las canciones de esta playlist en bloques temáticos dentro de la cola"
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
-          activeMode === "thematic"
-            ? "border-cyan-300 bg-cyan-400 text-black shadow-[0_0_18px_rgba(56,189,248,0.45)]"
-            : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
-        } disabled:cursor-wait disabled:opacity-50`}
-      >
-        <Layers className="h-3.5 w-3.5" />
-        Modo Temática
-      </button>
-
-      <button
-        type="button"
-        disabled={player.shuffleBusy}
-        onClick={() => void player.setShuffleMode("fullrandom", undefined, "fullrandom", true)}
-        title="Agarra cualquier canción al azar de todo Spotify para recomendar"
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
-          player.shuffleMode === "fullrandom"
-            ? "border-fuchsia-300 bg-fuchsia-400 text-black shadow-[0_0_18px_rgba(232,121,249,0.5)]"
+          current
+            ? "border-green/60 bg-green/15 text-white shadow-[0_0_14px_rgba(29,185,84,0.3)]"
             : "border-white/20 bg-white/[0.04] text-white hover:border-white/50 hover:bg-white/10"
         }`}
       >
-        {player.shuffleBusy && player.shuffleMode === "fullrandom" ? (
+        {busy ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Dices className="h-3.5 w-3.5" />
+          <CurrentIcon className={`h-3.5 w-3.5 ${current?.accent ?? ""}`} />
         )}
-        Full Random
+        {current ? current.label : "Modo de reproducción"}
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
-      {isThisContext && activeMode !== "off" && (
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void player.setShuffleMode("off", tracks, contextId, false)}
-          title="Volver al orden original de la playlist"
-          className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-sub hover:border-white/40 hover:text-white disabled:cursor-wait disabled:opacity-50"
+      {open && (
+        <div
+          role="menu"
+          aria-label="Modos de reproducción"
+          className="w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-[#282828] p-1.5 text-white shadow-2xl"
         >
-          <RotateCcw className="h-3 w-3" />
-          Orden original
-        </button>
+          {options.map(({ mode, label, desc, Icon, accent, disabled, on, run }) => (
+            <button
+              key={mode}
+              type="button"
+              role="menuitemradio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={run}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-50 ${
+                on ? "bg-white/[0.06]" : ""
+              }`}
+            >
+              <Icon className={`h-5 w-5 shrink-0 ${accent}`} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-white">{label}</span>
+                <span className="block text-xs text-white/70">{desc}</span>
+              </span>
+              {on && <Check className="h-4 w-4 shrink-0 text-green" />}
+            </button>
+          ))}
+          {isThisContext && activeMode !== "off" && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={loading}
+              onClick={() => {
+                setOpen(false);
+                void player.setShuffleMode("off", tracks, contextId, false);
+              }}
+              className="mt-1 flex w-full items-center gap-3 border-t border-white/10 px-3 py-2.5 text-left text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white disabled:cursor-wait disabled:opacity-50"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" />
+              Orden original
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
