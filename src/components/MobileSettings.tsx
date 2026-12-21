@@ -54,7 +54,7 @@ export default function MobileSettings({ required = false, onClose, onSaved }: {
       <div className="mb-5 flex items-start gap-3">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-green/15 text-green"><Server className="h-6 w-6" /></span>
         <div className="flex-1"><p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA · Android</p><h1 className="mt-1 text-xl font-extrabold">{required ? "Conecta tu servidor" : "Ajustes del servidor"}</h1></div>
-        {!required && <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>}
+        {!required && <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="tap relative grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>}
       </div>
       <p className="mb-5 text-sm leading-relaxed text-sub">La interfaz y tus descargas viven en el teléfono. La URL que aparece abajo es el servidor que recibirá tus solicitudes; puedes cambiarla por otro servidor HTTPS de confianza.</p>
       <label htmlFor="backend-url" className="mb-2 block text-xs font-bold">URL HTTPS de ONDA</label>
@@ -107,7 +107,7 @@ export default function MobileSettings({ required = false, onClose, onSaved }: {
         <select aria-label="Elegir licencia" className="min-w-0 rounded-lg bg-card p-2 text-xs" defaultValue="THIRD_PARTY_NOTICES.md" onChange={(event) => { void showLegal(event.target.value); }}>
           <option value="THIRD_PARTY_NOTICES.md">Avisos y atribución</option><option value="GPL-3.0.txt">Spotui · GPLv3</option><option value="NewPipe-GPL-3.0.txt">NewPipe Extractor · GPLv3+</option><option value="RubberBand-GPL-2.0.txt">Rubber Band · GPLv2+</option><option value="AndroidX-Apache-2.0.txt">AndroidX · Apache 2.0</option><option value="Capacitor-MIT.txt">Capacitor · MIT</option><option value="React-MIT.txt">React · MIT</option><option value="Inter-OFL.txt">Inter · SIL OFL</option>
         </select>
-        <button type="button" onClick={() => setLegal(null)} aria-label="Cerrar licencias" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>
+        <button type="button" onClick={() => setLegal(null)} aria-label="Cerrar licencias" className="tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10"><X className="h-5 w-5" /></button>
       </div>
       <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-sub">{legal}</pre>
     </section>}

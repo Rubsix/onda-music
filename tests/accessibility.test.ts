@@ -44,10 +44,17 @@ describe("accesibilidad de la interfaz", () => {
 
   it("los textos grises se leen sobre cualquier fondo de la paleta", () => {
     for (const text of ["sub", "dim"]) {
-      for (const background of ["base", "panel", "elev", "hover", "card", "cardh"]) {
+      for (const background of ["canvas", "panel", "elev", "hover", "card", "cardh"]) {
         expect(contrast(color(text), color(background)), `${text} sobre ${background}`).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+
+  it("ningún color del tema se llama como un tamaño de letra", () => {
+    // Con --color-base, «text-base» dejaba el texto negro sobre fondo negro.
+    const colors = [...css.matchAll(/--color-([\w-]+):/g)].map((m) => m[1]);
+    const sizes = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"];
+    expect(colors.filter((name) => sizes.includes(name))).toEqual([]);
   });
 
   it("el foco del teclado se ve en todos los controles", () => {

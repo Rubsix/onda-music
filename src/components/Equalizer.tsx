@@ -159,7 +159,7 @@ export function EqualizerPanel() {
           aria-checked={eq.enabled}
           aria-label="Activar ecualizador"
           onClick={() => eq.setEnabled(!eq.enabled)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${eq.enabled ? "bg-green" : "bg-white/20"}`}
+          className={`tap relative h-6 w-11 shrink-0 rounded-full transition-colors ${eq.enabled ? "bg-green" : "bg-white/20"}`}
         >
           <span
             className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${eq.enabled ? "left-[22px]" : "left-0.5"}`}
@@ -223,7 +223,7 @@ export function EqualizerPanel() {
           aria-checked={eq.normalize}
           aria-label="Activar refuerzo fijo de volumen de +3 dB"
           onClick={() => eq.setNormalize(!eq.normalize)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${eq.normalize ? "bg-green" : "bg-white/20"}`}
+          className={`tap relative h-6 w-11 shrink-0 rounded-full transition-colors ${eq.normalize ? "bg-green" : "bg-white/20"}`}
         >
           <span
             className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${eq.normalize ? "left-[22px]" : "left-0.5"}`}
@@ -333,7 +333,7 @@ function ToneShapingCard() {
           aria-checked={tone.leveler}
           aria-label="Volumen parejo"
           onClick={() => setToneShaping({ leveler: !tone.leveler })}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${tone.leveler ? "bg-green" : "bg-white/20"}`}
+          className={`tap relative h-6 w-11 shrink-0 rounded-full transition-colors ${tone.leveler ? "bg-green" : "bg-white/20"}`}
         >
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${tone.leveler ? "left-[22px]" : "left-0.5"}`} />
         </button>
@@ -432,7 +432,7 @@ function Spatial8DCard() {
           aria-checked={spatial.enabled}
           aria-label="Activar audio 8D"
           onClick={() => spatial.setEnabled(!spatial.enabled)}
-          className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${spatial.enabled ? "bg-green" : "bg-white/20"}`}
+          className={`tap relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${spatial.enabled ? "bg-green" : "bg-white/20"}`}
         >
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${spatial.enabled ? "left-[22px]" : "left-0.5"}`} />
         </button>

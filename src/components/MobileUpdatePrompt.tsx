@@ -280,7 +280,7 @@ export default function MobileUpdatePrompt() {
         ONDA {update.versionName} está lista. Se instalará sola cuando salgas de la app sin música sonando.
       </p>
       <button type="button" onClick={() => { void install(); }} className="shrink-0 rounded-full bg-green px-3 py-1.5 text-xs font-black text-black">Ahora</button>
-      <button type="button" onClick={dismiss} aria-label="Ocultar" className="grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-white/10"><X className="h-4 w-4" /></button>
+      <button type="button" onClick={dismiss} aria-label="Ocultar" className="tap relative grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-white/10"><X className="h-4 w-4" /></button>
     </div>;
   }
   const progressLabel = progress.progress >= 0
@@ -295,7 +295,7 @@ export default function MobileUpdatePrompt() {
           <p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA · Actualización</p>
           <h2 id="android-update-title" className="mt-0.5 text-lg font-extrabold leading-tight">Versión {update.versionName} disponible</h2>
         </div>
-        <button type="button" disabled={phase === "downloading"} onClick={dismiss} aria-label="Más tarde" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X className="h-5 w-5" /></button>
+        <button type="button" disabled={phase === "downloading"} onClick={dismiss} aria-label="Más tarde" className="tap relative grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X className="h-5 w-5" /></button>
       </div>
 
       {update.notes && <ReleaseNotesList notes={update.notes} />}

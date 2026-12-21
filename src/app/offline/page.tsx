@@ -17,7 +17,7 @@ export default function OfflinePage() {
   }, [online, router]);
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-base px-6">
+    <div className="grid min-h-dvh place-items-center bg-canvas px-6">
       <div className="max-w-md text-center">
         <WifiOff className="mx-auto mb-6 h-12 w-12 text-sub" />
         <h1 className="mb-3 text-2xl font-extrabold">Sin conexión</h1>

@@ -175,7 +175,7 @@ export const MOODS: MoodDefinition[] = [
     key: "sad",
     label: "Día triste",
     emoji: "🌧️",
-    patterns: /\b(triste|tristeza|trist[eé]|melanc[oó]lic|deprimid|depresi[oó]n|desanimad|llorar|l[aá]grimas|baj[oó]n|pena)\b/i,
+    patterns: /\b(triste|tristeza|trist[eé]|melanc[oó]lic[oa]s?|deprimid[oa]s?|depresi[oó]n|desanimad[oa]s?|llorar|l[aá]grimas|baj[oó]n|pena)\b/i,
     queries: ["sad songs melancholic piano", "canciones tristes balada", "melancholic indie slow", "sad acoustic ballad"],
     description: "baladas sinceras y melodías que acompañan la tristeza",
   },
@@ -247,7 +247,7 @@ export const MOODS: MoodDefinition[] = [
     key: "romantic",
     label: "Romántico",
     emoji: "💜",
-    patterns: /\b(rom[aá]ntic|romance|amor|enamorado|pareja|cita|san valent[ií]n|dedicar)\b/i,
+    patterns: /\b(rom[aá]ntic[oa]s?|romance|amor|enamorado|pareja|cita|san valent[ií]n|dedicar)\b/i,
     queries: ["romantic love songs", "baladas romanticas", "r&b romantic slow", "love indie acoustic"],
     description: "canciones dedicadas al amor",
   },
@@ -263,7 +263,7 @@ export const MOODS: MoodDefinition[] = [
     key: "angry",
     label: "Rabia / Descarga",
     emoji: "🔥",
-    patterns: /\b(rabia|enojo|enfadado|molesto|furia|descargar|coraje|agresiv|heavy)\b/i,
+    patterns: /\b(rabia|enojo|enfadado|molesto|furia|descargar|coraje|agresiv[oa]s?|heavy)\b/i,
     queries: ["angry heavy rock", "hard rap aggressive", "metal rage", "hardcore distortion"],
     description: "guitarras distorsionadas y baterías para descargar la rabia",
   },
@@ -1168,22 +1168,22 @@ export const ARTIST_NICKNAMES: Record<string, string> = {
 /** Sinónimos de sentimientos / ambientes (expresiones coloquiales). */
 const MOOD_SYNONYMS: [RegExp, MoodKey][] = [
   [/\b(nostalgic|nostalgia|recuerdos|del pasado|de antes|de antes añejo|cl[aá]sicos viejos|retro|throwback|oldschool|old school|back in the day|cuando era ni[nñ]o|infancia|adolescencia)\b/i, "nostalgia"],
-  [/\b(amor|romantic|rom[aá]ntic|enamorado|para dedicar|dedicatoria|san valent[ií]n|con la pareja|cita rom[aá]ntica)\b/i, "romantic"],
+  [/\b(amor|romantic|rom[aá]ntic[oa]s?|enamorado|para dedicar|dedicatoria|san valent[ií]n|con la pareja|cita rom[aá]ntica)\b/i, "romantic"],
   [/\b(feliz|alegre|alegr[ií]a|happy|contento|optimista|feel good|buen humor|para sonreír|subir[aá]nimo|animarme)\b/i, "happy"],
-  [/\b(rabia|furia|enojo|enfadado|molesto|coraje|descarga|agresiv|heavy|odio|romper cosas)\b/i, "angry"],
-  [/\b(relax|relajado|relajante|tranquil|calma|chill|suave|suavecito|zen|espiritual|paz)\b/i, "focus"],
-  [/\b(sad|triste|tristeza|melancol[ií]a|depre|deprimido|baj[oó]n|pena|llorar|llorando|l[aá]grimas|desanimad)\b/i, "sad"],
+  [/\b(rabia|furia|enojo|enfadado|molesto|coraje|descarga|agresiv[oa]s?|heavy|odio|romper cosas)\b/i, "angry"],
+  [/\b(relax|relajado|relajante|tranquil[oa]s?|calma|calmad[oa]s?|chill|suave|suavecito|zen|espiritual|paz)\b/i, "focus"],
+  [/\b(sad|triste|tristeza|melancol[ií]a|depre|deprimido|baj[oó]n|pena|llorar|llorando|l[aá]grimas|desanimad[oa]s?)\b/i, "sad"],
   [/\b(lluvia|lluvioso|rain|rainy|nublado|tormenta|gotas|llovizna|oto[nñ]o|fr[ií]o y lluvia)\b/i, "rainy"],
   [/\b(desamor|cortavenas|coraz[oó]n roto|ruptura|terminamos|mi ex|extra[nñ]ando|olvidar[lai]a|dolor de amor)\b/i, "heartbreak"],
   [/\b(noche|nocturno|nocturna|manejar|manejando|carretera|viaje|madrugada|night drive|de noche)\b/i, "night"],
   [/\b(energ[ií]a|energético|hype|gym|gimnasio|entrenar|correr|cardio|motivaci[oó]n|workout|fuerte|intenso|adrenalina|subir el ritmo)\b/i, "energy"],
   [/\b(estudiar|estudiando|programar|programando|trabajar|trabajando|foco|concentrarme|concentraci[oó]n|lofi|lo-fi|leer|lectura|café|productividad)\b/i, "focus"],
   [/\b(fiesta|fiest[aá]|bailar|baile|perreo|antro|club|cumbia|parranda|joda|rumba|prenda|de fiesta)\b/i, "party"],
-  [/\b(atardecer|sunset|golden hour|playa|verano|brisa|domingo tranquil|tarde tranquil)\b/i, "sunset"],
+  [/\b(atardecer|sunset|golden hour|playa|verano|brisa|domingo tranquil[oa]?|tarde tranquil[oa]?)\b/i, "sunset"],
   [/\b(tusa|despecho|cachos?|infiel|infidelidad|traici[oó]n|me\s+terminaron?|me\s+dej[oó]|despechad[oa]|con\s+el\s+coraz[oó]n\s+partido)\b/i, "heartbreak"],
   [/\b(arrech[oa]|emperrad[oa]|que\s+rabia|mal\s+genio|estoy\s+bravo|putead[oa]|con\s+rabia)\b/i, "angry"],
   [/\b(modo\s*bestia|modo\s*guerra|con\s+toda|pre\s*(entreno|workout)|al\s*100|al\s*cien|hiit|spinning|boxeo|marat[oó]n|crossfit)\b/i, "energy"],
-  [/\b(fiest[oó]n|fiest[aá]n|bellak|maleanteo|jolgorio|perrear|prenderla|a\s+bailar|todos\s+a\s+bailar|pista\s*de\s*baile)\b/i, "party"],
+  [/\b(fiest[oó]n|fiest[aá]n|bellak\w*|maleanteo|jolgorio|perrear|prenderla|a\s+bailar|todos\s+a\s+bailar|pista\s*de\s*baile)\b/i, "party"],
   [/\b(hora\s*dorada|atardeceres|tardes\s*de\s*verano|chiringuito|terraza|en\s*la\s*piscina|pool\s*party|alberca|asado|parrillada|bbq)\b/i, "sunset"],
   [/\b(ne[oó]n|after(\s*party)?|luces\s*de\s*la\s*ciudad|ciudad\s*de\s*noche)\b/i, "night"],
   [/\b(oto[nñ]al|autumn|tardes\s*grises)\b/i, "rainy"],
@@ -1492,7 +1492,8 @@ export function extractQuantity(prompt: string): number | null {
   if (/\bun\s+par\b/.test(t)) return 2;
 
   // «dame un vallenato / una balada» (singular + género/mood/canción) -> 1.
-  const singular = t.match(/\bun[ao]?\s+([a-záéíóúñü]+)/);
+  // «para una fiesta», «en una reunión»: es la ocasión, no una sola canción.
+  const singular = t.match(/(?<!\b(?:para|en|por|de)\s)\bun[ao]?\s+([a-záéíóúñü]+)/);
   if (singular) {
     const w = singular[1].toLowerCase();
     if (!/^(mezcla|sesi[oó]n|selecci[oó]n|combinaci[oó]n|lista|playlist|ronda|mix|poco|par|resto|rato|vez|idea)$/.test(w)) {
@@ -2010,13 +2011,24 @@ function extractPlaylistName(text: string): string | null {
   return quoted?.[1]?.trim() || null;
 }
 
-function extractPlaylistContentPrompt(text: string, explicitName: string | null): string | null {
-  const playlistMatch = text.match(/^[\s\S]*?\b(?:playlist|lista\s+de\s+reproducci[oó]n|lista)\b/i);
-  if (!playlistMatch) return null;
-  let content = text.slice(playlistMatch[0].length);
-  if (explicitName) content = content.replace(/[“«"][^”»"]+[”»"]/g, " ");
-  content = content
-    .replace(/\b(?:llamad[oa]|de\s+nombre|con\s+el\s+nombre|que\s+se\s+llame)\b[\s\S]*$/i, " ")
+const PLAYLIST_NAME_KEYWORD = /\b(?:llamad[oa]|de\s+nombre|con\s+el\s+nombre|que\s+se\s+llame)\b/i;
+
+/**
+ * Nombre sin comillas: «llamada Viaje con canciones de carretera» da el nombre
+ * «Viaje» y el contenido «canciones de carretera». Sin «con canciones…», todo
+ * lo que sigue es el nombre.
+ */
+function splitUnquotedPlaylistName(text: string): { name: string; content: string | null } | null {
+  const after = text.match(/\b(?:llamad[oa]|de\s+nombre|con\s+el\s+nombre|que\s+se\s+llame)\s+([\s\S]+)$/i)?.[1];
+  if (!after) return null;
+  const split = after.match(/^([\s\S]+?)\s+(?:con|de)\s+((?:canciones?|temas?|m[uú]sica|rolas?|pistas?)\b[\s\S]*)$/i);
+  const name = (split?.[1] ?? after).replace(/[?!.¡,;:]+$/g, "").trim();
+  if (name.length < 2 || name.length > 60) return null;
+  return { name, content: split?.[2] ?? null };
+}
+
+function cleanPlaylistContent(content: string): string | null {
+  const clean = content
     .replace(/^\s*con\s+/i, "")
     .replace(/^\s*(?:de|del)\s+/i, "")
     .replace(/^\s*(?:canciones?|temas?|pistas?)\s+(?:de\s+)?/i, "")
@@ -2024,7 +2036,15 @@ function extractPlaylistContentPrompt(text: string, explicitName: string | null)
     .replace(/[?!.¡,;:]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  return content.length >= 2 ? content : null;
+  return clean.length >= 2 ? clean : null;
+}
+
+function extractPlaylistContentPrompt(text: string, explicitName: string | null): string | null {
+  const playlistMatch = text.match(/^[\s\S]*?\b(?:playlist|lista\s+de\s+reproducci[oó]n|lista)\b/i);
+  if (!playlistMatch) return null;
+  let content = text.slice(playlistMatch[0].length);
+  if (explicitName) content = content.replace(/[“«"][^”»"]+[”»"]/g, " ");
+  return cleanPlaylistContent(content.replace(/\b(?:llamad[oa]|de\s+nombre|con\s+el\s+nombre|que\s+se\s+llame)\b[\s\S]*$/i, " "));
 }
 
 function detectPlaylistCreation(
@@ -2043,9 +2063,9 @@ function detectPlaylistCreation(
     " ",
   );
   const topTracks = PERSONAL_TOP_TRACK_PATTERNS.test(countText);
-  const explicitName = /\b(?:llamad[oa]|de\s+nombre|con\s+el\s+nombre|que\s+se\s+llame)\b/i.test(text)
-    ? extractPlaylistName(text)
-    : null;
+  const quotedName = PLAYLIST_NAME_KEYWORD.test(text) ? extractPlaylistName(text) : null;
+  const unquoted = quotedName || !PLAYLIST_NAME_KEYWORD.test(text) ? null : splitUnquotedPlaylistName(text);
+  const explicitName = quotedName ?? unquoted?.name ?? null;
   const requested = extractQuantity(countText);
   if (topTracks) {
     return {
@@ -2060,7 +2080,9 @@ function detectPlaylistCreation(
     /\b(?:actual[ií][zc]\w*|renu[eé]v\w*|refres[cq]\w*|program\w*)\b[\s\S]*$/i,
     " ",
   );
-  const prompt = extractPlaylistContentPrompt(promptText, explicitName);
+  const prompt =
+    extractPlaylistContentPrompt(promptText, quotedName) ??
+    (unquoted?.content ? cleanPlaylistContent(unquoted.content) : null);
   if (!prompt) return null;
   return {
     source: "dj_request",
@@ -2112,7 +2134,7 @@ function extractArtistAllName(raw: string): string | null {
 const ARTIST_TOP_TRIGGERS = /\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de\b|lo\s+mejor\s+de\b|los?\s+[eé]xitos\s+de\b|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de\b|greatest\s+hits\s+de\b|lo\s+m[aá]s\s+pegado\s+de\b)\b/i;
 const ARTIST_TOP_HEAD = /^[\s\S]*?\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de|lo\s+mejor\s+de|los?\s+[eé]xitos\s+de|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de|greatest\s+hits\s+de|lo\s+m[aá]s\s+pegado\s+de)\b\s*/i;
 
-const SIMILAR_PATTERNS = /\b(parecid[oa]s?|similares?|m[aá]s\s+como\s+est[ao]|como\s+est[ao]|radio\s+de\s+est[ao]|algo\s+parecido|canciones?\s+como|algo\s+como|m[aá]s\s+de\s+(esto|lo\s+mismo|este\s+estilo)|del\s+mismo\s+estilo|m[aá]s\s+as[ií])(?![a-záéíóúñü0-9_])/i;
+const SIMILAR_PATTERNS = /\b(parecid[oa]s?|similares?|m[aá]s\s+como\s+est[ao]|como\s+est[ao]|radio\s+de\s+est[ao]|algo\s+parecido|canciones?\s+como|algo\s+como|m[aá]s\s+de\s+(esto|lo\s+mismo|este\s+estilo)|del\s+mismo\s+estilo|m[aá]s\s+as[ií]|m[aá]s\s+(?:canciones|temas|m[uú]sica|rolas)\s+as[ií]|(?:canciones|temas|rolas)\s+as[ií])(?![a-záéíóúñü0-9_])/i;
 
 const DISCOVER_BARE_PATTERNS = /\b(desc[uú]breme|quiero\s+descubrir|descubrir\s+algo\s+nuevo|algo\s+que\s+no\s+haya\s+escuchado|que\s+no\s+conozca|artistas?\s+nuevos?(\s+para\s+m[ií])?)(?![a-záéíóúñü0-9_])/i;
 
@@ -2121,6 +2143,7 @@ const CHARTS_PATTERNS = /(?<![a-záéíóúñü0-9_])([eé]xitos\s+del\s+momento
 const ARTIST_INFO_TRIGGERS = /\b(qui[eé]n\s+es|h[aá]blame\s+de|cu[eé]ntame\s+de|info\s+de|informaci[oó]n\s+de|bio\s+de|datos\s+de)\b/i;
 const ARTIST_INFO_HEAD = /^[\s\S]*?\b(qui[eé]n\s+es|h[aá]blame\s+de|cu[eé]ntame\s+de|info\s+de|informaci[oó]n\s+de|bio\s+de|datos\s+de)\b\s*/i;
 
+const QUEUE_ADD_PHRASES = /\b(?:a\s+)?la\s+cola\b|\ben\s+la\s+cola\b|\bpara\s+despu[eé]s\b|\ba\s+continuaci[oó]n\b|\bde\s+siguiente\b|\bencola\b/gi;
 const QUEUE_ADD_TRIGGERS = /\b(a\s+la\s+cola|en\s+la\s+cola|despu[eé]s|a\s+continuaci[oó]n|que\s+siga|de\s+siguiente|encola|para\s+despu[eé]s)\b/i;
 
 const LANGUAGE_PATTERNS: [RegExp, LanguageKey][] = [
@@ -2247,6 +2270,27 @@ function validRemainderArtists(remainder: string): string[] {
   return artists.filter((a) => !/^(esta|este|estos|estas|la|el|lo|una?)\s/i.test(a)).slice(0, 3);
 }
 
+/** Los «90» de «los 90» no son cantidad: se quitan antes de contar. */
+function withoutDecades(text: string): string {
+  return text
+    .replace(/\b(19[789]\d|20[012]\d)\b/g, " ")
+    .replace(/\b(de\s+)?los\s+\d{2,4}s?\b/gi, " ")
+    .replace(/\b\d{2}s\b/g, " ");
+}
+
+/** «parecido pero de los 90 / más tranquilo / en inglés»: lo que sigue a «pero» manda. */
+function hasExtraConstraint(text: string): boolean {
+  const after = text.split(/\bpero\b/i).slice(1).join(" ");
+  if (!after.trim()) return false;
+  return (
+    extractDecades(after).length > 0 ||
+    detectMoods(after).length > 0 ||
+    detectGenres(after).length > 0 ||
+    detectContext(after) !== null ||
+    LANGUAGE_PATTERNS.some(([pattern]) => pattern.test(after))
+  );
+}
+
 function detectSimilar(text: string): { songQuery: string | null; skip: boolean } | null {
   if (!SIMILAR_PATTERNS.test(text)) return null;
   const m =
@@ -2267,6 +2311,8 @@ function detectSimilar(text: string): { songQuery: string | null; skip: boolean 
 
 function extractQueueAddQuery(text: string): string | null {
   if (!QUEUE_ADD_TRIGGERS.test(text)) return null;
+  // Varias canciones de alguien («agrega 10 canciones de feid a la cola») es una sesión, no un título.
+  if (/\b(?:canciones|temas|rolas|pistas)\s+(?:de|del)\b/i.test(text)) return null;
   const q = text
     .replace(/^(hola|hey|oye|livi|dj|por\s*favor)\s+/i, "")
     .replace(/(?<![a-záéíóúñü0-9_])(pon|ponme|agrega|agr[eé]gale?|a[nñ]ade|a[nñ][aá]dele?|s[uú]male?|mete|m[eé]tele?|echa|[eé]chale|coloca|quiero|dame)\b/gi, " ")
@@ -2552,8 +2598,8 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
   }
   if (LIKED_PATTERNS.test(text)) return { kind: "liked", quantity };
   const similar = detectSimilar(text);
-  if (similar && !similar.skip) {
-    return { kind: "similar", songQuery: similar.songQuery, quantity: extractQuantity(text) ?? 20 };
+  if (similar && !similar.skip && !hasExtraConstraint(text)) {
+    return { kind: "similar", songQuery: similar.songQuery, quantity: extractQuantity(withoutDecades(text)) ?? 20 };
   }
   if (DISCOVER_BARE_PATTERNS.test(text)) return { kind: "discover", quantity };
   const recomBare = text.match(/\brecomi[eé]ndame\b/i);
@@ -2571,12 +2617,7 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
   if (CHARTS_PATTERNS.test(text)) return { kind: "charts", quantity: extractQuantity(text) ?? 30 };
   const decades = extractDecades(text);
   if (decades.length > 0) {
-    // Los «90» de «los 90» no son cantidad: se quitan antes de contar.
-    const noDecade = text
-      .replace(/\b(19[789]\d|20[012]\d)\b/g, " ")
-      .replace(/\b(de\s+)?los\s+\d{2,4}s?\b/gi, " ")
-      .replace(/\b\d{2}s\b/g, " ");
-    return { kind: "decade", decades, quantity: extractQuantity(noDecade) ?? DEFAULT_QUANTITY };
+    return { kind: "decade", decades, quantity: extractQuantity(withoutDecades(text)) ?? DEFAULT_QUANTITY };
   }
   const context = detectContext(text);
   if (context) return { kind: "context", context, quantity };
@@ -2587,6 +2628,11 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
     const remainder = text.replace(ARTIST_INFO_HEAD, "").trim();
     const artistsInfo = validRemainderArtists(remainder);
     if (artistsInfo.length > 0) return { kind: "artist_info", artists: artistsInfo };
+  }
+  // «agrega 10 canciones de feid a la cola»: es una sesión; la vista previa ya ofrece añadirla al final.
+  if (QUEUE_ADD_TRIGGERS.test(text) && /\b(?:canciones|temas|rolas|pistas)\s+(?:de|del)\b/i.test(text)) {
+    const withoutQueue = text.replace(QUEUE_ADD_PHRASES, " ").replace(/\s+/g, " ").trim();
+    if (withoutQueue && withoutQueue !== text) return parseDjRequest(withoutQueue);
   }
   const queueAddQuery = extractQueueAddQuery(text);
   if (queueAddQuery) {

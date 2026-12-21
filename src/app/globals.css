@@ -2,8 +2,9 @@
 @import "./wrapped.css";
 
 @theme {
-  /* Paleta Spotify */
-  --color-base: #000000;
+  /* Paleta Spotify. Ningún color puede llamarse como un tamaño de letra (xs, sm, base, lg…):
+     «text-base» pintaba el texto de negro en vez de darle 16 px. */
+  --color-canvas: #000000;
   --color-panel: #121212;
   --color-elev: #1a1a1a;
   --color-hover: #1f1f1f;
@@ -44,7 +45,7 @@
 html,
 body {
   height: 100%;
-  background: var(--color-base);
+  background: var(--color-canvas);
   color: var(--color-text);
   /* La app nunca se desplaza en horizontal: si algún elemento se pasa de
      ancho (p. ej. con letra grande del sistema), se recorta en vez de
@@ -80,6 +81,22 @@ body {
   background-clip: content-box;
 }
 
+/* Botón pequeño con zona táctil de 44 px: el dibujo no cambia. Necesita `relative` o
+   `absolute`. No usar en botones de borrar dentro de una lista ni entre botones pegados. */
+@utility tap {
+  @media (any-pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+      border-radius: inherit;
+    }
+  }
+}
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

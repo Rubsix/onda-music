@@ -1263,7 +1263,10 @@ export default function DjLiviView({
         intent.name ??
         `Sesión DJ Livi ${new Date().toLocaleDateString("es", { day: "numeric", month: "short" })}`;
       try {
-        const id = await localPlaylists.createPlaylist(name, `Guardada por DJ Livi · ${sessionTitle}`);
+        // Spotify no admite canciones que solo están en YouTube: con alguna, la playlist vive en ONDA.
+        const id = await localPlaylists.createPlaylist(name, `Guardada por DJ Livi · ${sessionTitle}`, null, {
+          localOnly: tracksRequireLocalOnlyPlaylist(tracks),
+        });
         await localPlaylists.addTracksToPlaylist(id, tracks);
         return `¡Listo! Guardé ${tracks.length} canciones en tu playlist «${name}». La encuentras en tu biblioteca.`;
       } catch (e) {
@@ -1463,7 +1466,10 @@ export default function DjLiviView({
           ? "Creada por DJ Livi a partir de tu top personal de Spotify."
           : `Selección de DJ Livi a partir de: ${refreshPrompt ?? "tu petición"}.`;
         try {
-          const id = await localPlaylists.createPlaylist(playlistName, description);
+          // Con una sola canción solo de YouTube, Spotify rechazaba todas y la playlist quedaba vacía.
+          const id = await localPlaylists.createPlaylist(playlistName, description, null, {
+            localOnly: tracksRequireLocalOnlyPlaylist(tracks),
+          });
           let syncError: string | null = null;
           try {
             await localPlaylists.addTracksToPlaylist(id, tracks);

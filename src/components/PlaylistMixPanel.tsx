@@ -61,7 +61,7 @@ export default function PlaylistMixPanel({ playlistId, tracks, onPlayRow }: {
           aria-checked={enabled}
           aria-label="Activar Mix en esta playlist"
           onClick={() => setPlaylistMixEnabled(playlistId, !enabled)}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${enabled ? "bg-green" : "bg-white/20"}`}
+          className={`tap relative h-7 w-12 shrink-0 rounded-full transition-colors ${enabled ? "bg-green" : "bg-white/20"}`}
         >
           <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`} />
         </button>

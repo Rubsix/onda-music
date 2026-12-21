@@ -93,7 +93,7 @@ export default function SearchAutocomplete({
                 onQueryChange("");
                 inputRef.current?.focus();
               }}
-              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${variant === "web" ? "text-white/60 hover:bg-white/10 hover:text-white" : "text-black/60 hover:bg-black/10 hover:text-black"}`}
+              className={`tap relative grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${variant === "web" ? "text-white/60 hover:bg-white/10 hover:text-white" : "text-black/60 hover:bg-black/10 hover:text-black"}`}
             >
               <XIcon className="h-4 w-4" />
             </button>

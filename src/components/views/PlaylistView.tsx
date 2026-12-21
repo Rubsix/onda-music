@@ -875,7 +875,7 @@ export default function PlaylistView({
                     type="button"
                     onClick={() => setFilter("")}
                     aria-label="Limpiar búsqueda"
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                    className="tap relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1277,8 +1277,12 @@ export default function PlaylistView({
               addedAts={enhanceActive ? undefined : visibleAddedAts}
               showDate={!isLocal && !(isCtx && player.shuffleMode !== "off")}
               onPlayRow={(i) => {
-                if (!filter && sourceFilter === "all" && isCtx && player.shuffleMode !== "off" && player.queue.length > 0) {
-                  player.playAt(i);
+                // La tabla puede ir filtrada por género u ordenada: se busca la canción en la cola.
+                const queueIndex = !filter && sourceFilter === "all" && isCtx && player.shuffleMode !== "off"
+                  ? player.queue.findIndex((queued) => queued.key === tableList[i]?.key)
+                  : -1;
+                if (queueIndex >= 0) {
+                  player.playAt(queueIndex);
                 } else {
                   playFrom(tableList, i);
                 }

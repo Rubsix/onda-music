@@ -119,6 +119,8 @@ describe("ListeningHistoryView playlist action", () => {
       "ONDA · Más escuchadas del historial",
       expect.stringContaining("historial de escucha"),
       null,
+      // Canciones de Spotify: la lista puede vincularse a Spotify.
+      { localOnly: false },
     );
     expect(mocks.addTracksToPlaylist).toHaveBeenCalledWith("history-playlist", [
       expect.objectContaining({ key: "a" }),

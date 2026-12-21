@@ -311,7 +311,7 @@ export default function SnakeGame({
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex flex-col bg-base text-text" role="dialog" aria-label={`Culebrita de ${playlistName}`}>
+    <div className="fixed inset-0 z-[120] flex flex-col bg-canvas text-text" role="dialog" aria-label={`Culebrita de ${playlistName}`}>
       <header className="flex items-center gap-3 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
         <button type="button" onClick={onClose} aria-label="Salir del juego" className="rounded-full p-2 hover:bg-white/10">
           <X className="h-6 w-6" />

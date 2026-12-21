@@ -495,7 +495,7 @@ function DedicateModal({ track, onClose }: { track: Track; onClose: () => void }
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/25 text-white transition-colors hover:bg-black/40"
+          className="tap absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/25 text-white transition-colors hover:bg-black/40"
         >
           <X className="h-4 w-4" />
         </button>

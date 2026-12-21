@@ -13,7 +13,7 @@ html[data-native] body {
 html[data-native] .onda-shell {
   height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
-html[data-native] .onda-shell > .bg-base nav { padding-bottom: 0; }
+html[data-native] .onda-shell > .bg-canvas nav { padding-bottom: 0; }
 html[data-native] .fixed.inset-0 {
   padding-top: max(1rem, env(safe-area-inset-top, 0px));
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));

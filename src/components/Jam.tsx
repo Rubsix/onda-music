@@ -97,7 +97,7 @@ function JamLyricStrip({ onClose }: { onClose: () => void }) {
   if (!player.current) return null;
   return createPortal(
     <div role="status" aria-live="polite" className="jam-lyric-strip pointer-events-auto fixed bottom-[calc(8.4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[55] w-[min(94vw,34rem)] -translate-x-1/2 rounded-3xl border border-white/10 bg-black/80 px-5 py-3 text-center shadow-2xl backdrop-blur-xl md:bottom-36">
-      <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
+      <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="tap absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
       {lyric.status === "ready" ? (
         <>
           <p key={lyric.current ?? ""} className="jam-lyric-strip__now text-lg font-black leading-tight text-white sm:text-xl">{lyric.current}</p>
@@ -138,7 +138,7 @@ function JamChatPanel({ messages, myName, onSend, onClose }: {
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <MessageCircle className="h-4 w-4 text-cyan-300" />
         <h2 className="flex-1 text-sm font-extrabold">Chat del Jam</h2>
-        <button type="button" onClick={onClose} aria-label="Cerrar chat" className="grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar chat" className="tap relative grid h-7 w-7 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
       </header>
       <ol ref={listRef} className="max-h-72 min-h-32 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && <li className="py-6 text-center text-xs text-sub">Nadie ha escrito todavía. ¡Rompe el hielo!</li>}
@@ -1268,7 +1268,7 @@ export default function JamManager({ me }: { me: SpUser }) {
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Cerrar"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-hover hover:text-white"
+                className="tap relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-hover hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -201,7 +201,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
   if (error) {
     const status = (error as ApiError).status;
     return (
-      <div className="grid min-h-dvh place-items-center bg-base px-6">
+      <div className="grid min-h-dvh place-items-center bg-canvas px-6">
         <div className="max-w-md text-center">
           <SpotifyLogo className="mx-auto mb-6 h-12 w-12 text-green" />
           <h1 className="mb-3 text-2xl font-extrabold">No pudimos conectar con Spotify</h1>
@@ -246,7 +246,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
   // la transición es invisible y el contenido aparece ya listo.
   if (!me) {
     return (
-      <div className="onda-shell flex h-dvh gap-2 overflow-hidden bg-base p-0 md:p-2">
+      <div className="onda-shell flex h-dvh gap-2 overflow-hidden bg-canvas p-0 md:p-2">
         <div className="hidden w-[300px] shrink-0 flex-col gap-2 lg:flex xl:w-[340px]">
           <div className="rounded-lg bg-panel px-3 py-3">
             <div className="skeleton mb-2 h-7 w-24 rounded" />
@@ -280,7 +280,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
             </div>
           </div>
         </div>
-        <div className="h-[72px] shrink-0 bg-base md:h-[80px]" />
+        <div className="h-[72px] shrink-0 bg-canvas md:h-[80px]" />
       </div>
     );
   }
@@ -324,7 +324,7 @@ function ManualPlayPill() {
 function OfflineShell({ count, onExit }: { count: number; onExit: () => void }) {
   const [showNp, setShowNp] = useState(false);
   return (
-    <div className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-base p-0 md:p-2">
+    <div className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-canvas p-0 md:p-2">
       <div className="flex min-h-0 flex-1 gap-2">
         <main className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-panel md:rounded-lg">
           <div className="sticky top-0 z-30 flex items-center gap-3 bg-panel/95 px-4 py-3 backdrop-blur-xl">
@@ -350,7 +350,7 @@ function OfflineShell({ count, onExit }: { count: number; onExit: () => void }) 
         {showNp && <NowPlayingPanel onClose={() => setShowNp(false)} />}
       </div>
       <ManualPlayPill />
-      <div className="bg-base">
+      <div className="bg-canvas">
         <PlayerBar showNp={showNp} onToggleNp={() => setShowNp((s) => !s)} />
       </div>
     </div>
@@ -875,7 +875,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   return (
     <div
       data-surface={webDesktop ? "web" : "app"}
-      className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-base p-0 md:p-2"
+      className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-canvas p-0 md:p-2"
       // Evita el menú nativo del navegador en toda la app (como Spotify Desktop).
       // Los elementos con menú propio ya hacen stopPropagation.
       onContextMenu={(e) => {
@@ -1051,7 +1051,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
         {showNp && <NowPlayingPanel onClose={() => setShowNp(false)} navigate={navigate} />}
       </div>
 
-      <div className="bg-base">
+      <div className="bg-canvas">
         <PlayerBar
           showNp={showNp}
           onToggleNp={() => setShowNp((s) => !s)}
