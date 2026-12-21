@@ -46,15 +46,22 @@ const manifest = (versionCode: number) => ({
   configured: true, available: true, versionCode, versionName: `1.1.${versionCode}`,
   sha256: "a".repeat(64), apkUrl: "https://example.com/onda.apk", notes: "Novedades",
 });
-const flush = async () => { for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); }); };
+/** Espera a que termine la consulta del feed (arranca en un temporizador; en CI va lenta). */
+const until = async (done: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (!done() && Date.now() < end) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+};
 const topButton = () => container.querySelector('button[aria-label^="Actualización disponible"]') as HTMLButtonElement | null;
 const dialog = () => container.querySelector('[aria-labelledby="android-update-title"]');
 
 describe("botón de actualización de la barra superior", () => {
   it("no aparece si no hay versión nueva", async () => {
     feed = manifest(180);
+    const { apiFetch } = await import("@/lib/backend");
+    const calls = vi.mocked(apiFetch).mock.calls.length;
     act(() => root.render(<><UpdateAvailableButton /><MobileUpdatePrompt /></>));
-    await flush();
+    await until(() => vi.mocked(apiFetch).mock.calls.length > calls);
+    await until(() => false, 50);
     expect(topButton()).toBeNull();
     expect(dialog()).toBeNull();
   });
@@ -62,7 +69,7 @@ describe("botón de actualización de la barra superior", () => {
   it("sigue tras «Más tarde» y vuelve a abrir el aviso", async () => {
     feed = manifest(181);
     act(() => root.render(<><UpdateAvailableButton /><MobileUpdatePrompt /></>));
-    await flush();
+    await until(() => dialog() !== null);
     expect(dialog()).not.toBeNull();
     expect(topButton()?.getAttribute("aria-label")).toContain("1.1.181");
     const later = [...container.querySelectorAll("button")].find((b) => b.textContent === "Más tarde")!;

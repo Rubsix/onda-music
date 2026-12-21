@@ -24,6 +24,8 @@ Formato de una entrada:
 
 **Comprobado:** `UpdateAvailableButton.test.tsx` con el feed simulado. Sin versión nueva no hay botón. Con una versión nueva aparecen el aviso y el botón, el botón sigue tras «Más tarde» y vuelve a abrir el aviso. Captura de la barra en el navegador (Pixel 7). lint 0 errores, tipos sin errores y 1322 pruebas sin fallos.
 
+La primera publicación falló en el CI de `main` (la de la rama había pasado). La prueba esperaba la consulta del feed con unos pocos ciclos fijos, y la consulta arranca en un temporizador. Ahora espera a que aparezca el aviso, hasta 3 s.
+
 **Sin comprobar:** en un teléfono, con el feed real.
 
 ## 2026-12-21 · Los botones de velocidad solo subían la velocidad
