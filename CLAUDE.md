@@ -44,6 +44,8 @@ Las pruebas Java y el APK necesitan JDK 21 y el SDK de Android. En el PC del usu
 - No hagas push a `main`, merge ni `push --force` sin que el usuario lo pida.
 - Mensajes de commit en español y escritos para quien usa la app: el CI los convierte en las notas de la versión.
 - **`[apk]` y `[apk-test]` en un commit de `main` publican una versión en los teléfonos.** `[apk]` llega a la app oficial y a ONDA Test; `[apk-test]`, solo a ONDA Test. No los uses sin visto bueno. En otras ramas no publican, pero podrían hacerlo si ese commit termina siendo la punta de `main`.
+- **Regla del usuario (21-dic-2026):** cada cambio terminado y probado se publica en ONDA Test: pasa a `main` con `[apk-test]` en el último commit, sin preguntar. `[apk]` (app oficial) solo cuando el usuario lo diga; entonces se pasa a la app oficial lo que ya está en ONDA Test. La web (spotv3) se decidirá más adelante: no la toques.
+- El mensaje del commit con `[apk-test]` son las notas de la versión: resume para quien usa la app todo lo que entra en ella.
 - Un push que toque `src/`, `mobile/`, `public/`, `android/`, `tests/` o la configuración lanza el CI completo (hasta 35 minutos). Uno que solo toque `docs/`, `scripts/` o este archivo no lo lanza.
 - Nunca subas `.env`, cookies, tokens, `*.jks` ni `*.keystore`.
 

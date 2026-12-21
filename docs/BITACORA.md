@@ -34,7 +34,9 @@ Trabajo en la rama `claude/upbeat-knuth-aep5d9`, que parte de `main` (`4caa8de`)
 
 **Sin comprobar:** el menú y los textos en un teléfono real. Esta rama no publica: el APK de ONDA Test solo sale de `main` con `[apk-test]`.
 
-**Sigue:** probar en el teléfono; decidir D-07 (llevar el botón único a la app oficial y la web) y D-08 (rama propia para la web en spotv3); pasar a `main` con `[apk-test]` cuando el usuario lo pida.
+**Publicado:** el usuario pidió publicarlo en ONDA Test y que, desde ahora, cada cambio de prueba se publique ahí; la app oficial (`[apk]`) solo cuando lo avise. Se pasó a `main` con `[apk-test]`.
+
+**Sigue:** probar en el teléfono; decidir D-07 (llevar el botón único a la app oficial y la web) y D-08 (rama propia para la web en spotv3).
 
 ## 2026-12-21 · Fallos que reportó el autor de ONDA
 
