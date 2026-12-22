@@ -13,7 +13,7 @@ import {
   spotuiSearch,
 } from "@/lib/spotui-engine";
 import { toTrack, type SpArtist, type SpTrack, type Track } from "@/lib/types";
-import { pickArtistMatch, trackCreditsArtist } from "@/lib/dj-artist-match";
+import { artistKey, pickArtistMatch, trackCreditsArtist } from "@/lib/dj-artist-match";
 import { ARTIST_RELEASE_LOOKBACK_DAYS, getReleaseTimestamp } from "@/lib/artist-notifications";
 import { fisherYatesShuffle } from "@/lib/random";
 import {
@@ -1024,6 +1024,15 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
       const songSearchQuery = intent.songArtist
         ? `${intent.songQuery} ${intent.songArtist}`
         : intent.songQuery;
+      // «pon martin garrix»: si lo pedido es exactamente el nombre de un artista, es ese artista
+      // (antes se armaba una radio alrededor de la primera canción que contenía el nombre).
+      if (!intent.songArtist) {
+        const asArtist = await spotuiSearch(session.token, intent.songQuery, 5, 0).catch(() => null);
+        const exact = (asArtist?.artists?.items ?? []).find((artist) => artistKey(artist.name ?? "") === artistKey(intent.songQuery));
+        if (exact?.name) {
+          return NextResponse.json(await handleArtistRequest(session, [exact.name], firstName, intent.quantity));
+        }
+      }
       const results = await searchTracks(session.token, songSearchQuery, 10);
       // Calidad de coincidencia: el top-hit no siempre es la canción pedida.
       // Se exige título coincidente (+ artista cuando se pidió «X de Y»).

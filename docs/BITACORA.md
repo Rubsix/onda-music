@@ -13,6 +13,20 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · «Ayúdame a crear una cola de canciones de Martin Garrix» armaba una radio ajena
+
+**Hallazgo (captura del usuario):** con el artista fuera del diccionario, la frase se interpretaba como la canción «martin garrix». El servidor armaba entonces una radio alrededor del primer tema que contenía el nombre: DJ Tao, Mikecrack, El Gran Martín Elías… El filtro del teléfono no actuaba porque la intención era `song`.
+
+**Hecho:**
+
+- `normalizeDjPhrasing` (`dj-nlu.ts`) lleva las formas largas a la que el DJ entiende: quita «ayúdame a / puedes / quiero que», convierte «crear una cola/sesión de» en «pon» y pasa la duración final («… de/por/para 2 horas») al principio. No toca las peticiones de listas.
+- «canciones/música/temas de X» es siempre un artista, aunque no esté en el diccionario.
+- En el servidor, una «canción» que coincide exactamente con el nombre de un artista se trata como ese artista.
+
+**Comprobado:** pruebas nuevas en `dj-nlu.test.ts` y `route.test.ts` (la del servidor usa el caso de la captura). En onda-music, `vitest` completo en verde (251 archivos, 1372 pruebas), además de tipos y lint. En spotv3 (`b9010f9`) pasaron tipos, lint, `vitest` (1199 pruebas) y `next build`.
+
+**Sin comprobar:** no se probó en vivo; el proxy bloquea `spotv3.vercel.app`.
+
 ## 2026-12-22 · «2 horas de Martin Garrix» traía a Maluma: el servidor del teléfono es spotv3
 
 **Hallazgo:** el APK pide el DJ a `spotv3.vercel.app` (`DEFAULT_BACKEND_URL`), y spotv3 (master `d563556`) tiene la ruta `/api/dj` antigua: filtra por nombre contenido (`includes`) y mete los recopilatorios enteros. Las correcciones del servidor en `src/app/api/dj/route.ts` (filtro por id, `pickArtistMatch`, bandas sonoras, género con idioma) no llegan al teléfono hasta que spotv3 incorpore `main`.

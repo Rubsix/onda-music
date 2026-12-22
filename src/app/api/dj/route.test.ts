@@ -479,3 +479,34 @@ describe("long sessions by duration", () => {
     expect(body.sessionTitle).toContain("rock");
   });
 });
+
+describe("nombre de artista pedido como canción", () => {
+  it("«crea una cola de martin garrix» arma la sesión del artista, sin radio de otros", async () => {
+    const garrix = Array.from({ length: 12 }, (_, index) => ({
+      ...resultTrack(`garrix-${index}`, `Garrix ${index}`, "Martin Garrix"),
+      artists: [{ id: "garrix-id", name: "Martin Garrix" }],
+    }));
+    const others = [
+      resultTrack("tao", "MARTINWHITE Turreo", "DJ Tao"),
+      resultTrack("mike", "Toma Tu Martillo", "Mikecrack"),
+      resultTrack("elias", "Problema Tuyo", "El Gran Martín Elías"),
+    ];
+    engineMocks.spotuiSearch.mockImplementation(async () => ({
+      artists: { items: [{ id: "garrix-id", name: "Martin Garrix" }] },
+      tracks: { items: [...others, ...garrix] },
+    }));
+    engineMocks.spotuiGetTopTracks.mockResolvedValue({ items: [] });
+    engineMocks.spotuiGetLikedTracks.mockResolvedValue({ items: [] });
+    engineMocks.spotuiGetAlbum.mockResolvedValue(null);
+    const response = await POST(new NextRequest("https://onda.example/api/dj", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "Ayúdame a crear una cola de martin garrix" }),
+    }));
+    const body = await response.json() as { tracks: { artists: { name: string }[] }[]; error?: string };
+    expect(response.status).toBe(200);
+    expect(body.tracks.length).toBeGreaterThan(0);
+    expect(body.tracks.every((track) => track.artists.some((artist) => artist.name === "Martin Garrix"))).toBe(true);
+    expect(engineMocks.spotuiGetTrackRadio).not.toHaveBeenCalled();
+  });
+});

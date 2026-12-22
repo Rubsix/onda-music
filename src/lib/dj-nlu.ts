@@ -1924,6 +1924,35 @@ export function detectExclusion(text: string): Extract<DjIntent, { kind: "exclud
   return { kind: "exclude", artists: artists.map((name) => canonicalArtist(name)), genres: [] };
 }
 
+const DURATION_WORDS = "(?:\\d+(?:[.,]\\d+)?|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|veinticuatro|media)";
+const TRAILING_DURATION = new RegExp(`^(.+?)\\s+(?:de|por|para|durante|que\\s+dure(?:n)?)\\s+(${DURATION_WORDS}\\s*(?:horas?|horitas?|hrs?|h)(?:\\s+y\\s+(?:media|medio|cuarto))?)$`, "i");
+
+/**
+ * Lleva las formas largas de pedir a la que el DJ entiende:
+ * «ayúdame a crear una cola de canciones de Martin Garrix de 2 horas» -> «2 horas de canciones de Martin Garrix».
+ * Antes se buscaba una canción llamada «Ayúdame a crear una cola…» y entraban artistas al azar.
+ */
+export function normalizeDjPhrasing(raw: string): string {
+  let text = raw
+    .replace(/^(?:(?:oye|hola|livi|dj)[,\s]+)*/i, "")
+    .replace(/^(?:(?:me\s+)?ay[uú]d(?:a|as|ar[ií]as)(?:me)?\s+a|(?:me\s+)?(?:puedes|podr[ií]as)|quiero\s+que\s+(?:me\s+)?|necesito\s+que\s+(?:me\s+)?)\s*/i, "")
+    .trim();
+  // «crear una cola/sesión/selección de…»: es pedir música (las listas y playlists se guardan, siguen su camino).
+  text = text.replace(/^(?:crear|crea|cr[eé]ame|armar|arma|arm[aá]me|hacer|haz|hazme|h[aá]zme|preparar|prepara|prep[aá]rame|montar|monta|m[oó]ntame|poner|pon|ponme|dame|quiero)\s+(?:una?\s+|mi\s+)?(?:nueva\s+)?(?:cola|sesi[oó]n|selecci[oó]n|tanda|ronda)(?:\s+de\s+(?:m[uú]sica|reproducci[oó]n))?(?:\s+(?:de|con))?\s+/i, "pon ");
+  text = text.replace(/^(?:poner|ponerme|reproducir|tocar|sonar)\s+/i, "pon ");
+  // Las listas y playlists tienen su propio intérprete: no se tocan.
+  if (/\b(?:playlist|lista|listado)\b/i.test(text)) return text.replace(/\s+/g, " ").trim();
+  text = text.replace(/\b(?:con|que\s+tenga)\s+(canciones|temas|m[uú]sica)\s+de\b/gi, "$1 de");
+  // «… de 2 horas», «… por 2 horas», «… para 2 horas»: la duración va delante.
+  const lead = text.match(/^(pon|ponme|dame|quiero|toca|reproduce|necesito)\s+/i);
+  const body = lead ? text.slice(lead[0].length) : text;
+  const trailing = /^(?:la|el|esta|esa)\s+(?:canci[oó]n|tema|pista|mezcla)\b/i.test(body) ? null : body.match(TRAILING_DURATION);
+  if (trailing) text = `${lead ? lead[1] + " " : ""}${trailing[2]} de ${trailing[1]}`;
+  // «una cola de 2 horas de X» -> «2 horas de X».
+  text = text.replace(/\b(?:una?\s+)?(?:cola|sesi[oó]n|selecci[oó]n)\s+de\s+(?=\d|una?\s+hora|dos\s|tres\s|media\s)/i, "");
+  return text.replace(/\s+/g, " ").trim();
+}
+
 /** Sin una sesión que ajustar, «algo más movido» es pedir ese ánimo directamente. */
 export function refineWithoutSession(intent: Extract<DjIntent, { kind: "refine" }>): DjIntent {
   const operators: DjOperators = { replace: false, append: false, strictOnly: false, discover: false };
@@ -2608,13 +2637,13 @@ export const DJ_HELP_REPLY = [
 export function parseDjRequest(rawPrompt: string): DjIntent {
   // La cortesía no es parte de lo que se pide: «ponme Feid por favor» buscaba «Feid por favor».
   // También los signos de pregunta y exclamación: «¿qué está sonando?» buscaba esa canción.
-  const text = rawPrompt
+  const text = normalizeDjPhrasing(rawPrompt
     .trim()
     .replace(/^[¿¡\s]+/, "")
     .replace(/[?!.\s]+$/, "")
     .replace(/^(?:por\s+favor|porfa|plis)[,\s]+/i, "")
     .replace(/[,\s]+(?:por\s+favor|porfa(?:vor)?|plis|please|gracias)[\s!.?¡¿]*$/i, "")
-    .trim();
+    .trim());
   if (!text) return { kind: "greeting", quantity: DEFAULT_QUANTITY };
 
   const operators = detectOperators(text);
@@ -2874,6 +2903,22 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
 
   // CANCIÓN ESPECÍFICA («pon save your tears», «colócame faltas tú de morat»).
   // Antes que género/artista: extractArtists reclamaría el título como banda.
+  // «canciones de Martin Garrix», «música de David Guetta»: nadie pide así una canción concreta,
+  // es un artista aunque no esté en el diccionario. Antes se buscaba una canción con ese nombre
+  // y se armaba una radio con artistas que no tenían nada que ver.
+  const explicitArtistName = text.match(/^(?:(?:ponme|pon|dame|quiero\s+escuchar|quiero\s+o[ií]r|quiero|toca|reproduce|busca|necesito)\s+)?(?:m[uú]sica|canciones|temas|pistas|rolas)\s+(?:de|del)\s+(.+)$/i)?.[1]?.trim();
+  if (
+    explicitArtistName &&
+    !hasGenres &&
+    !hasMoods &&
+    explicitArtistName.split(/\s+/).length <= 5 &&
+    extractDecades(explicitArtistName).length === 0 &&
+    !/^(?:la|el|los|las|un|una|mi|tu|su|fondo|cumplea[nñ]os|boda|bodas|graduaci[oó]n|iglesia|cuna|ni[nñ]os|beb[eé]s|juegos?|videojuegos?|anime|pel[ií]culas?|series?|ahora|hoy|antes|siempre)\b/i.test(explicitArtistName)
+  ) {
+    if (artists.length > 1) return { kind: "artists_mix", artists, operators, quantity };
+    return { kind: "artist", artists: artists.length === 1 ? artists : [canonicalArtist(explicitArtistName)], operators, quantity };
+  }
+
   const songRequest = extractSongRequest(text);
   if (songRequest) {
     return { kind: "song", songQuery: songRequest.song, songArtist: songRequest.artist, operators, quantity };
@@ -2927,6 +2972,7 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
 
   const subjectIsGenre = detectGenres(subject).length > 0;
   const subjectIsMood = detectMoods(subject).length > 0;
+
 
   // Peticiones genéricas sin objeto («ponme algo», «una canción», «otra cosa»): descubrir.
   if (/^(un[ao]?s?\s+)?(canci[oó]n|canciones|cancioncita|cancioncitas|tema|temas|temita|temitas|rola|rolas|rolita|rolitas|pista|pistas|algo|m[uú]sica|musiquita|music|otra\s+cosa|algo\s+diferente|algo\s+distinto)\s*$/i.test(subject)) {

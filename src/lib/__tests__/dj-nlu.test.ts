@@ -261,3 +261,22 @@ describe("DJ: lo que no quieres, ajustes, historial y más", () => {
     expect(parseDjRequest("cumbia para cocinar")).toMatchObject({ kind: "hybrid", genres: ["cumbia"], moods: ["happy"] });
   });
 });
+
+describe("DJ: formas largas de pedir", () => {
+  it("«ayúdame a crear una cola de canciones de X» es pedir al artista, también si no lo conoce", () => {
+    expect(parseDjRequest("Ayúdame a crear una cola de canciones de martin garrix")).toMatchObject({ kind: "artist", artists: ["martin garrix"] });
+    expect(parseDjRequest("pon canciones de david guetta")).toMatchObject({ kind: "artist", artists: ["david guetta"] });
+    expect(parseDjRequest("hazme una cola de canciones de calvin harris")).toMatchObject({ kind: "artist", artists: ["calvin harris"] });
+  });
+  it("la duración al final también cuenta: «… de 2 horas», «… por 2 horas»", () => {
+    for (const prompt of [
+      "ayúdame a crear una cola de canciones de martin garrix de 2 horas",
+      "ayúdame a crear una cola de canciones de martin garrix por 2 horas",
+      "necesito canciones de martin garrix para 2 horas",
+      "quiero una cola de 2 horas con canciones de martin garrix",
+    ]) {
+      expect(parseDjRequest(prompt)).toMatchObject({ kind: "hours", hours: 2, artists: ["martin garrix"] });
+    }
+    expect(parseDjRequest("puedes poner rock")).toMatchObject({ kind: "genre", genres: ["rock"] });
+  });
+});

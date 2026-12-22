@@ -182,6 +182,7 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `wheelTarget` / `genreAt` / `pickTurnTracks` / `turnFinished` | `src/lib/lab/genre-roulette.ts` | Ruleta de géneros: dónde se detiene la rueda, las 10 canciones del turno y cuándo termina. Contexto `lab:genre` (cola finita). |
 | `pickArtistMatch` / `trackCreditsArtist` | `src/lib/dj-artist-match.ts` | DJ: elegir el artista pedido entre los resultados y saber si una canción lo acredita (por id o nombre completo). |
 | `detectArtistWithVibe` | `dj-nlu.ts` | «Bad Bunny para el gym», «algo como X pero más tranquilo»: artista + ánimo (intención `hybrid`). |
+| `normalizeDjPhrasing` | `dj-nlu.ts` | «ayúdame a crear una cola de canciones de X de 2 horas» -> «pon 2 horas de canciones de X» antes de interpretar. |
 | `detectExclusion` | `dj-nlu.ts` | «sin reggaetón», «no me pongas a X», «quita las canciones de X»: intención `exclude`, que se resuelve en el teléfono. |
 | `detectRefine` / `refineWithoutSession` | `dj-nlu.ts` | «algo más movido/tranquilo/viejo»: ajusta la última selección; sin sesión, el servidor lo convierte en un ánimo. |
 | `detectHistory` / `detectSoundtrack` | `dj-nlu.ts` | «lo que escuché ayer» (historial local) y «música de la película X» (banda sonora). |
