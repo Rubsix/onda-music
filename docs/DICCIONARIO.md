@@ -183,5 +183,5 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `pickArtistMatch` / `trackCreditsArtist` | `src/lib/dj-artist-match.ts` | DJ: elegir el artista pedido entre los resultados y saber si una canción lo acredita (por id o nombre completo). |
 | `detectArtistWithVibe` | `dj-nlu.ts` | «Bad Bunny para el gym», «algo como X pero más tranquilo»: artista + ánimo (intención `hybrid`). |
 | `dominantSessionArtists` | `dj-live.ts` | Artistas de los que es una sesión del DJ; la radio infinita sigue con ellos. |
-| `isFixedOrderContext` / `fixedOrderContext` | `playback-context.ts` / `OndaPlaybackService.java` | Colas que ignoran repetir y aleatorio (turnos de la Ruleta de géneros). |
+| `isFixedOrderContext` / `QueueModes.fixedOrderContext` | `playback-context.ts` / `QueueModes.java` | Colas que ignoran repetir y aleatorio (turnos de la Ruleta de géneros). |
 

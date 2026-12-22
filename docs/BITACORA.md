@@ -18,7 +18,7 @@ Formato de una entrada:
 **Ruleta (reporte del usuario):** el turno se quedó en la canción 9, volvió a la 1 y «Saltar» no llevaba a la 10.
 - **Causa:** el turno contaba las canciones que la pantalla vio pasar. Con la app en segundo plano, o si la 10 fallaba y el motor la saltaba solo, una no se contaba. Con «repetir lista» activado, el motor volvía a la 1 y el turno no terminaba nunca.
 - **Arreglo:**
-  - La cola `lab:genre` ignora repetir y aleatorio en los dos reproductores (`fixedOrderContext`/`applyQueueModes` en Java, `isFixedOrderContext` en `player.tsx`), sin cambiar la preferencia del usuario.
+  - La cola `lab:genre` ignora repetir y aleatorio en los dos reproductores (`QueueModes.fixedOrderContext` y `applyQueueModes` en Java, `isFixedOrderContext` en `player.tsx`), sin cambiar la preferencia del usuario.
   - El turno cuenta por la posición del reproductor en la cola (`turnProgress`).
   - Termina cuando la última llegó al final (`turnFinished`), o si la cola vuelve atrás.
   - Saltar en la última termina el turno. Una canción que se queda cargando 25 s se pasa sola.

@@ -9,9 +9,9 @@ import org.junit.Test;
 public class FixedOrderContextTest {
     @Test
     public void soloLosTurnosDeLaRuletaVanEnOrdenFijo() {
-        assertTrue(OndaPlaybackService.fixedOrderContext("lab:genre:2:salsa"));
-        assertFalse(OndaPlaybackService.fixedOrderContext("lab:fit:60"));
-        assertFalse(OndaPlaybackService.fixedOrderContext("playlist:abc"));
-        assertFalse(OndaPlaybackService.fixedOrderContext(null));
+        assertTrue(QueueModes.fixedOrderContext("lab:genre:2:salsa"));
+        assertFalse(QueueModes.fixedOrderContext("lab:fit:60"));
+        assertFalse(QueueModes.fixedOrderContext("playlist:abc"));
+        assertFalse(QueueModes.fixedOrderContext(null));
     }
 }

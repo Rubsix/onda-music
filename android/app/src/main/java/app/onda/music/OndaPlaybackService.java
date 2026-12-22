@@ -2776,16 +2776,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
 
     static boolean labSkipContext(String context) { return context != null && context.startsWith("lab:"); }
 
-    /**
-     * Colas que se escuchan enteras, en orden y una sola vez (los turnos de la Ruleta de géneros):
-     * ignoran repetir y aleatorio sin cambiar la preferencia del usuario, que vuelve con la
-     * siguiente cola. Así el turno termina aunque la app esté en segundo plano.
-     */
-    static boolean fixedOrderContext(String context) { return context != null && context.startsWith("lab:genre"); }
-
     private void applyQueueModes(@Nullable ExoPlayer target) {
         if (target == null) return;
-        boolean fixed = fixedOrderContext(contextId);
+        boolean fixed = QueueModes.fixedOrderContext(contextId);
         target.setRepeatMode(fixed ? Player.REPEAT_MODE_OFF : toNativeRepeat(repeatMode));
         target.setShuffleModeEnabled(!fixed && shuffleEnabled);
     }
