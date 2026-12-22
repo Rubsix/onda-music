@@ -13,6 +13,27 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Laboratorio: Ruleta de géneros
+
+**Hecho:** el usuario la pidió.
+- **La ruleta:** una rueda a pantalla completa con 12 géneros. Al girarla elige uno al azar (no repite el anterior) y arma 10 canciones de ese género, sin repetir las de turnos anteriores. Se buscan en Spotify con `genre:` y palabras clave.
+- **Turnos:** una vez que se gira, no se puede salir hasta que termine el turno. No hay botón de cerrar y el botón Atrás de Android solo muestra un aviso. Desde el segundo giro aparece «Retirarme», que devuelve lo que sonaba antes (`snapshotSession`/`restoreSession`).
+- **Saltos:** 3 por turno. Una canción que no suena se pasa sola, sin gastar saltos.
+- **Fin del turno:** cuando ya sonaron todas y la última llegó al final (`turnFinished`). Pausar a mitad de canción no lo termina.
+- **Cola:** la nueva `lab:genre` es una cola finita en los dos reproductores (`getQueueEndPolicy` y `maybeRadio` en Java), así que no sigue con radio. Si la repetición de una canción está activa, se desactiva al empezar el turno.
+- **Récord:** se guarda el récord de turnos.
+- **Archivos:** lógica en `src/lib/lab/genre-roulette.ts`; pantalla en `src/components/lab/LabGenreRoulette.tsx`, montada en `LabRuntime`; tarjeta `GenreRouletteCard`.
+
+**Comprobado:** `genre-roulette.test.ts` con 5 pruebas: la rueda se detiene en el gajo elegido, no repite género, arma 10 canciones sin repetir, retirarse solo desde el segundo giro, y pausar no termina el turno. En el navegador (Pixel 7, con Spotify simulado):
+- girar se detuvo en Rock;
+- durante el turno no había botón de cerrar;
+- al terminar aparecieron «Girar otra vez» y «Retirarme»;
+- retirarse cerró la pantalla.
+
+lint 0 errores, tipos sin errores y 1349 pruebas sin fallos. El cambio en Java se prueba en CI.
+
+**Sin comprobar:** en el teléfono, con canciones reales.
+
 ## 2026-12-22 · Web: la Wrapped Party abre la app
 
 **Hecho:** con el permiso del usuario se tocó la web (spotv3), solo para la fiesta. En `master` entraron `PartyAppJump.tsx`, `buildPartyAppIntentUri` en `jam-app-open.ts`, `/party/[code]/page.tsx` y `public/.well-known/assetlinks.json` con `app.onda.music.test`. También la prueba `tests/party-app-jump.test.ts`. El commit no lleva `[apk]`, así que no sale ninguna versión para los teléfonos.

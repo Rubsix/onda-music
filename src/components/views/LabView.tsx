@@ -26,7 +26,7 @@ import { isAndroid, Onda } from "@/lib/native";
 import { resolveModeSource } from "@/lib/mode-sources";
 import { toTrack, type SearchResults, type Track } from "@/lib/types";
 import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, Toggle, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
-import { CapsuleCard, PulseCard, RouletteCard, SecondChanceCard } from "@/components/lab/LabNewCards";
+import { CapsuleCard, GenreRouletteCard, PulseCard, RouletteCard, SecondChanceCard } from "@/components/lab/LabNewCards";
 import { BlendCard, ClockCard, FitListCard, GuessCard, RediscoverCard, TimeMachineCard } from "@/components/lab/LabMoreCards";
 
 type LabCategory = "all" | "listen" | "play" | "phone";
@@ -44,6 +44,7 @@ export default function LabView() {
   const history = useStatsListeningHistory();
   const [category, setCategory] = useState<LabCategory>("all");
   const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode; isNew?: boolean }[] = [
+    { id: "genre-roulette", category: "play", node: <GenreRouletteCard />, isNew: true },
     { id: "pulse", category: "play", node: <PulseCard history={history} />, isNew: true },
     { id: "roulette", category: "listen", node: <RouletteCard history={history} />, isNew: true },
     { id: "second-chance", category: "listen", node: <SecondChanceCard history={history} />, isNew: true },

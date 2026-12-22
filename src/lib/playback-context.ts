@@ -7,8 +7,8 @@ export type QueueEndPolicy = "youtube-radio" | "spotify-continuation" | "finite-
 /** Decide qué debe ocurrir cuando se agota la cola de cada contexto. */
 export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
   if (contextId?.startsWith("wrapped:")) return "finite-list";
-  // Laboratorio: el juego y «Lista a la medida» (dura justo lo pedido) no siguen con radio.
-  if (contextId?.startsWith("lab:guess") || contextId?.startsWith("lab:fit")) return "finite-list";
+  // Laboratorio: los juegos y «Lista a la medida» (dura justo lo pedido) no siguen con radio.
+  if (contextId?.startsWith("lab:guess") || contextId?.startsWith("lab:fit") || contextId?.startsWith("lab:genre")) return "finite-list";
   if (contextId?.startsWith("youtube-search:")) return "youtube-radio";
   if (contextId?.startsWith("videoradio:")) return "youtube-radio";
   if (contextId?.startsWith("search:")) return "spotify-continuation";

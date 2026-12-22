@@ -12,6 +12,7 @@ import { moodTracks } from "@/lib/lab/mood-tracks";
 import { isAndroid, Onda } from "@/lib/native";
 import LabVisualizer from "@/components/lab/LabVisualizer";
 import LabGuessGame from "@/components/lab/LabGuessGame";
+import LabGenreRoulette from "@/components/lab/LabGenreRoulette";
 
 /**
  * Motor invisible del Laboratorio (solo ONDA Test): pasa los bloques de enfoque,
@@ -142,5 +143,5 @@ function LabEngine() {
     return () => { handles.forEach((handle) => void handle.then((h) => h.remove())); };
   }, []);
 
-  return <><LabVisualizer /><LabGuessGame /></>;
+  return <><LabVisualizer /><LabGuessGame /><LabGenreRoulette /></>;
 }

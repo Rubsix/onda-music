@@ -178,3 +178,5 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `PlaylistModeBar` | `src/components/ui.tsx` | Modos de reproducción de una lista. En ONDA Test: con `besidePlay` (Playlist y Tus me gusta) no se ve, porque los modos están en el aleatorio junto al play; sin él, un solo botón con menú (`PlaylistModeMenu`). En la app oficial y la web, los cuatro botones (`PlaylistModeChips`). Siempre registra la lista canónica (`registerModeSource`). |
 | `usePlaylistModes(…)` | `src/components/ui.tsx` | Opciones de los cuatro modos para una lista (activar, cambiar, «Orden original»). Lo usan el menú y el aleatorio junto al play. |
 | `ShuffleToggle` | `src/components/CollectionControls.tsx` | Aleatorio junto al play. En ONDA Test abre la hoja «Modo de reproducción» (Orden normal + cuatro modos) y su icono muestra el modo activo; en la app oficial y la web alterna el aleatorio. |
+
+| `wheelTarget` / `genreAt` / `pickTurnTracks` / `turnFinished` | `src/lib/lab/genre-roulette.ts` | Ruleta de géneros: dónde se detiene la rueda, las 10 canciones del turno y cuándo termina. Contexto `lab:genre` (cola finita). |

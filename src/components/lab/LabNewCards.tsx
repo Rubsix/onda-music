@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dices, Flame, Gift, Lock, Play, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { CircleDot, Dices, Flame, Gift, Lock, Play, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { usePlayerControls } from "@/hooks/player";
 import { sp } from "@/lib/api";
 import { CAPSULE_WAITS, loadCapsules, opensIn, readyCapsules, saveCapsules, sealCapsule, type TimeCapsule } from "@/lib/lab/capsule";
@@ -12,6 +12,9 @@ import { toTrack, type SearchResults, type Track } from "@/lib/types";
 import { Cover } from "@/components/ui";
 import { Card, Chips, Primary, Secondary } from "@/components/lab/LabUi";
 import type { LabHistory } from "@/components/lab/LabMoreCards";
+import { snapshotSession } from "@/components/lab/LabGuessGame";
+import { readBestGenreTurns } from "@/components/lab/LabGenreRoulette";
+import { setLabLive } from "@/lib/lab/store";
 
 function Loading() {
   return <p className="text-sm text-sub">Leyendo tu historial…</p>;
@@ -251,3 +254,20 @@ export function CapsuleCard() {
   );
 }
 
+
+/* -------------------------------- ruleta de géneros -------------------------------- */
+
+export function GenreRouletteCard() {
+  const player = usePlayerControls();
+  const [best, setBest] = useState(0);
+  useEffect(() => { setBest(readBestGenreTurns()); }, []);
+  return (
+    <Card icon={<CircleDot className="h-6 w-6" />} tone="bg-orange-500/15 text-orange-300" title="Ruleta de géneros"
+      description="Gira la ruleta y te toca un género al azar: suenan 10 canciones de él. Una vez que giras no puedes salir hasta terminar el turno; desde el segundo giro puedes retirarte.">
+      <div className="flex flex-wrap items-center gap-3">
+        <Primary onClick={() => setLabLive({ genreGame: { id: Date.now(), saved: snapshotSession(player) } })}><CircleDot className="h-4 w-4" /> Abrir la ruleta</Primary>
+        {best > 0 && <span className="text-xs text-sub">Tu récord: {best} {best === 1 ? "turno" : "turnos"}</span>}
+      </div>
+    </Card>
+  );
+}

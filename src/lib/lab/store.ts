@@ -30,6 +30,12 @@ export interface PendingRestore {
   since: number;
 }
 
+/** Ruleta de géneros abierta: lo que sonaba antes, para devolverlo al retirarse. */
+export interface GenreGameState {
+  id: number;
+  saved: SavedSession | null;
+}
+
 /** Estado en vivo del Laboratorio (compartido entre el motor y la pantalla). */
 export interface LabLive {
   cadence: number;
@@ -38,10 +44,11 @@ export interface LabLive {
   placeName: string | null;
   visualizerOpen: boolean;
   guessGame: GuessGameState | null;
+  genreGame: GenreGameState | null;
   pendingRestore: PendingRestore | null;
 }
 
-let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false, guessGame: null, pendingRestore: null };
+let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false, guessGame: null, genreGame: null, pendingRestore: null };
 const listeners = new Set<() => void>();
 
 export function getLabLive(): LabLive { return state; }

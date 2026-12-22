@@ -2597,7 +2597,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         // añadir recomendaciones al final aunque Autoplay esté activado.
         if (context.startsWith("wrapped:")) return;
         // Laboratorio: el juego y «Lista a la medida» terminan donde terminan (la lista dura lo pedido).
-        if (context.startsWith("lab:guess") || context.startsWith("lab:fit")) return;
+        if (context.startsWith("lab:guess") || context.startsWith("lab:fit") || context.startsWith("lab:genre")) return;
         // Vistas previas de Explorar: cada deslizamiento cambia la cola; no pedir radio.
         if (context.equals("explore")) return;
         if (!autoplay || repeatMode != 0 || radioPending || queue.isEmpty() || resolver.backend.isEmpty() || player.getCurrentMediaItemIndex() < queue.size() - 3) return;
