@@ -13,6 +13,14 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Web: la Wrapped Party abre la app
+
+**Hecho:** con el permiso del usuario se tocó la web (spotv3), solo para la fiesta. En `master` entraron `PartyAppJump.tsx`, `buildPartyAppIntentUri` en `jam-app-open.ts`, `/party/[code]/page.tsx` y `public/.well-known/assetlinks.json` con `app.onda.music.test`. También la prueba `tests/party-app-jump.test.ts`. El commit no lleva `[apk]`, así que no sale ninguna versión para los teléfonos.
+
+**Comprobado:** en spotv3, lint sin errores, tipos sin errores y 1177 pruebas sin fallos. Vercel desplegó el cambio: el `assetlinks.json` en producción lista los dos paquetes.
+
+**Sin comprobar:** en el teléfono. Android vuelve a verificar los enlaces al reinstalar o actualizar la app; si sigue en el navegador, hay que añadir el vínculo a mano en los ajustes de la app.
+
 ## 2026-12-22 · Laboratorio: revisión y cuatro funciones nuevas
 
 **Hecho:** el usuario pidió revisar, mejorar y ampliar el Laboratorio.

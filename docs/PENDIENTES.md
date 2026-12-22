@@ -71,4 +71,4 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **Letras a medio traducir** (20 de diciembre de 2026): una línea que fallaba quedaba guardada en el idioma original, y si la letra cambiaba de proveedor las traducciones salían descolocadas. Corregido en `neutron`. Hace falta publicar el APK y desplegar el servidor (D-05).
 - **P-08 · Documentación antigua** (20 de diciembre de 2026): el README y las guías explican que los APK se publican en Releases, y `.env.example` incluye las variables que faltaban.
 
-- [ ] **Web (spotv3): incorporar `main` para la Wrapped Party.** El salto a la app desde la página `/party/CODIGO` (`PartyAppJump`) y el `assetlinks.json` con ONDA Test no llegan al teléfono hasta que la web se actualice. Lo decide el usuario (2026-12-22).
+- [x] ~~**Web (spotv3): Wrapped Party.**~~ Hecho el 2026-12-22 con permiso del usuario: en spotv3 `master` (d563556) entraron solo `PartyAppJump`, `buildPartyAppIntentUri`, la página `/party/[code]` y `assetlinks.json` con ONDA Test. No se incorporó el resto de `main`. El `assetlinks.json` desplegado ya lista los dos paquetes (comprobado con curl desde el PC del usuario).
