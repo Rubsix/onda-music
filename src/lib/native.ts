@@ -191,8 +191,11 @@ export interface OndaPlugin {
   clearAudioCache(): Promise<void>;
   setToneShaping(options: { bassDb: number; presenceDb: number; width: number; balance: number; leveler: boolean }): Promise<void>;
   downloadUpdate(options: { url: string; versionCode: number; versionName: string; sha256: string }): Promise<{ alreadyDownloaded: boolean }>;
-  installUpdate(options: { versionCode: number; versionName: string; sha256: string }): Promise<{ permissionRequired: boolean }>;
+  /** classic: salta la sesión de PackageInstaller y abre el instalador del sistema. */
+  installUpdate(options: { versionCode: number; versionName: string; sha256: string; classic?: boolean }): Promise<{ permissionRequired: boolean }>;
   updateCapabilities(): Promise<{ silent: boolean }>;
+  /** Resultado de la sesión de instalación: confirm, success, cancelled, conflict, storage, incompatible o failed. */
+  addListener(event: "updateInstallStatus", listener: (result: { status: string; message: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "updateDownloadProgress", listener: (progress: { downloadedBytes: number; totalBytes: number; progress: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "playerState", listener: (state: Partial<NativePlayerState>) => void): Promise<PluginListenerHandle>;
   addListener(event: "downloadsChanged", listener: (data: { downloads: NativeDownload[] }) => void): Promise<PluginListenerHandle>;

@@ -148,7 +148,7 @@ final class AndroidUpdateManager {
     }
 
     /** Returns true when Android first needs the user to allow package installs from ONDA. */
-    static boolean install(Activity activity, int versionCode, String versionName, String expectedSha256) throws Exception {
+    static boolean install(Activity activity, int versionCode, String versionName, String expectedSha256, boolean classic) throws Exception {
         validateMetadata(versionCode, versionName, expectedSha256);
         File file = new File(new File(activity.getFilesDir(), "updates"), "onda-update-" + versionCode + ".apk");
         verifyApk(activity, file, versionCode, versionName, expectedSha256);
@@ -157,11 +157,13 @@ final class AndroidUpdateManager {
             activity.startActivity(settings);
             return true;
         }
-        try {
-            installWithSession(activity.getApplicationContext(), file, versionCode);
-            return false;
-        } catch (Exception sessionFailed) {
-            // Respaldo: el instalador clásico del sistema.
+        if (!classic) {
+            try {
+                installWithSession(activity.getApplicationContext(), file, versionCode);
+                return false;
+            } catch (Exception sessionFailed) {
+                // Respaldo: el instalador clásico del sistema.
+            }
         }
         Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", file);
         Intent installer = new Intent(Intent.ACTION_VIEW)

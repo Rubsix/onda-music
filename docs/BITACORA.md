@@ -13,6 +13,26 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · «Abriendo instalador…» se quedaba para siempre
+
+**Hecho:** el usuario avisó que al instalar una actualización ONDA decía «Abriendo instalador…» y nunca se abría nada.
+
+El instalador usa una sesión de PackageInstaller. Android responde a `UpdateInstallReceiver`, y ese receptor:
+- abría la confirmación del sistema desde su propio contexto, algo que Android 10+ puede bloquear para aplicaciones en segundo plano;
+- si la instalación fallaba (firma distinta, sin espacio…), solo lo anotaba en el registro.
+
+En los dos casos la interfaz no se enteraba y se quedaba esperando.
+
+- El receptor ahora abre la confirmación desde la actividad de ONDA, que está visible. Solo si no hay actividad lo intenta como antes.
+- El receptor avisa del resultado a la interfaz con el evento `updateInstallStatus`.
+- `installUpdate` acepta `classic: true` para saltarse la sesión y abrir el instalador clásico (`ACTION_VIEW`).
+- `MobileUpdatePrompt` muestra el motivo en palabras simples (`installErrorMessage`) y el botón «Abrir con el instalador del sistema».
+- Si en 9 s no aparece nada y ONDA sigue a la vista, deja de decir «Abriendo instalador…» y ofrece esa misma vía.
+
+**Comprobado:** `MobileUpdatePrompt.install.test.tsx`. Con una respuesta de Android `conflict`, el aviso deja «Abriendo instalador…», explica el motivo y el botón llama a `installUpdate` con `classic: true`. lint 0 errores, tipos sin errores y 1332 pruebas sin fallos. El Java solo se compila en CI.
+
+**Sin comprobar:** en el teléfono. La versión instalada todavía tiene el instalador antiguo, así que esta actualización hay que instalarla a mano desde la release de GitHub.
+
 ## 2026-12-22 · Imágenes para compartir y portadas en alta resolución
 
 **Hecho:** el usuario pidió mejorar las imágenes que se comparten (letra, Wrapped), arreglar «Descargar portada» y «Compartir tarjeta», y preguntó por qué las portadas se ven en baja resolución.

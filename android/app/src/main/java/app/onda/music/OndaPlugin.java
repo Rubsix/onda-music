@@ -91,6 +91,16 @@ public final class OndaPlugin extends Plugin {
     private final java.util.concurrent.atomic.AtomicBoolean downloadEventPending = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.concurrent.atomic.AtomicLong downloadEventVersion = new java.util.concurrent.atomic.AtomicLong();
     @Override public void load() {
+        UpdateInstallReceiver.listener = new UpdateInstallReceiver.Listener() {
+            @Override public boolean onConfirm(Intent confirm) {
+                Activity activity = getActivity();
+                if (activity == null || activity.isFinishing()) return false;
+                try { activity.startActivity(confirm); return true; } catch (Exception error) { return false; }
+            }
+            @Override public void onStatus(String status, String message) {
+                handler.post(() -> notifyListeners("updateInstallStatus", new JSObject().put("status", status).put("message", message == null ? "" : message)));
+            }
+        };
         LabMotion.listener = new LabMotion.Listener() {
             @Override public void onCadence(int stepsPerMinute) { notifyListeners("labCadence", new JSObject().put("spm", stepsPerMinute)); }
             @Override public void onGesture(String name) { notifyListeners("labGesture", new JSObject().put("name", name)); }
@@ -363,7 +373,7 @@ public final class OndaPlugin extends Plugin {
         if (activity == null) { call.reject("No se pudo abrir el instalador de Android."); return; }
         activity.runOnUiThread(() -> {
             try {
-                boolean permissionRequired = AndroidUpdateManager.install(activity, versionCode, versionName, sha256);
+                boolean permissionRequired = AndroidUpdateManager.install(activity, versionCode, versionName, sha256, Boolean.TRUE.equals(call.getBoolean("classic", false)));
                 call.resolve(new JSObject().put("permissionRequired", permissionRequired));
             } catch (Exception error) {
                 call.reject(error.getMessage() == null ? "No se pudo abrir el instalador de Android." : error.getMessage());

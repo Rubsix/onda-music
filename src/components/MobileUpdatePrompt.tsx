@@ -96,11 +96,22 @@ function parseManifest(value: unknown): AndroidUpdateManifest | null {
   };
 }
 
+/** Explica en palabras simples por qué Android no instaló la versión. */
+export function installErrorMessage(status: string, message = ""): string {
+  if (status === "conflict") return "Android no pudo actualizar encima de la versión instalada (otra firma o una versión en conflicto). Prueba con el instalador del sistema.";
+  if (status === "storage") return "No hay espacio suficiente en el teléfono para instalar la actualización.";
+  if (status === "incompatible") return "Esta actualización no es compatible con tu teléfono.";
+  return `Android no instaló la actualización${message ? ` (${message.slice(0, 120)})` : ""}. Prueba con el instalador del sistema.`;
+}
+
 export default function MobileUpdatePrompt() {
   const [update, setUpdate] = useState<AndroidUpdateManifest | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>("idle");
   const [progress, setProgress] = useState({ downloadedBytes: 0, totalBytes: 0, progress: -1 });
   const [error, setError] = useState("");
+  /** El instalador no apareció: se ofrece el instalador clásico del sistema. */
+  const [stuck, setStuck] = useState(false);
+  const stuckTimer = useRef<number | null>(null);
   // «Novedades de esta versión»: se muestra una vez al abrir la versión recién instalada.
   const [whatsNew, setWhatsNew] = useState<PendingReleaseNotes | null>(null);
   useEffect(() => {
@@ -209,6 +220,18 @@ export default function MobileUpdatePrompt() {
       if (alive) stateListener = listener;
       else void listener.remove();
     }).catch(() => undefined);
+    let installListener: { remove: () => Promise<void> } | undefined;
+    void Onda.addListener("updateInstallStatus", ({ status, message }) => {
+      if (!alive || status === "confirm" || status === "success") return;
+      if (stuckTimer.current !== null) window.clearTimeout(stuckTimer.current);
+      setPhase("ready");
+      if (status === "cancelled") { setError("Se canceló la instalación. Puedes intentarlo otra vez."); return; }
+      setStuck(true);
+      setError(installErrorMessage(status, message));
+    }).then((listener) => {
+      if (alive) installListener = listener;
+      else void listener.remove();
+    }).catch(() => undefined);
     void Onda.addListener("updateDownloadProgress", (value) => {
       if (!alive) return;
       setProgress({
@@ -227,6 +250,8 @@ export default function MobileUpdatePrompt() {
       window.clearInterval(recheck);
       void stateListener?.remove();
       void progressListener?.remove();
+      void installListener?.remove();
+      if (stuckTimer.current !== null) window.clearTimeout(stuckTimer.current);
     };
   }, [checkForUpdate]);
 
@@ -273,15 +298,26 @@ export default function MobileUpdatePrompt() {
     }
   };
 
-  const install = async () => {
+  const install = async (classic = false) => {
     if (!update || phase === "downloading" || phase === "installing") return;
     setError("");
     setPhase("installing");
+    if (stuckTimer.current !== null) window.clearTimeout(stuckTimer.current);
+    // Si en unos segundos no aparece nada (ONDA sigue a la vista), se ofrece otra vía.
+    stuckTimer.current = window.setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      setPhase((current) => (current === "installing" ? "ready" : current));
+      setStuck(true);
+      setError("Android no mostró el instalador. Prueba con el instalador del sistema.");
+    }, 9_000);
     try {
-      const result = await Onda.installUpdate({ versionCode: update.versionCode, versionName: update.versionName, sha256: update.sha256 });
+      const result = await Onda.installUpdate({ versionCode: update.versionCode, versionName: update.versionName, sha256: update.sha256, classic });
+      if (result.permissionRequired && stuckTimer.current !== null) window.clearTimeout(stuckTimer.current);
       setPhase(result.permissionRequired ? "permission" : "installing");
     } catch (failure) {
+      if (stuckTimer.current !== null) window.clearTimeout(stuckTimer.current);
       setPhase("ready");
+      setStuck(true);
       setError(failure instanceof Error ? failure.message : "Android no pudo abrir el instalador.");
     }
   };
@@ -346,6 +382,9 @@ export default function MobileUpdatePrompt() {
         {phase === "installing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}{phase === "installing" ? "Abriendo instalador…" : "Instalar actualización"}
       </button> : <button type="button" disabled={phase === "downloading"} onClick={() => { void download(); }} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black disabled:opacity-50">
         {phase === "downloading" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{phase === "downloading" ? "Descargando actualización…" : "Descargar actualización"}
+      </button>}
+      {stuck && (phase === "ready" || phase === "permission") && <button type="button" onClick={() => { void install(true); }} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white/10 text-sm font-extrabold text-white hover:bg-white/15">
+        <PackageCheck className="h-4 w-4" />Abrir con el instalador del sistema
       </button>}
       {phase !== "downloading" && <button type="button" onClick={dismiss} className="mt-1 w-full rounded-full px-3 py-2 text-xs font-bold text-sub hover:bg-white/5">Más tarde</button>}
       </div>
