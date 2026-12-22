@@ -117,6 +117,11 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `setSongSpeed()` / `songSpeedFor()` | `transitions.ts` | Guardan y leen la velocidad de una canción en el Mix de una playlist. |
 | `MixEditor` | `src/components/mix/MixEditor.tsx` | Editor de transiciones de ONDA Test; `TransitionEditor` lo elige según el canal. |
 | `SongSpeedSheet` / `CamelotWheelSheet` | `src/components/mix/MixSheets.tsx` | Hoja de velocidad de la canción y rueda Camelot. |
+| `eqResponseDb(gains, freq)` | `equalizer.ts` | Respuesta del ecualizador en dB para dibujar su curva (mismos biquads RBJ que suenan). |
+| `saveCustomEQ` / `deleteCustomEQ` / `applyEQGains` | `equalizer.ts` | «Mis ajustes»: hasta 6 ajustes propios del ecualizador; aplicar uno es un solo envío al motor. |
+| `update(…, trebleDb, vocalCut)` | `ToneShapingAudioProcessor` | Carácter del sonido con Brillo (estante 8 kHz) y Quitar voz (centro sobre 150 Hz). |
+| `setMode(MODE_PENDULUM)` | `Spatial8dAudioProcessor` | Recorrido del 8D: órbita alrededor de la cabeza o péndulo de oído a oído. |
+| `LOFI / ECHO / CHORUS / TREMOLO` | `CreativeFxAudioProcessor` | Efectos creativos nuevos; las líneas de retardo se vacían al cambiar de efecto. |
 | `setReverb(send)` | `TransitionFxAudioProcessor` | Envío a la reverberación de la transición (3 s de cola). |
 | `finishCrossfade()` | `OndaPlaybackService` | Cambia de deck al acabar el fundido. También se llama si el deck viejo salta solo a la canción entrante; cancelar ahí la reiniciaba desde 0. |
 | `prefetch` / `prefetchMatch` / `prefetchVisible` | `SongResolver` | Adelantan el enlace o solo la coincidencia. |

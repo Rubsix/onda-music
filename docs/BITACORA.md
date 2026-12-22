@@ -13,6 +13,29 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Edición de audio: revisión, fallos corregidos y efectos nuevos
+
+**Fallos encontrados y corregidos:**
+
+- El «Refuerzo de volumen +3 dB» no hacía nada en Android: `OndaPlugin.setEqualizer` no pasaba `normalize` al servicio.
+- En Android, el panel decía «En espera · modo clásico» aunque el ecualizador sonaba: solo reconocía el motor `html`, no `native`. El panel usa ahora `usePlayerControls()`.
+- Al volver a activar un efecto creativo se oían restos del anterior: el estado de los filtros no se vaciaba al cambiar de tipo. Ahora se vacía (`clearState`).
+- Elegir un perfil rápido no tocaba el Carácter del sonido: «Natural» no dejaba el sonido realmente plano. Ahora cada perfil fija también el Carácter y el recorrido del 8D.
+
+**Nuevo:**
+
+- Ecualizador: 7 estilos más (Electrónica, Hip hop, Reggaetón, Acústico, Clásica, Jazz, Audífonos pequeños). «Mis ajustes» guarda hasta 6 ajustes propios (`saveCustomEQ`). Una curva dibuja la respuesta real (`eqResponseDb`, con los mismos biquads RBJ).
+- Carácter del sonido: **Brillo** (estante a 8 kHz, 0..6 dB) y **Quitar voz** (karaoke: baja el centro por encima de 150 Hz y conserva el bajo y los lados), en Java (`ToneShapingAudioProcessor`) y en WebAudio. Estilos nuevos: Brillante y Karaoke.
+- Reverb: Cueva y Espacio infinito (`ReverbAudioProcessor.CAVE/SPACE`, `MAX_TYPE`).
+- Efectos creativos: Lo-fi, Eco, Coro y Trémolo (`CreativeFxAudioProcessor`). Las líneas de retardo se reservan en `onConfigure`.
+- 8D: recorrido «Péndulo», de oído a oído por delante (`Spatial8dAudioProcessor.setMode`), y estilos Hipnótico y Vertiginoso.
+- Perfiles rápidos nuevos: Karaoke, Lo-fi para estudiar, Nightcore, Sueño, Estadio, Cueva y Péndulo 8D.
+- «Restablecer todo»: dice qué efectos están activos y vuelve al sonido original con un toque.
+
+**Comprobado:** lint sin errores, tipos limpios y `vitest` completo en verde. Pruebas nuevas en `tests/audio-editing-v2.test.ts` y pruebas Java nuevas para el eco, el cambio de efecto, el trémolo, el lo-fi, el coro, quitar voz, brillo y las salas nuevas. El panel se vio en Chromium: curva, guardar y volver a un ajuste propio, y las tarjetas de Reverb, efectos y 8D.
+
+**Sin comprobar:** las pruebas Java solo corren en CI (aquí no hay SDK de Android). Cómo suena en un teléfono, sobre todo Quitar voz, depende de cada canción.
+
 ## 2026-12-22 · «Ayúdame a crear una cola de canciones de Martin Garrix» armaba una radio ajena
 
 **Hallazgo (captura del usuario):** con el artista fuera del diccionario, la frase se interpretaba como la canción «martin garrix». El servidor armaba entonces una radio alrededor del primer tema que contenía el nombre: DJ Tao, Mikecrack, El Gran Martín Elías… El filtro del teléfono no actuaba porque la intención era `song`.

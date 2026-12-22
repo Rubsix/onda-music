@@ -19,17 +19,20 @@ import java.util.Arrays;
  */
 @UnstableApi
 public final class ReverbAudioProcessor extends BaseAudioProcessor {
-    public static final int OFF = 0, ROOM = 1, HALL = 2, PLATE = 3, CHURCH = 4, STUDIO = 5;
+    public static final int OFF = 0, ROOM = 1, HALL = 2, PLATE = 3, CHURCH = 4, STUDIO = 5, CAVE = 6, SPACE = 7;
+    /** Último tipo válido: las tablas de abajo tienen una entrada por tipo. */
+    public static final int MAX_TYPE = SPACE;
     static final int LINES = 8, DIFFUSERS = 4;
 
     /* Afinación de Freeverb a 44.1 kHz (25–37 ms), escalada por el tamaño de cada sala. */
     private static final int[] COMB_TUNING_44K = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
     private static final int[] DIFFUSER_DELAYS_44K = {556, 441, 341, 225};
     private static final int STEREO_SPREAD_44K = 23;
-    private static final float[] ROOM_SIZE = {0, .80f, 1.45f, .62f, 1.75f, .55f};
-    private static final float[] BASE_FEEDBACK = {0, .80f, .86f, .84f, .895f, .74f};
+    // Cueva: sala grande y oscura de reflexiones densas. Espacio: cola casi infinita y etérea.
+    private static final float[] ROOM_SIZE = {0, .80f, 1.45f, .62f, 1.75f, .55f, 2.05f, 2.40f};
+    private static final float[] BASE_FEEDBACK = {0, .80f, .86f, .84f, .895f, .74f, .90f, .925f};
     // Wet más claro a niveles medios; la limitación suave mantiene margen en material intenso.
-    private static final float[] MAX_WET = {0, .72f, .90f, .85f, .95f, .62f};
+    private static final float[] MAX_WET = {0, .72f, .90f, .85f, .95f, .62f, .92f, .95f};
     private static final float DIFFUSER_GAIN = .5f;
     private static final float WET_HIGHPASS_HZ = 180f;
     private static final float LIMIT_THRESHOLD = .94f, LIMIT_CEILING = .98f;
@@ -48,7 +51,7 @@ public final class ReverbAudioProcessor extends BaseAudioProcessor {
     private int preDelayWrite;
     private final int[] combWriteLeft = new int[LINES], combWriteRight = new int[LINES];
     private final int[] diffuserWriteLeft = new int[DIFFUSERS], diffuserWriteRight = new int[DIFFUSERS];
-    private final int[][] delayLeft = new int[STUDIO + 1][LINES], delayRight = new int[STUDIO + 1][LINES];
+    private final int[][] delayLeft = new int[MAX_TYPE + 1][LINES], delayRight = new int[MAX_TYPE + 1][LINES];
     private float currentWet, wetTarget, wetStep;
     private int wetRampFramesRemaining;
     /* Coeficientes suavizados (decay / brillo) y estado del pasa-altos del bus mojado. */
@@ -64,7 +67,7 @@ public final class ReverbAudioProcessor extends BaseAudioProcessor {
     /** Update wet mix, decay/feedback, pre-delay and high-frequency damping controls. */
     public void update(int selectedType, float selectedAmount, float selectedDecay,
                        float selectedPreDelayMs, float selectedBrightness) {
-        type = Math.max(OFF, Math.min(STUDIO, selectedType));
+        type = Math.max(OFF, Math.min(MAX_TYPE, selectedType));
         amount = clamp(selectedAmount, 0f, 1f, 0f);
         decay = clamp(selectedDecay, 0f, 1f, .5f);
         preDelayMs = clamp(selectedPreDelayMs, 0f, 100f, 0f);
@@ -91,7 +94,7 @@ public final class ReverbAudioProcessor extends BaseAudioProcessor {
         for (int line = 0; line < LINES; line++) {
             int maxLeft = 1, maxRight = 1;
             int spread = Math.max(1, Math.round(STEREO_SPREAD_44K * sampleRate / 44100f));
-            for (int preset = ROOM; preset <= STUDIO; preset++) {
+            for (int preset = ROOM; preset <= MAX_TYPE; preset++) {
                 int base = Math.max(1, Math.round(COMB_TUNING_44K[line] * ROOM_SIZE[preset] * sampleRate / 44100f));
                 delayLeft[preset][line] = base;
                 delayRight[preset][line] = base + spread;

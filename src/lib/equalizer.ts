@@ -36,13 +36,115 @@ export const EQ_PRESETS: Record<string, number[]> = {
   Rock: [5, 3, -2, 3, 4],
   Pop: [2, 4, 1, 1, 3],
   Vocal: [-2, -1, 2, 4, 2],
+  Electrónica: [5, 2, -1, 2, 5],
+  "Hip hop": [6, 3, 0, 1, 2],
+  Reggaetón: [5, 3, -1, 2, 3],
+  Acústico: [2, 1, 2, 2, 1],
+  Clásica: [3, 1, 0, 1, 4],
+  Jazz: [3, 1, -1, 2, 3],
+  "Audífonos pequeños": [4, 2, 0, 1, 1],
 };
+
+/* ---------------------------- ajustes guardados --------------------------- */
+
+export interface CustomEQ { name: string; gains: number[] }
+const CUSTOM_KEY = "onda.eq.custom.v1";
+export const MAX_CUSTOM_EQ = 6;
+let customs: CustomEQ[] = [];
+let customsHydrated = false;
+const customListeners = new Set<() => void>();
+
+function hydrateCustoms() {
+  if (customsHydrated || typeof window === "undefined") return;
+  customsHydrated = true;
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? "[]") as unknown;
+    if (Array.isArray(raw)) {
+      customs = raw
+        .filter((item): item is CustomEQ => Boolean(item) && typeof (item as CustomEQ).name === "string" && Array.isArray((item as CustomEQ).gains) && (item as CustomEQ).gains.length === EQ_BANDS.length)
+        .map((item) => ({ name: item.name.slice(0, 24), gains: item.gains.map((g) => clamp(Number(g) || 0)) }))
+        .slice(0, MAX_CUSTOM_EQ);
+    }
+  } catch { customs = []; }
+}
+
+function saveCustoms(next: CustomEQ[]) {
+  customs = next;
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customs)); } catch { /* sigue en memoria */ }
+  customListeners.forEach((listener) => listener());
+}
+
+export function getCustomEQs(): CustomEQ[] { hydrateCustoms(); return customs; }
+
+/** Guarda las bandas actuales con un nombre. Un nombre repetido se reemplaza; el más viejo sale si no caben. */
+export function saveCustomEQ(name: string, gains: number[] = getEQState().gains): boolean {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 24);
+  if (!clean || EQ_PRESETS[clean]) return false;
+  hydrateCustoms();
+  const rest = customs.filter((item) => item.name.toLowerCase() !== clean.toLowerCase());
+  saveCustoms([...rest, { name: clean, gains: gains.map(clamp) }].slice(-MAX_CUSTOM_EQ));
+  return true;
+}
+
+export function deleteCustomEQ(name: string): void {
+  hydrateCustoms();
+  saveCustoms(customs.filter((item) => item.name !== name));
+}
+
+export function useCustomEQs(): CustomEQ[] {
+  return useSyncExternalStore(
+    (listener) => { customListeners.add(listener); return () => { customListeners.delete(listener); }; },
+    getCustomEQs,
+    () => [],
+  );
+}
 
 export function presetOf(gains: number[]): string | null {
   for (const [name, vals] of Object.entries(EQ_PRESETS)) {
     if (vals.length === gains.length && vals.every((v, i) => v === gains[i])) return name;
   }
+  for (const item of getCustomEQs()) {
+    if (item.gains.every((v, i) => v === gains[i])) return item.name;
+  }
   return null;
+}
+
+/* ------------------------------ curva de respuesta ------------------------- */
+
+const RESPONSE_RATE = 48000;
+/** Respuesta en dB de un biquad RBJ (los mismos filtros que suena el ecualizador) en `freq`. */
+function biquadDb(type: BiquadFilterType, f0: number, gainDb: number, freq: number, q = 1): number {
+  if (gainDb === 0) return 0;
+  const a = Math.pow(10, gainDb / 40);
+  const w0 = (2 * Math.PI * f0) / RESPONSE_RATE;
+  const cos = Math.cos(w0);
+  const sin = Math.sin(w0);
+  let b0: number, b1: number, b2: number, a0: number, a1: number, a2: number;
+  if (type === "peaking") {
+    const alpha = sin / (2 * q);
+    b0 = 1 + alpha * a; b1 = -2 * cos; b2 = 1 - alpha * a; a0 = 1 + alpha / a; a1 = -2 * cos; a2 = 1 - alpha / a;
+  } else {
+    const alpha = (sin / 2) * Math.SQRT2;
+    const k = 2 * Math.sqrt(a) * alpha;
+    if (type === "lowshelf") {
+      b0 = a * ((a + 1) - (a - 1) * cos + k); b1 = 2 * a * ((a - 1) - (a + 1) * cos); b2 = a * ((a + 1) - (a - 1) * cos - k);
+      a0 = (a + 1) + (a - 1) * cos + k; a1 = -2 * ((a - 1) + (a + 1) * cos); a2 = (a + 1) + (a - 1) * cos - k;
+    } else {
+      b0 = a * ((a + 1) + (a - 1) * cos + k); b1 = -2 * a * ((a - 1) + (a + 1) * cos); b2 = a * ((a + 1) + (a - 1) * cos - k);
+      a0 = (a + 1) - (a - 1) * cos + k; a1 = 2 * ((a - 1) - (a + 1) * cos); a2 = (a + 1) - (a - 1) * cos - k;
+    }
+  }
+  const w = (2 * Math.PI * freq) / RESPONSE_RATE;
+  const re = (c0: number, c1: number, c2: number) => c0 + c1 * Math.cos(w) + c2 * Math.cos(2 * w);
+  const im = (c1: number, c2: number) => -(c1 * Math.sin(w) + c2 * Math.sin(2 * w));
+  const num = Math.hypot(re(b0, b1, b2), im(b1, b2));
+  const den = Math.hypot(re(a0, a1, a2), im(a1, a2));
+  return 20 * Math.log10(num / den);
+}
+
+/** Cómo suena el ecualizador en cada frecuencia (dB), para dibujar su curva. */
+export function eqResponseDb(gains: number[], freq: number, preamp = 0): number {
+  return preamp + EQ_BANDS.reduce((sum, band, index) => sum + biquadDb(band.type, band.freq, gains[index] ?? 0, freq), 0);
 }
 
 /* ------------------------------- estado ---------------------------------- */
@@ -139,8 +241,8 @@ let pre: GainNode | null = null;
 /* Carácter del sonido (graves, claridad, amplitud, balance, volumen parejo). */
 let toneIn: AudioNode | null = null;
 let toneNodes: {
-  bass: BiquadFilterNode; presence: BiquadFilterNode;
-  ll: GainNode; lr: GainNode; rl: GainNode; rr: GainNode;
+  bass: BiquadFilterNode; presence: BiquadFilterNode; treble: BiquadFilterNode;
+  ll: GainNode; lr: GainNode; rl: GainNode; rr: GainNode; vocal: GainNode;
   pan: StereoPannerNode | null; comp: DynamicsCompressorNode; makeup: GainNode;
 } | null = null;
 
@@ -150,15 +252,28 @@ function buildToneChain(ac: AudioContext): AudioNode {
   const presence = ac.createBiquadFilter();
   presence.type = "peaking"; presence.frequency.value = 3000; presence.Q.value = 0.9; presence.gain.value = 0;
   bass.connect(presence);
+  const treble = ac.createBiquadFilter();
+  treble.type = "highshelf"; treble.frequency.value = 8000; treble.gain.value = 0;
+  presence.connect(treble);
   // Matriz estéreo (amplitud): L' = a·L + b·R, R' = b·L + a·R.
   const split = ac.createChannelSplitter(2);
   const merge = ac.createChannelMerger(2);
   const ll = ac.createGain(), lr = ac.createGain(), rl = ac.createGain(), rr = ac.createGain();
-  presence.connect(split);
+  treble.connect(split);
   split.connect(ll, 0); split.connect(rl, 0);
   split.connect(lr, 1); split.connect(rr, 1);
   ll.connect(merge, 0, 0); lr.connect(merge, 0, 0);
   rl.connect(merge, 0, 1); rr.connect(merge, 0, 1);
+  // Quitar voz: resta a ambos lados el centro (L+R)/2 por encima de 150 Hz, donde vive la voz.
+  const mid = ac.createGain();
+  mid.gain.value = 0.5;
+  split.connect(mid, 0); split.connect(mid, 1);
+  const midHigh = ac.createBiquadFilter();
+  midHigh.type = "highpass"; midHigh.frequency.value = 150; midHigh.Q.value = 0.707;
+  const vocal = ac.createGain();
+  vocal.gain.value = 0;
+  mid.connect(midHigh); midHigh.connect(vocal);
+  vocal.connect(merge, 0, 0); vocal.connect(merge, 0, 1);
   let last: AudioNode = merge;
   let pan: StereoPannerNode | null = null;
   try {
@@ -173,7 +288,7 @@ function buildToneChain(ac: AudioContext): AudioNode {
   last.connect(comp);
   comp.connect(makeup);
   makeup.connect(ac.destination);
-  toneNodes = { bass, presence, ll, lr, rl, rr, pan, comp, makeup };
+  toneNodes = { bass, presence, treble, ll, lr, rl, rr, vocal, pan, comp, makeup };
   applyTone();
   return bass;
 }
@@ -185,6 +300,8 @@ function applyTone() {
   const n = toneNodes;
   n.bass.gain.setTargetAtTime(tone.bassDb, t, 0.03);
   n.presence.gain.setTargetAtTime(tone.presenceDb, t, 0.03);
+  n.treble.gain.setTargetAtTime(tone.trebleDb, t, 0.03);
+  n.vocal.gain.setTargetAtTime(-0.92 * tone.vocalCut, t, 0.03);
   const { direct, cross } = widthMatrix(tone.width);
   n.ll.gain.setTargetAtTime(direct, t, 0.03);
   n.rr.gain.setTargetAtTime(direct, t, 0.03);
@@ -385,6 +502,16 @@ export function applyEQPreset(name: string): void {
   notify();
 }
 
+/** Aplica unas bandas de una vez (un ajuste guardado): una sola escritura y un solo envío al motor. */
+export function applyEQGains(gains: number[]): void {
+  if (gains.length !== EQ_BANDS.length) return;
+  hydrate();
+  state = { ...state, gains: gains.map(clamp) };
+  applyGains();
+  persist();
+  notify();
+}
+
 export function resetEQ(): void {
   hydrate();
   state = { ...state, gains: [...EQ_PRESETS.Plano], preamp: 0 };
@@ -407,6 +534,7 @@ export function useEqualizer() {
     setNormalize,
     setEnabled: setEQEnabled,
     applyPreset: applyEQPreset,
+    applyGains: applyEQGains,
     reset: resetEQ,
   };
 }

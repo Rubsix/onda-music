@@ -74,7 +74,7 @@ describe("Carácter del sonido", () => {
   beforeEach(() => resetToneShapingForTests());
 
   it("limita y redondea los valores", () => {
-    expect(normalizeTone({ bassDb: 50, presenceDb: -3, width: 9, balance: -4, leveler: true })).toEqual({ bassDb: 10, presenceDb: 0, width: 2, balance: -1, leveler: true });
+    expect(normalizeTone({ bassDb: 50, presenceDb: -3, width: 9, balance: -4, leveler: true })).toEqual({ bassDb: 10, presenceDb: 0, width: 2, balance: -1, leveler: true, trebleDb: 0, vocalCut: 0 });
     expect(normalizeTone(null)).toEqual(NEUTRAL_TONE);
     expect(isNeutralTone(NEUTRAL_TONE)).toBe(true);
   });

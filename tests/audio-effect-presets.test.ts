@@ -8,6 +8,7 @@ describe("audio modification presets", () => {
   it("combines supported equalizer, reverb, creative effects, spatial, and tuning settings", () => {
     expect(AUDIO_EFFECT_PRESETS.map((preset) => preset.id)).toEqual([
       "natural", "bass", "voice", "concert", "spatial", "slowed-reverb", "submarine", "radio", "vinyl",
+      "karaoke", "lofi", "nightcore", "dream", "stadium", "cave", "pendulum",
     ]);
     for (const preset of AUDIO_EFFECT_PRESETS) {
       expect(EQ_PRESETS[preset.equalizer]).toBeDefined();
@@ -55,5 +56,12 @@ describe("audio modification presets", () => {
     });
     expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "radio"))?.toMatchObject({ creativeFx: "radio" });
     expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "vinyl"))?.toMatchObject({ creativeFx: "vinyl" });
+  });
+
+  it("los perfiles nuevos usan los efectos nuevos", () => {
+    expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "karaoke")?.tone).toMatchObject({ vocalCut: 0.85 });
+    expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "lofi")).toMatchObject({ creativeFx: "lofi" });
+    expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "cave")).toMatchObject({ reverb: "cave" });
+    expect(AUDIO_EFFECT_PRESETS.find((preset) => preset.id === "pendulum")).toMatchObject({ spatial8d: true, spatialPath: "pendulum" });
   });
 });

@@ -12,6 +12,7 @@ import { isAndroid, Onda } from "@/lib/native";
 import { trackShareLink } from "@/lib/public-web";
 import { useEqualizer } from "@/lib/equalizer";
 import { AUDIO_EFFECT_PRESETS } from "@/lib/audio-effect-presets";
+import { NEUTRAL_TONE, setToneShaping } from "@/lib/tone-shaping";
 import { useReverb } from "@/lib/reverb";
 import { useSpatial8D } from "@/lib/spatial-audio";
 import { useCreativeFx } from "@/lib/creative-fx";
@@ -157,6 +158,9 @@ export default function NowPlayingPanel({
       if (!preset.spatial8d) spatial.setRealism(false);
     }
     spatial.setRoominess(preset.roominess);
+    spatial.setPath(preset.spatialPath ?? "orbit");
+    // El perfil es un sonido completo: también fija el carácter (Original si no trae uno).
+    setToneShaping({ ...NEUTRAL_TONE, ...preset.tone });
 
     const tuning = { speed: preset.speed, pitch: preset.pitch };
     tuningDraftRef.current = tuning;

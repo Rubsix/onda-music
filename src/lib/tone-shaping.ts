@@ -19,18 +19,26 @@ export interface ToneShaping {
   balance: number;
   /** Volumen parejo (compresor). */
   leveler: boolean;
+  /** Brillo (agudos a 8 kHz), 0..6 dB. */
+  trebleDb: number;
+  /** Quitar voz (karaoke): 0 nada, 1 el máximo. Baja el centro de la mezcla por encima de 150 Hz. */
+  vocalCut: number;
 }
 
-export const TONE_LIMITS = { bassDb: 10, presenceDb: 6, width: 2 } as const;
-export const NEUTRAL_TONE: ToneShaping = { bassDb: 0, presenceDb: 0, width: 1, balance: 0, leveler: false };
+export const TONE_LIMITS = { bassDb: 10, presenceDb: 6, width: 2, trebleDb: 6 } as const;
+export const NEUTRAL_TONE: ToneShaping = { bassDb: 0, presenceDb: 0, width: 1, balance: 0, leveler: false, trebleDb: 0, vocalCut: 0 };
+
+const tone = (patch: Partial<ToneShaping>): ToneShaping => ({ ...NEUTRAL_TONE, ...patch });
 
 export const TONE_PRESETS: { id: string; label: string; tone: ToneShaping }[] = [
   { id: "neutral", label: "Original", tone: NEUTRAL_TONE },
-  { id: "bass", label: "Más graves", tone: { bassDb: 6, presenceDb: 0, width: 1, balance: 0, leveler: false } },
-  { id: "voices", label: "Voces claras", tone: { bassDb: 0, presenceDb: 4, width: 1, balance: 0, leveler: false } },
-  { id: "night", label: "Noche (volumen parejo)", tone: { bassDb: 2, presenceDb: 2, width: 1, balance: 0, leveler: true } },
-  { id: "wide", label: "Escenario amplio", tone: { bassDb: 2, presenceDb: 1, width: 1.5, balance: 0, leveler: false } },
-  { id: "mono", label: "Mono (un audífono)", tone: { bassDb: 0, presenceDb: 0, width: 0, balance: 0, leveler: false } },
+  { id: "bass", label: "Más graves", tone: tone({ bassDb: 6 }) },
+  { id: "voices", label: "Voces claras", tone: tone({ presenceDb: 4 }) },
+  { id: "bright", label: "Brillante", tone: tone({ presenceDb: 1, trebleDb: 4 }) },
+  { id: "night", label: "Noche (volumen parejo)", tone: tone({ bassDb: 2, presenceDb: 2, leveler: true }) },
+  { id: "wide", label: "Escenario amplio", tone: tone({ bassDb: 2, presenceDb: 1, width: 1.5 }) },
+  { id: "karaoke", label: "Karaoke", tone: tone({ vocalCut: 0.85, bassDb: 1 }) },
+  { id: "mono", label: "Mono (un audífono)", tone: tone({ width: 0 }) },
 ];
 
 const KEY = "onda.tone-shaping.v1";
@@ -48,11 +56,14 @@ export function normalizeTone(value: Partial<ToneShaping> | null | undefined): T
     width: round(clampNum(value?.width, 0, TONE_LIMITS.width, 1), 0.05),
     balance: round(clampNum(value?.balance, -1, 1, 0), 0.05),
     leveler: value?.leveler === true,
+    trebleDb: round(clampNum(value?.trebleDb, 0, TONE_LIMITS.trebleDb, 0), 0.5),
+    vocalCut: round(clampNum(value?.vocalCut, 0, 1, 0), 0.05),
   };
 }
 
 export function isNeutralTone(tone: ToneShaping): boolean {
-  return tone.bassDb === 0 && tone.presenceDb === 0 && tone.width === 1 && tone.balance === 0 && !tone.leveler;
+  return tone.bassDb === 0 && tone.presenceDb === 0 && tone.width === 1 && tone.balance === 0 && !tone.leveler
+    && tone.trebleDb === 0 && tone.vocalCut === 0;
 }
 
 export function tonePresetOf(tone: ToneShaping): string | null {

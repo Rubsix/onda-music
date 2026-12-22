@@ -444,7 +444,9 @@ public final class OndaPlugin extends Plugin {
     }
     @PluginMethod public void setEqualizer(PluginCall call) {
         service(call, current -> {
-            JSObject settings = new JSObject().put("enabled", call.getBoolean("enabled", true)).put("preamp", call.getDouble("preamp", 0.0)).put("gains", call.getArray("gains", new JSArray()));
+            // «normalize» es el refuerzo fijo de +3 dB: antes no llegaba al motor y el interruptor no hacía nada.
+            JSObject settings = new JSObject().put("enabled", call.getBoolean("enabled", true)).put("preamp", call.getDouble("preamp", 0.0))
+                    .put("normalize", Boolean.TRUE.equals(call.getBoolean("normalize", false))).put("gains", call.getArray("gains", new JSArray()));
             call.resolve(new JSObject().put("supported", current.setEqualizer(settings)));
         });
     }
@@ -464,7 +466,8 @@ public final class OndaPlugin extends Plugin {
         service(call, current -> {
             current.setToneShaping(call.getDouble("bassDb", 0.0), call.getDouble("presenceDb", 0.0),
                     call.getDouble("width", 1.0), call.getDouble("balance", 0.0),
-                    Boolean.TRUE.equals(call.getBoolean("leveler", false)));
+                    Boolean.TRUE.equals(call.getBoolean("leveler", false)),
+                    call.getDouble("trebleDb", 0.0), call.getDouble("vocalCut", 0.0));
             call.resolve();
         });
     }
@@ -474,6 +477,7 @@ public final class OndaPlugin extends Plugin {
                     call.getDouble("depth", 0.8), call.getDouble("cycleSeconds", 8.0),
                     call.getDouble("roominess", 0.4),
                     Boolean.TRUE.equals(call.getBoolean("realism", false)));
+            current.setSpatial8DMode(call.getInt("mode", Spatial8dAudioProcessor.MODE_ORBIT));
             call.resolve();
         });
     }

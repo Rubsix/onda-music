@@ -11,6 +11,9 @@ import java.nio.ByteOrder;
  * «Carácter del sonido»: ajustes simples que no exigen tocar el ecualizador.
  *  · Refuerzo de graves: estante bajo (RBJ) a 100 Hz, 0..+10 dB.
  *  · Claridad de voces: campana a 3 kHz, 0..+6 dB.
+ *  · Brillo: estante alto a 8 kHz, 0..+6 dB.
+ *  · Quitar voz (karaoke): baja el centro de la mezcla por encima de 150 Hz, donde vive la voz;
+ *    los graves del centro (bombo, bajo) y los lados se conservan.
  *  · Amplitud estéreo: matriz medio/lateral, 0 (mono) .. 1 (original) .. 2 (extra ancho).
  *  · Balance izquierda/derecha: −1..1.
  *  · Volumen parejo: compresor estéreo enlazado (−20 dBFS, 3:1) con ganancia de
@@ -20,13 +23,15 @@ import java.nio.ByteOrder;
  */
 @UnstableApi
 public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
-    public static final float MAX_BASS_DB = 10f, MAX_PRESENCE_DB = 6f, MAX_WIDTH = 2f;
-    static final double BASS_HZ = 100, PRESENCE_HZ = 3000, PRESENCE_Q = 0.9;
+    public static final float MAX_BASS_DB = 10f, MAX_PRESENCE_DB = 6f, MAX_WIDTH = 2f, MAX_TREBLE_DB = 6f;
+    static final double BASS_HZ = 100, PRESENCE_HZ = 3000, PRESENCE_Q = 0.9, TREBLE_HZ = 8000, VOCAL_KEEP_BELOW_HZ = 150;
+    /** Con Quitar voz al máximo queda un 8 % del centro: sin el hueco hueco de una resta total. */
+    static final float VOCAL_MAX_CUT = 0.92f;
     static final float COMP_THRESHOLD_DB = -20f, COMP_RATIO = 3f, COMP_MAKEUP_DB = 6f;
     static final double COMP_ATTACK_MS = 10, COMP_RELEASE_MS = 250;
     static final float LIMIT_KNEE = 0.89f;
 
-    private volatile float bassDb, presenceDb, width = 1f, balance;
+    private volatile float bassDb, presenceDb, width = 1f, balance, trebleDb, vocalCut;
     private volatile boolean leveler;
     private volatile int version;
 
@@ -34,6 +39,10 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
     private int sampleRate = 44100;
     private int encoding = C.ENCODING_PCM_16BIT;
     private final Biquad bassL = new Biquad(), bassR = new Biquad(), presL = new Biquad(), presR = new Biquad();
+    private final Biquad trebL = new Biquad(), trebR = new Biquad();
+    /* Graves del centro que Quitar voz conserva (dos polos en cascada). */
+    private double vocalAlpha;
+    private float midLow1, midLow2;
     private double envelope;
     private double attackCoef, releaseCoef;
     private boolean wasActive;
@@ -45,6 +54,14 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
 
     /** Ajuste compartido con el hilo de audio; cambia en vivo. */
     public void update(float bassDbValue, float presenceDbValue, float widthValue, float balanceValue, boolean levelerValue) {
+        update(bassDbValue, presenceDbValue, widthValue, balanceValue, levelerValue, 0f, 0f);
+    }
+
+    /** Igual que el anterior, con brillo (0..6 dB) y quitar voz (0..1). */
+    public void update(float bassDbValue, float presenceDbValue, float widthValue, float balanceValue, boolean levelerValue,
+                       float trebleDbValue, float vocalCutValue) {
+        trebleDb = clamp(trebleDbValue, 0f, MAX_TREBLE_DB, 0f);
+        vocalCut = clamp(vocalCutValue, 0f, 1f, 0f);
         bassDb = clamp(bassDbValue, 0f, MAX_BASS_DB, 0f);
         presenceDb = clamp(presenceDbValue, 0f, MAX_PRESENCE_DB, 0f);
         width = clamp(widthValue, 0f, MAX_WIDTH, 1f);
@@ -55,7 +72,12 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
 
     /** ¿Algún ajuste cambia el audio? */
     static boolean isNeutral(float bass, float presence, float width, float balance, boolean leveler) {
-        return bass < 0.05f && presence < 0.05f && Math.abs(width - 1f) < 0.01f && Math.abs(balance) < 0.01f && !leveler;
+        return isNeutral(bass, presence, width, balance, leveler, 0f, 0f);
+    }
+
+    static boolean isNeutral(float bass, float presence, float width, float balance, boolean leveler, float treble, float vocal) {
+        return bass < 0.05f && presence < 0.05f && Math.abs(width - 1f) < 0.01f && Math.abs(balance) < 0.01f && !leveler
+                && treble < 0.05f && vocal < 0.01f;
     }
 
     @Override protected AudioFormat onConfigure(AudioFormat input) {
@@ -66,17 +88,20 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
         sampleRate = input.sampleRate;
         attackCoef = Math.exp(-1.0 / (sampleRate * COMP_ATTACK_MS / 1000.0));
         releaseCoef = Math.exp(-1.0 / (sampleRate * COMP_RELEASE_MS / 1000.0));
+        vocalAlpha = 1.0 - Math.exp(-2.0 * Math.PI * VOCAL_KEEP_BELOW_HZ / sampleRate);
         appliedVersion = -1;
         resetState();
         return input;
     }
 
     private void resetState() {
-        bassL.reset(); bassR.reset(); presL.reset(); presR.reset();
+        bassL.reset(); bassR.reset(); presL.reset(); presR.reset(); trebL.reset(); trebR.reset();
+        midLow1 = midLow2 = 0f;
         envelope = 0;
     }
 
-    private void refreshCoefficients(float bass, float presence) {
+    private void refreshCoefficients(float bass, float presence, float treble) {
+        trebL.highShelf(sampleRate, TREBLE_HZ, treble); trebR.copyCoefficients(trebL);
         bassL.lowShelf(sampleRate, BASS_HZ, bass); bassR.copyCoefficients(bassL);
         presL.peaking(sampleRate, PRESENCE_HZ, PRESENCE_Q, presence); presR.copyCoefficients(presL);
     }
@@ -104,9 +129,9 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
         int remaining = input.remaining();
         if (remaining == 0) return;
         ByteBuffer out = replaceOutputBuffer(remaining).order(ByteOrder.nativeOrder());
-        float bass = bassDb, presence = presenceDb, w = width, bal = balance;
+        float bass = bassDb, presence = presenceDb, w = width, bal = balance, treble = trebleDb, vocal = vocalCut;
         boolean level = leveler;
-        if (isNeutral(bass, presence, w, bal, level)) {
+        if (isNeutral(bass, presence, w, bal, level, treble, vocal)) {
             if (wasActive) resetState();
             wasActive = false;
             out.put(input);
@@ -116,8 +141,10 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
         if (!wasActive) resetState();
         wasActive = true;
         int v = version;
-        if (v != appliedVersion) { refreshCoefficients(bass, presence); appliedVersion = v; }
-        boolean useBass = bass >= 0.05f, usePresence = presence >= 0.05f;
+        if (v != appliedVersion) { refreshCoefficients(bass, presence, treble); appliedVersion = v; }
+        boolean useBass = bass >= 0.05f, usePresence = presence >= 0.05f, useTreble = treble >= 0.05f, useVocal = vocal >= 0.01f;
+        float centerKeep = 1f - VOCAL_MAX_CUT * vocal;
+        float vocalA = (float) vocalAlpha;
         float leftGain = bal > 0 ? 1f - bal : 1f, rightGain = bal < 0 ? 1f + bal : 1f;
         input.order(ByteOrder.nativeOrder());
         boolean floating = encoding == C.ENCODING_PCM_FLOAT;
@@ -129,6 +156,14 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
             if (Float.isNaN(r)) r = 0f;
             if (useBass) { l = bassL.process(l); r = bassR.process(r); }
             if (usePresence) { l = presL.process(l); r = presR.process(r); }
+            if (useTreble) { l = trebL.process(l); r = trebR.process(r); }
+            if (useVocal) {
+                float mid = (l + r) * 0.5f, side = (l - r) * 0.5f;
+                midLow1 += vocalA * (mid - midLow1);
+                midLow2 += vocalA * (midLow1 - midLow2);
+                float center = midLow2 + (mid - midLow2) * centerKeep;
+                l = center + side; r = center - side;
+            }
             if (Math.abs(w - 1f) >= 0.01f) {
                 float mid = (l + r) * 0.5f, side = (l - r) * 0.5f * w;
                 l = mid + side; r = mid - side;
@@ -172,6 +207,18 @@ public final class ToneShapingAudioProcessor extends BaseAudioProcessor {
                     a * ((a + 1) - (a - 1) * cos - sqrtA2alpha) / a0,
                     -2 * ((a - 1) + (a + 1) * cos) / a0,
                     ((a + 1) + (a - 1) * cos - sqrtA2alpha) / a0);
+        }
+
+        void highShelf(int rate, double freq, double gainDb) {
+            double a = Math.pow(10, gainDb / 40.0), w0 = 2 * Math.PI * Math.min(freq, rate * 0.45) / rate;
+            double cos = Math.cos(w0), alpha = Math.sin(w0) / 2 * Math.sqrt(2); // S = 1
+            double sqrtA2alpha = 2 * Math.sqrt(a) * alpha;
+            double a0 = (a + 1) - (a - 1) * cos + sqrtA2alpha;
+            set(a * ((a + 1) + (a - 1) * cos + sqrtA2alpha) / a0,
+                    -2 * a * ((a - 1) + (a + 1) * cos) / a0,
+                    a * ((a + 1) + (a - 1) * cos - sqrtA2alpha) / a0,
+                    2 * ((a - 1) - (a + 1) * cos) / a0,
+                    ((a + 1) - (a - 1) * cos - sqrtA2alpha) / a0);
         }
 
         void peaking(int rate, double freq, double q, double gainDb) {

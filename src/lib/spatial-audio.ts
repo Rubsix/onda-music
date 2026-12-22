@@ -20,7 +20,15 @@ export interface Spatial8DState {
   realism: boolean;
   /** Estilo aplicado o ajustes personalizados. */
   style: Spatial8DStyleId | "custom";
+  /** Recorrido: órbita alrededor de la cabeza o péndulo de oído a oído. */
+  path: Spatial8DPath;
 }
+
+export type Spatial8DPath = "orbit" | "pendulum";
+export const SPATIAL_8D_PATHS: { id: Spatial8DPath; label: string; description: string; native: number }[] = [
+  { id: "orbit", label: "Alrededor", description: "Gira alrededor de tu cabeza, también por detrás", native: 0 },
+  { id: "pendulum", label: "Péndulo", description: "Va de un oído al otro, siempre por delante", native: 1 },
+];
 
 export const SPATIAL_MIN_CYCLE = 2;
 export const SPATIAL_MAX_CYCLE = 30;
@@ -29,6 +37,8 @@ export const SPATIAL_8D_STYLES = [
   { id: "gentle", label: "Suave", depth: 0.58, cycleSeconds: 12, roominess: 0.28 },
   { id: "orbit", label: "Órbita", depth: 0.8, cycleSeconds: 8, roominess: 0.4 },
   { id: "wide", label: "Amplio", depth: 0.92, cycleSeconds: 6, roominess: 0.55 },
+  { id: "hypnotic", label: "Hipnótico", depth: 0.7, cycleSeconds: 20, roominess: 0.5 },
+  { id: "fast", label: "Vertiginoso", depth: 0.85, cycleSeconds: 3, roominess: 0.3 },
 ] as const;
 export type Spatial8DStyleId = (typeof SPATIAL_8D_STYLES)[number]["id"];
 
@@ -40,6 +50,7 @@ const DEFAULT_STATE: Spatial8DState = {
   roominess: 0.4,
   realism: false,
   style: "orbit",
+  path: "orbit",
 };
 let state: Spatial8DState = { ...DEFAULT_STATE };
 let hydrated = false;
@@ -74,6 +85,7 @@ function hydrate() {
       roominess,
       realism: saved.realism === true,
       style,
+      path: saved.path === "pendulum" ? "pendulum" : "orbit",
     };
   } catch {
     /* valores por defecto */
@@ -95,6 +107,7 @@ export function syncNativeSpatial8D(): Promise<void> {
     cycleSeconds: state.cycleSeconds,
     roominess: state.roominess,
     realism: state.realism,
+    mode: SPATIAL_8D_PATHS.find((item) => item.id === state.path)?.native ?? 0,
   }).then(() => undefined).catch(() => undefined);
 }
 
@@ -142,6 +155,12 @@ export function setSpatial8DRoominess(roominess: number): void {
   commit({ ...state, roominess: safe, style: "custom" });
 }
 
+export function setSpatial8DPath(path: Spatial8DPath): void {
+  hydrate();
+  if (state.path === path || !SPATIAL_8D_PATHS.some((item) => item.id === path)) return;
+  commit({ ...state, path });
+}
+
 export function applySpatial8DStyle(styleId: Spatial8DStyleId): void {
   hydrate();
   const style = SPATIAL_8D_STYLES.find((item) => item.id === styleId);
@@ -171,5 +190,6 @@ export function useSpatial8D() {
     setRoominess: setSpatial8DRoominess,
     setRealism: setSpatial8DRealism,
     applyStyle: applySpatial8DStyle,
+    setPath: setSpatial8DPath,
   };
 }

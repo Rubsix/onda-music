@@ -79,4 +79,32 @@ public class ToneShapingAudioProcessorTest {
         double quietGainDb = 20 * Math.log10(ToneShapingAudioProcessor.compressorGain(0.01));
         assertEquals(6.0, quietGainDb, 0.01);
     }
+
+    private static ToneShapingAudioProcessor configuredFull(float treble, float vocal) throws Exception {
+        ToneShapingAudioProcessor processor = new ToneShapingAudioProcessor();
+        processor.update(0, 0, 1, 0, false, treble, vocal);
+        processor.configure(new AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT));
+        processor.flush(new AudioProcessor.StreamMetadata.Builder().build());
+        return processor;
+    }
+
+    @Test public void vocalCutRemovesCenterButKeepsSidesAndBass() throws Exception {
+        // Voz al centro (1 kHz, igual en ambos lados): casi desaparece.
+        short[] center = run(configuredFull(0, 1), stereo(9600, 1000, 10000, 10000));
+        assertTrue(rms(center, 0, 2400) < 10000 / Math.sqrt(2) * 0.15);
+        // Instrumento a un lado (1 kHz solo a la izquierda): sigue sonando.
+        short[] side = run(configuredFull(0, 1), stereo(9600, 1000, 10000, 0));
+        assertTrue(rms(side, 0, 2400) > 10000 / Math.sqrt(2) * 0.4);
+        // Bombo al centro (50 Hz): se conserva.
+        short[] bass = run(configuredFull(0, 1), stereo(9600, 50, 10000, 10000));
+        assertTrue(rms(bass, 0, 4800) > 10000 / Math.sqrt(2) * 0.8);
+    }
+
+    @Test public void trebleBoostsHighsOnly() throws Exception {
+        short[] high = run(configuredFull(6, 0), stereo(9600, 12000, 4000, 4000));
+        short[] low = run(configuredFull(6, 0), stereo(9600, 200, 4000, 4000));
+        double flat = 4000 / Math.sqrt(2);
+        assertTrue(rms(high, 0, 2400) > flat * 1.6);
+        assertEquals(flat, rms(low, 0, 2400), flat * 0.08);
+    }
 }

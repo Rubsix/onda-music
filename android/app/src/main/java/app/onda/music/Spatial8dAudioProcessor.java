@@ -69,6 +69,14 @@ public class Spatial8dAudioProcessor extends BaseAudioProcessor {
     private volatile float depth = 0.8f;
     private volatile float cycleSeconds = 8f;
     private volatile float roominess = 0.4f;
+    /** Recorrido: órbita alrededor de la cabeza, o péndulo de oído a oído por delante. */
+    public static final int MODE_ORBIT = 0, MODE_PENDULUM = 1;
+    private volatile int mode = MODE_ORBIT;
+
+    /** Cambia el recorrido sin tocar el resto del ajuste. */
+    public void setMode(int value) {
+        mode = value == MODE_PENDULUM ? MODE_PENDULUM : MODE_ORBIT;
+    }
 
     /* Crossfeed */
     private float[] cfL = new float[0], cfR = new float[0];
@@ -293,6 +301,7 @@ public class Spatial8dAudioProcessor extends BaseAudioProcessor {
             framesSinceNorm = 0;
         }
         double mix = rotate ? depth : 0.0;
+        boolean pendulum = mode == MODE_PENDULUM;
         double hpAlphaKeep = 1.0 - MixFilterAudioProcessor.poleAlpha(sampleRate, AMBIENT_HP_HZ);
         float wetMix = RV_MIX_LO + (RV_MIX_HI - RV_MIX_LO) * roominess;
         while (inputBuffer.remaining() >= bytesPerFrame) {
@@ -304,8 +313,9 @@ public class Spatial8dAudioProcessor extends BaseAudioProcessor {
                 double sN = sPan * iCos + cPan * iSin;
                 double cN = cPan * iCos - sPan * iSin;
                 double pan = sPan;                               // -1 .. 1
-                double behind = 0.5 * (1 - cPan);                // 0 delante, 1 detrás
-                double distance = 0.95 + 0.05 * cPan;            // leve "lejanía" en volumen
+                // Péndulo: siempre por delante, sin la sombra ni la lejanía de pasar por detrás.
+                double behind = pendulum ? 0.0 : 0.5 * (1 - cPan); // 0 delante, 1 detrás
+                double distance = pendulum ? 1.0 : 0.95 + 0.05 * cPan; // leve "lejanía" en volumen
                 sPan = sN; cPan = cN;
                 if (++framesSinceNorm >= 262144) {
                     double mag = Math.sqrt(sPan * sPan + cPan * cPan);

@@ -8,13 +8,19 @@ import {
   EQ_MAX,
   EQ_MIN,
   EQ_PRESETS,
+  MAX_CUSTOM_EQ,
   clamp,
+  deleteCustomEQ,
+  eqResponseDb,
   presetOf,
+  saveCustomEQ,
+  useCustomEQs,
   useEqualizer,
 } from "@/lib/equalizer";
 import { REVERB_PREDELAY_MAX_MS, REVERB_TYPES, useReverb } from "@/lib/reverb";
 import { CREATIVE_FX_TYPES, useCreativeFx } from "@/lib/creative-fx";
 import {
+  SPATIAL_8D_PATHS,
   SPATIAL_8D_STYLES,
   SPATIAL_MAX_CYCLE,
   SPATIAL_MIN_CYCLE,
@@ -22,7 +28,7 @@ import {
 } from "@/lib/spatial-audio";
 import { isAndroid } from "@/lib/native";
 import { Chip } from "@/components/ui";
-import { usePlayer } from "@/hooks/player";
+import { usePlayerControls } from "@/hooks/player";
 
 /* ------------------------- deslizador vertical ---------------------------- */
 
@@ -133,13 +139,117 @@ function BandSlider({
   );
 }
 
+/* ----------------------------- curva del sonido ----------------------------- */
+
+const CURVE_W = 260, CURVE_H = 72, CURVE_DB = 12;
+const curveX = (freq: number) => (Math.log10(freq / 20) / Math.log10(20000 / 20)) * CURVE_W;
+const curveY = (db: number) => CURVE_H / 2 - (Math.max(-CURVE_DB, Math.min(CURVE_DB, db)) / CURVE_DB) * (CURVE_H / 2 - 3);
+
+/** Cómo queda el sonido con las bandas actuales: graves a la izquierda, agudos a la derecha. */
+function EqCurve({ gains, preamp, enabled }: { gains: number[]; preamp: number; enabled: boolean }) {
+  const points: string[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const freq = 20 * Math.pow(1000, i / 64);
+    points.push(`${curveX(freq).toFixed(1)},${curveY(enabled ? eqResponseDb(gains, freq, preamp) : 0).toFixed(1)}`);
+  }
+  const line = points.join(" ");
+  return (
+    <svg viewBox={`0 0 ${CURVE_W} ${CURVE_H}`} className="mb-2 h-[72px] w-full" role="img" aria-label="Curva del ecualizador">
+      <line x1={0} x2={CURVE_W} y1={CURVE_H / 2} y2={CURVE_H / 2} stroke="rgba(255,255,255,0.15)" strokeDasharray="3 3" />
+      {[100, 1000, 10000].map((freq) => (
+        <line key={freq} x1={curveX(freq)} x2={curveX(freq)} y1={0} y2={CURVE_H} stroke="rgba(255,255,255,0.06)" />
+      ))}
+      <polygon points={`0,${CURVE_H / 2} ${line} ${CURVE_W},${CURVE_H / 2}`} fill={enabled ? "rgba(30,215,96,0.14)" : "rgba(255,255,255,0.05)"} />
+      <polyline points={line} fill="none" stroke={enabled ? "#1ed760" : "rgba(255,255,255,0.3)"} strokeWidth={2} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** «Mis ajustes»: guardar las bandas actuales con un nombre y volver a ellas con un toque. */
+function CustomEqRow({ active, gains }: { active: string | null; gains: number[] }) {
+  const customs = useCustomEQs();
+  const eq = useEqualizer();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = () => {
+    if (!saveCustomEQ(name, gains)) { setError("Usa otro nombre: ese es de un estilo de ONDA."); return; }
+    setNaming(false); setName(""); setError(null);
+  };
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {customs.map((item) => (
+          <span key={item.name} className="inline-flex items-center">
+            <Chip active={active === item.name} onClick={() => eq.applyGains(item.gains)}>
+              ★ {item.name}
+            </Chip>
+            <button type="button" aria-label={`Borrar ${item.name}`} onClick={() => deleteCustomEQ(item.name)} className="-ml-1 px-1 text-xs text-sub hover:text-white">×</button>
+          </span>
+        ))}
+        {!naming && active === null && (
+          <button type="button" onClick={() => setNaming(true)} className="rounded-full border border-dashed border-white/25 px-3 py-1 text-[11px] font-bold text-sub hover:text-white">
+            + Guardar mi ajuste
+          </button>
+        )}
+      </div>
+      {naming && (
+        <form className="mt-2 flex items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); save(); }}>
+          <input autoFocus value={name} maxLength={24} onChange={(event) => setName(event.target.value)} placeholder="Nombre, p. ej. Carro"
+            className="min-w-0 flex-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-white outline-none placeholder:text-sub/60 focus:ring-1 focus:ring-green" aria-label="Nombre del ajuste" />
+          <button type="submit" disabled={!name.trim()} className="rounded-lg bg-green px-3 py-1.5 text-xs font-extrabold text-black disabled:opacity-40">Guardar</button>
+          <button type="button" onClick={() => { setNaming(false); setError(null); }} className="px-1.5 text-xs font-bold text-sub">Cancelar</button>
+        </form>
+      )}
+      {error && <p className="mt-1 text-[10px] text-red-300">{error}</p>}
+      {naming && customs.length >= MAX_CUSTOM_EQ && <p className="mt-1 text-[10px] text-sub/70">Caben {MAX_CUSTOM_EQ}: el más antiguo se reemplaza.</p>}
+    </div>
+  );
+}
+
+/** Cuántos efectos están cambiando el sonido y un botón para volver al sonido original. */
+function ResetAllEffects() {
+  const eq = useEqualizer();
+  const tone = useToneShaping();
+  const reverb = useReverb();
+  const fx = useCreativeFx();
+  const spatial = useSpatial8D();
+  const active = [
+    eq.enabled && (presetOf(eq.gains) !== "Plano" || eq.preamp !== 0) ? "Ecualizador" : null,
+    !isNeutralTone(tone) ? "Carácter" : null,
+    isAndroid() && reverb.type !== "off" ? "Reverb" : null,
+    isAndroid() && fx.type !== "off" ? CREATIVE_FX_TYPES.find((item) => item.id === fx.type)?.label ?? "Efecto" : null,
+    isAndroid() && (spatial.enabled || spatial.realism) ? "8D" : null,
+  ].filter((item): item is string => Boolean(item));
+  if (!active.length) return null;
+  const resetAll = () => {
+    eq.reset();
+    setToneShaping(NEUTRAL_TONE);
+    reverb.setType("off");
+    fx.setType("off");
+    spatial.setEnabled(false);
+    spatial.setRealism(false);
+  };
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-green/10 px-3 py-2">
+      <p className="min-w-0 text-[11px] font-bold text-green">
+        Activo: {active.join(" · ")}
+      </p>
+      <button type="button" onClick={resetAll} className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-white/20">
+        Restablecer todo
+      </button>
+    </div>
+  );
+}
+
 /* ------------------------------ panel común ------------------------------- */
 
 export function EqualizerPanel() {
   const eq = useEqualizer();
   const active = presetOf(eq.gains);
-  const { engineNow } = usePlayer();
-  const live = engineNow === "html";
+  const { engineNow } = usePlayerControls();
+  // En Android el motor es «native»: antes el aviso decía «En espera» aunque el ecualizador sonaba.
+  const live = engineNow === "html" || engineNow === "native";
 
   if (!eq.supported) {
     return (
@@ -151,6 +261,7 @@ export function EqualizerPanel() {
 
   return (
     <div>
+      <ResetAllEffects />
       <div className="mb-3 flex items-center justify-between">
         <p className="text-xs font-extrabold uppercase tracking-wider text-sub">Ecualizador</p>
         <button
@@ -169,8 +280,10 @@ export function EqualizerPanel() {
 
       <p className={`mb-3 flex items-center gap-1.5 text-[11px] font-bold ${live ? "text-green" : "text-sub"}`}>
         <span className={`h-1.5 w-1.5 rounded-full ${live ? "bg-green" : "bg-sub/50"}`} />
-        {live ? "Activo en audio nativo" : "En espera · modo clásico"}
+        {live ? "Activo en esta reproducción" : "En espera · el modo clásico de YouTube no admite efectos"}
       </p>
+
+      <EqCurve gains={eq.gains} preamp={eq.preamp} enabled={eq.enabled} />
 
       <div className={`flex items-start justify-between gap-1 ${eq.enabled ? "" : "opacity-40 saturate-0"}`}>
         {EQ_BANDS.map((b, i) => (
@@ -191,6 +304,7 @@ export function EqualizerPanel() {
           </Chip>
         ))}
       </div>
+      <CustomEqRow active={active} gains={eq.gains} />
 
       <div className="mt-3 flex items-center gap-2">
         <span className="w-7 shrink-0 text-[10px] font-bold text-sub">PRE</span>
@@ -312,6 +426,11 @@ function ToneShapingCard() {
       </div>
       <EffectRange label="Graves" value={tone.bassDb} max={TONE_LIMITS.bassDb} step={0.5} suffix=" dB" disabled={false} ariaLabel="Refuerzo de graves" onChange={(bassDb) => setToneShaping({ bassDb })} />
       <EffectRange label="Voces" value={tone.presenceDb} max={TONE_LIMITS.presenceDb} step={0.5} suffix=" dB" disabled={false} ariaLabel="Claridad de voces" onChange={(presenceDb) => setToneShaping({ presenceDb })} />
+      <EffectRange label="Brillo" value={tone.trebleDb} max={TONE_LIMITS.trebleDb} step={0.5} suffix=" dB" disabled={false} ariaLabel="Brillo de los agudos" onChange={(trebleDb) => setToneShaping({ trebleDb })} />
+      <EffectRange label="Quitar voz" value={Math.round(tone.vocalCut * 100)} max={100} step={5} disabled={false} ariaLabel="Quitar voz, modo karaoke" onChange={(value) => setToneShaping({ vocalCut: value / 100 })} />
+      {tone.vocalCut > 0 && (
+        <p className="mt-1 text-[10px] leading-snug text-sub/70">Funciona mejor con canciones de estudio, donde la voz va al centro. En grabaciones en vivo o muy anchas, la voz puede quedar parcialmente.</p>
+      )}
       <div className="mt-2 flex items-center gap-2">
         <span className="w-20 shrink-0 text-[10px] font-bold text-sub">Amplitud</span>
         <input type="range" min={0} max={TONE_LIMITS.width} step={0.05} value={tone.width} onChange={(e) => setToneShaping({ width: Number(e.target.value) })} onDoubleClick={() => setToneShaping({ width: 1 })} className="onda-range flex-1" aria-label="Amplitud estéreo" />
@@ -408,7 +527,7 @@ function CreativeFxCard() {
           {Math.round(fx.amount * 100)}%
         </span>
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-sub/60">Submarine amortigua agudos; Radio estrecha la banda; Vinilo añade calidez y una ondulación leve.</p>
+      <p className="mt-2 text-[10px] leading-relaxed text-sub/60">{CREATIVE_FX_TYPES.find((item) => item.id === fx.type)?.description ?? ""}</p>
     </section>
   );
 }
@@ -436,6 +555,18 @@ function Spatial8DCard() {
         >
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${spatial.enabled ? "left-[22px]" : "left-0.5"}`} />
         </button>
+      </div>
+
+      <div className="mt-3">
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-sub">Recorrido</p>
+        <div className={`flex flex-wrap gap-1.5 ${spatial.enabled ? "" : "opacity-40"}`} role="group" aria-label="Recorrido del sonido">
+          {SPATIAL_8D_PATHS.map((path) => (
+            <Chip key={path.id} active={spatial.path === path.id} onClick={() => spatial.setPath(path.id)}>
+              {path.label}
+            </Chip>
+          ))}
+        </div>
+        <p className="mt-1 text-[10px] text-sub/70">{SPATIAL_8D_PATHS.find((path) => path.id === spatial.path)?.description}</p>
       </div>
 
       <div className="mt-3">

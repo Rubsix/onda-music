@@ -10,6 +10,8 @@ export const REVERB_TYPES = [
   { id: "plate", label: "Plate", value: 3 },
   { id: "church", label: "Iglesia", value: 4 },
   { id: "studio", label: "Estudio", value: 5 },
+  { id: "cave", label: "Cueva", value: 6 },
+  { id: "space", label: "Espacio infinito", value: 7 },
 ] as const;
 export type ReverbType = (typeof REVERB_TYPES)[number]["id"];
 

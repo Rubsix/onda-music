@@ -92,4 +92,66 @@ public class CreativeFxAudioProcessorTest {
             }
         }
     }
+
+    private static short[] process(CreativeFxAudioProcessor processor, short[] samples) {
+        processor.queueInput(pcm(samples));
+        ByteBuffer output = processor.getOutput().order(ByteOrder.nativeOrder());
+        short[] result = new short[output.remaining() / 2];
+        for (int i = 0; i < result.length; i++) result[i] = output.getShort();
+        return result;
+    }
+
+    @Test public void echoRepeatsAnImpulseAfterItsDelay() throws Exception {
+        short[] impulse = new short[48000 * 2];
+        impulse[0] = 20000; impulse[1] = 20000;
+        short[] out = process(configured(CreativeFxAudioProcessor.ECHO, 1f, C.ENCODING_PCM_16BIT), impulse);
+        int leftDelay = (int) Math.round(48000 * CreativeFxAudioProcessor.ECHO_LEFT_MS / 1000.0);
+        int peak = 0;
+        for (int f = leftDelay - 4; f < leftDelay + 400; f++) peak = Math.max(peak, Math.abs(out[2 * f]));
+        assertTrue("el eco debe sonar", peak > 1500);
+        for (int f = 200; f < leftDelay - 50; f++) assertEquals(0, out[2 * f], 2);
+    }
+
+    @Test public void switchingEffectsDoesNotReplayAnOldEcho() throws Exception {
+        CreativeFxAudioProcessor processor = configured(CreativeFxAudioProcessor.ECHO, 1f, C.ENCODING_PCM_16BIT);
+        short[] impulse = new short[2400 * 2];
+        impulse[0] = 20000; impulse[1] = 20000;
+        process(processor, impulse);
+        processor.update(CreativeFxAudioProcessor.OFF, 1f);
+        process(processor, new short[480 * 2]);
+        processor.update(CreativeFxAudioProcessor.ECHO, 1f);
+        short[] out = process(processor, new short[48000 * 2]);
+        for (short sample : out) assertEquals(0, sample, 1);
+    }
+
+    @Test public void tremoloMakesTheVolumeBeat() throws Exception {
+        short[] tone = new short[48000 * 2];
+        for (int f = 0; f < 48000; f++) { tone[2 * f] = 10000; tone[2 * f + 1] = 10000; }
+        short[] out = process(configured(CreativeFxAudioProcessor.TREMOLO, 1f, C.ENCODING_PCM_16BIT), tone);
+        int min = Integer.MAX_VALUE, max = 0;
+        for (int f = 0; f < 48000; f++) { min = Math.min(min, out[2 * f]); max = Math.max(max, out[2 * f]); }
+        assertTrue(max > 9500);
+        assertTrue(min < 4500);
+    }
+
+    @Test public void lofiAndChorusStayInRangeAndChangeTheSound() throws Exception {
+        short[] tone = new short[48000 * 2];
+        for (int f = 0; f < 48000; f++) {
+            short v = (short) Math.round(Math.sin(2 * Math.PI * 3000 * f / 48000.0) * 30000);
+            tone[2 * f] = v; tone[2 * f + 1] = v;
+        }
+        for (int type : new int[]{CreativeFxAudioProcessor.LOFI, CreativeFxAudioProcessor.CHORUS}) {
+            short[] out = process(configured(type, 1f, C.ENCODING_PCM_16BIT), tone);
+            assertEquals(tone.length, out.length);
+            int differences = 0;
+            for (int i = 4800; i < out.length; i++) if (Math.abs(out[i] - tone[i]) > 500) differences++;
+            assertTrue("el efecto " + type + " debe cambiar el sonido", differences > 1000);
+        }
+    }
+
+    @Test public void readFractionalInterpolates() {
+        float[] ring = {0f, 1f, 2f, 3f};
+        assertEquals(1.5f, CreativeFxAudioProcessor.readFractional(ring, 3, 1.5), 1e-6);
+        assertEquals(3f, CreativeFxAudioProcessor.readFractional(ring, 1, 2), 1e-6);
+    }
 }

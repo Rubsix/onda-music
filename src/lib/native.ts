@@ -134,7 +134,7 @@ export interface OndaPlugin {
   /** Gain temporal del reproductor, no persistido como volumen del usuario. */
   setTransientGain(options: { gain: number }): Promise<void>;
   /** Efecto 8D: paneo circular estéreo nativo (no HRTF). depth 0..1, cycleSeconds 6..30. */
-  setSpatial8D(options: { enabled: boolean; depth: number; cycleSeconds: number; roominess?: number; realism?: boolean }): Promise<void>;
+  setSpatial8D(options: { enabled: boolean; depth: number; cycleSeconds: number; roominess?: number; realism?: boolean; mode?: number }): Promise<void>;
   /** Reverb estéreo: 0 apagado; 1 sala, 2 hall, 3 plate, 4 iglesia, 5 estudio. */
   setReverb(options: { type: number; amount: number; decay: number; preDelayMs: number; brightness: number }): Promise<void>;
   /** Efectos creativos estéreo PCM: 0 apagado, 1 Submarine, 2 Radio, 3 Vinilo. */
@@ -189,7 +189,7 @@ export interface OndaPlugin {
   getAudioCacheInfo(): Promise<{ usedBytes: number; limitBytes: number; songs: number }>;
   setAudioCacheLimit(options: { mb: number }): Promise<void>;
   clearAudioCache(): Promise<void>;
-  setToneShaping(options: { bassDb: number; presenceDb: number; width: number; balance: number; leveler: boolean }): Promise<void>;
+  setToneShaping(options: { bassDb: number; presenceDb: number; width: number; balance: number; leveler: boolean; trebleDb?: number; vocalCut?: number }): Promise<void>;
   downloadUpdate(options: { url: string; versionCode: number; versionName: string; sha256: string }): Promise<{ alreadyDownloaded: boolean }>;
   /** classic: salta la sesión de PackageInstaller y abre el instalador del sistema. */
   installUpdate(options: { versionCode: number; versionName: string; sha256: string; classic?: boolean }): Promise<{ permissionRequired: boolean }>;

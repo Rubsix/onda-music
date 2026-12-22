@@ -184,7 +184,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     /* Carácter del sonido (graves, claridad, amplitud, balance, volumen parejo), uno por deck. */
     private final ToneShapingAudioProcessor toneDeckA = new ToneShapingAudioProcessor();
     private final ToneShapingAudioProcessor toneDeckB = new ToneShapingAudioProcessor();
-    private float toneBassDb, tonePresenceDb, toneWidth = 1f, toneBalance;
+    private float toneBassDb, tonePresenceDb, toneWidth = 1f, toneBalance, toneTrebleDb, toneVocalCut;
     private boolean toneLeveler;
     private final ReverbAudioProcessor reverbDeckA = new ReverbAudioProcessor();
     private final ReverbAudioProcessor reverbDeckB = new ReverbAudioProcessor();
@@ -198,6 +198,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private boolean spatial8dEnabled;
     private float spatial8dDepth = 0.8f, spatial8dCycle = 8f, spatial8dRoom = 0.4f;
     private boolean spatial8dRealism;
+    private int spatial8dMode = Spatial8dAudioProcessor.MODE_ORBIT;
     /** Filtro de agudos por baraja (0 = intacto): el mezclador los cruza durante la transición. */
     /** Mezclador DJ: A sale con curva y B entra con curvas; todo se gobierna desde la vista Mezclador. */
     private boolean mixArmed, mixing, mixPreloaded;
@@ -288,6 +289,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         youtubeRadio = prefs.getBoolean("youtubeMode", false);
         crossfadeSec = prefs.getFloat("crossfade", 0);
         crossfadeCurve = MixCurves.kind(prefs.getInt("crossfadeCurve", 3), 3);
+        spatial8dMode = prefs.getInt("spatial8dMode", Spatial8dAudioProcessor.MODE_ORBIT);
         setSpatial8D(prefs.getBoolean("spatial8d", false), prefs.getFloat("spatial8dDepth", 0.8f), prefs.getFloat("spatial8dCycle", 8f), prefs.getFloat("spatial8dRoom", 0.4f),
                 prefs.getBoolean("spatial8dRealism", false));
         setReverb(prefs.getInt("reverbType", ReverbAudioProcessor.OFF), prefs.getFloat("reverbAmount", 0.45f),
@@ -295,7 +297,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 prefs.getFloat("reverbBrightness", 0.5f));
         setCreativeFx(prefs.getInt("creativeFxType", CreativeFxAudioProcessor.OFF), prefs.getFloat("creativeFxAmount", 0.75f));
         setToneShaping(prefs.getFloat("toneBassDb", 0f), prefs.getFloat("tonePresenceDb", 0f), prefs.getFloat("toneWidth", 1f),
-                prefs.getFloat("toneBalance", 0f), prefs.getBoolean("toneLeveler", false));
+                prefs.getFloat("toneBalance", 0f), prefs.getBoolean("toneLeveler", false),
+                prefs.getFloat("toneTrebleDb", 0f), prefs.getFloat("toneVocalCut", 0f));
         sleepAt = prefs.getLong("sleepAt", 0);
         if (sleepAt > 0 && sleepAt <= System.currentTimeMillis()) sleepAt = 0;
         applySleepPauseAtEnd();
@@ -1780,22 +1783,37 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     void setToneShaping(double bassDb, double presenceDb, double width, double balance, boolean leveler) {
+        setToneShaping(bassDb, presenceDb, width, balance, leveler, toneTrebleDb, toneVocalCut);
+    }
+
+    void setToneShaping(double bassDb, double presenceDb, double width, double balance, boolean leveler, double trebleDb, double vocalCut) {
+        toneTrebleDb = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_TREBLE_DB, Double.isFinite(trebleDb) ? trebleDb : 0));
+        toneVocalCut = (float) Math.max(0, Math.min(1, Double.isFinite(vocalCut) ? vocalCut : 0));
         toneBassDb = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_BASS_DB, Double.isFinite(bassDb) ? bassDb : 0));
         tonePresenceDb = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_PRESENCE_DB, Double.isFinite(presenceDb) ? presenceDb : 0));
         toneWidth = (float) Math.max(0, Math.min(ToneShapingAudioProcessor.MAX_WIDTH, Double.isFinite(width) ? width : 1));
         toneBalance = (float) Math.max(-1, Math.min(1, Double.isFinite(balance) ? balance : 0));
         toneLeveler = leveler;
-        toneDeckA.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler);
-        toneDeckB.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler);
+        toneDeckA.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler, toneTrebleDb, toneVocalCut);
+        toneDeckB.update(toneBassDb, tonePresenceDb, toneWidth, toneBalance, toneLeveler, toneTrebleDb, toneVocalCut);
         if (prefs != null) {
             prefs.edit().putFloat("toneBassDb", toneBassDb).putFloat("tonePresenceDb", tonePresenceDb)
                     .putFloat("toneWidth", toneWidth).putFloat("toneBalance", toneBalance)
-                    .putBoolean("toneLeveler", toneLeveler).apply();
+                    .putBoolean("toneLeveler", toneLeveler)
+                    .putFloat("toneTrebleDb", toneTrebleDb).putFloat("toneVocalCut", toneVocalCut).apply();
         }
     }
 
     /** El paneo/ambiente 8D y el Reverb principal se procesan en secuencia y pueden combinarse. */
+    void setSpatial8DMode(int mode) {
+        spatial8dMode = mode == Spatial8dAudioProcessor.MODE_PENDULUM ? mode : Spatial8dAudioProcessor.MODE_ORBIT;
+        applySpatial8DAudio();
+        if (prefs != null) prefs.edit().putInt("spatial8dMode", spatial8dMode).apply();
+    }
+
     private void applySpatial8DAudio() {
+        spatialDeckA.setMode(spatial8dMode);
+        spatialDeckB.setMode(spatial8dMode);
         spatialDeckA.update(spatial8dEnabled, spatial8dDepth, spatial8dCycle, spatial8dRoom, spatial8dRealism);
         spatialDeckB.update(spatial8dEnabled, spatial8dDepth, spatial8dCycle, spatial8dRoom, spatial8dRealism);
     }
@@ -1805,7 +1823,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     void setReverb(int type, double amount, double decayValue, double preDelayMsValue, double brightnessValue) {
-        reverbType = Math.max(ReverbAudioProcessor.OFF, Math.min(ReverbAudioProcessor.STUDIO, type));
+        reverbType = Math.max(ReverbAudioProcessor.OFF, Math.min(ReverbAudioProcessor.MAX_TYPE, type));
         reverbAmount = (float) Math.max(0, Math.min(1, Double.isFinite(amount) ? amount : 0.45));
         reverbDecay = (float) Math.max(0, Math.min(1, Double.isFinite(decayValue) ? decayValue : 0.5));
         reverbPreDelayMs = (float) Math.max(0, Math.min(100, Double.isFinite(preDelayMsValue) ? preDelayMsValue : 0));
@@ -1820,7 +1838,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     void setCreativeFx(int type, double amount) {
-        creativeFxType = Math.max(CreativeFxAudioProcessor.OFF, Math.min(CreativeFxAudioProcessor.VINYL, type));
+        creativeFxType = Math.max(CreativeFxAudioProcessor.OFF, Math.min(CreativeFxAudioProcessor.MAX_TYPE, type));
         creativeFxAmount = (float) Math.max(0, Math.min(1, amount));
         creativeFxDeckA.update(creativeFxType, creativeFxAmount);
         creativeFxDeckB.update(creativeFxType, creativeFxAmount);

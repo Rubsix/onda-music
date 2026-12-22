@@ -41,7 +41,8 @@ public class ReverbAudioProcessorTest {
 
     @Test public void presetsProduceAPerceptibleReverbTailAfterAnImpulse() throws Exception {
         int[] presets = {ReverbAudioProcessor.ROOM, ReverbAudioProcessor.HALL,
-                ReverbAudioProcessor.PLATE, ReverbAudioProcessor.CHURCH, ReverbAudioProcessor.STUDIO};
+                ReverbAudioProcessor.PLATE, ReverbAudioProcessor.CHURCH, ReverbAudioProcessor.STUDIO,
+                ReverbAudioProcessor.CAVE, ReverbAudioProcessor.SPACE};
         short[][] rendered = new short[presets.length][];
         for (int presetIndex = 0; presetIndex < presets.length; presetIndex++) {
             ReverbAudioProcessor processor = configured(presets[presetIndex], .45f);

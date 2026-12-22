@@ -12,7 +12,7 @@ const read = (rel: string) => readFileSync(join(__dirname, "..", rel), "utf8");
 describe("puente nativo del efecto 8D y del Mezclador", () => {
   it("la interfaz TS expone setSpatial8D y startMix", () => {
     const lib = read("src/lib/native.ts");
-    expect(lib).toContain("setSpatial8D(options: { enabled: boolean; depth: number; cycleSeconds: number; roominess?: number; realism?: boolean })");
+    expect(lib).toContain("setSpatial8D(options: { enabled: boolean; depth: number; cycleSeconds: number; roominess?: number; realism?: boolean; mode?: number })");
     expect(lib).toContain("startMix(options: {");
     expect(lib).toContain("spatial8dEnabled?: boolean");
     expect(lib).toContain("mixing?: boolean");

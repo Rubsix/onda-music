@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { isAndroid, Onda } from "@/lib/native";
 
-export type CreativeFxId = "off" | "submarine" | "radio" | "vinyl";
+export type CreativeFxId = "off" | "submarine" | "radio" | "vinyl" | "lofi" | "echo" | "chorus" | "tremolo";
 
 export interface CreativeFxType {
   id: CreativeFxId;
@@ -19,6 +19,10 @@ export const CREATIVE_FX_TYPES: CreativeFxType[] = [
   { id: "submarine", label: "Submarine", description: "Agudos amortiguados y una ondulación suave", nativeType: 1 },
   { id: "radio", label: "Radio", description: "Banda media estrecha, como una radio", nativeType: 2 },
   { id: "vinyl", label: "Vinilo", description: "Calidez, saturación suave y fluctuación sutil", nativeType: 3 },
+  { id: "lofi", label: "Lo-fi", description: "Menos resolución y agudos recortados, como un sampler viejo", nativeType: 4 },
+  { id: "echo", label: "Eco", description: "Repeticiones que rebotan de un oído al otro", nativeType: 5 },
+  { id: "chorus", label: "Coro", description: "Copias levemente desafinadas que engordan y abren el sonido", nativeType: 6 },
+  { id: "tremolo", label: "Trémolo", description: "El volumen late cinco veces por segundo", nativeType: 7 },
 ];
 
 export interface CreativeFxState {

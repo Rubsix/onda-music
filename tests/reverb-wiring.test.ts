@@ -25,7 +25,7 @@ describe("Reverb nativo", () => {
     expect(dsp).toContain("WET_HIGHPASS_HZ");
     expect(dsp).toContain("private final int[][] delayLeft");
     expect(dsp).toContain("C.ENCODING_PCM_FLOAT");
-    expect(dsp).toContain("MAX_WET = {0, .72f, .90f, .85f, .95f, .62f}");
+    expect(dsp).toContain("MAX_WET = {0, .72f, .90f, .85f, .95f, .62f, .92f, .95f}");
     expect(dsp).toContain("Math.sqrt(selectedAmount)");
     expect(service).toContain("applyFadeGains(gainOut, gainIn, volume)");
     expect(service).toContain("context.crossfadeGain");
