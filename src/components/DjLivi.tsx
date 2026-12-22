@@ -25,13 +25,15 @@ import { filterOutLiked } from "@/hooks/useLikes";
 import { readListeningControls } from "@/lib/listening-controls";
 import { getYouTubeMode } from "@/lib/youtube-mode";
 import { useEffect, useRef, useState } from "react";
-import { usePlayer } from "@/hooks/player";
+import { usePlayerControls } from "@/hooks/player";
 import { useLikes } from "@/hooks/useLikes";
 import { getLocalPlaylistById, useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 import { toast } from "@/lib/toast";
 import { sessionHeaders } from "@/lib/api";
-import { DJ_HELP_REPLY, parseDjRequest, type DjIntent } from "@/lib/dj-nlu";
+import { DJ_HELP_REPLY, GENRE_MAP, parseDjRequest, type DjIntent } from "@/lib/dj-nlu";
+import { trackCreditsArtist } from "@/lib/dj-artist-match";
+import { getListeningHistory } from "@/lib/listening-history";
 import {
   recordDjPreference,
   seedFromSpotifyTaste,
@@ -54,6 +56,32 @@ export interface DjMessage {
   text: string;
   sessionTitle?: string;
   trackCount?: number;
+  /** Siguientes pasos que propone Livi («Lo mejor de X», «Sorpréndeme»…): se tocan para pedirlos. */
+  suggestions?: string[];
+}
+
+/** «🔥 Lo mejor de Feid» → «Lo mejor de Feid»: lo que se envía al tocar una sugerencia. */
+export function suggestionPrompt(label: string): string {
+  return label.replace(/^[^\p{L}\p{N}¿¡«"]+/u, "").trim();
+}
+
+/** Artistas que el usuario pidió no escuchar en esta sesión del DJ («no me pongas a X»). */
+const EXCLUDED_KEY = "onda.dj.excluded.v1";
+export function readDjExcludedArtists(): string[] {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(EXCLUDED_KEY) ?? "[]") as unknown;
+    return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string").slice(0, 30) : [];
+  } catch {
+    return [];
+  }
+}
+function saveDjExcludedArtists(names: readonly string[]): void {
+  try { sessionStorage.setItem(EXCLUDED_KEY, JSON.stringify([...new Set(names)].slice(-30))); } catch { /* opcional */ }
+}
+/** Quita de una selección las canciones de artistas excluidos (también como colaboración). */
+export function withoutExcludedArtists(tracks: readonly Track[], excluded: readonly string[]): Track[] {
+  if (!excluded.length) return [...tracks];
+  return tracks.filter((track) => !excluded.some((name) => trackCreditsArtist(track, name)));
 }
 
 export const DJ_QUICK_THEMES = [
@@ -118,7 +146,7 @@ interface DjQueueSnapshot {
   paused: boolean;
 }
 
-function captureDjQueue(player: ReturnType<typeof usePlayer>): DjQueueSnapshot | null {
+function captureDjQueue(player: ReturnType<typeof usePlayerControls>): DjQueueSnapshot | null {
   if (player.queue.length === 0) return null;
   return {
     tracks: [...player.queue],
@@ -131,8 +159,8 @@ function captureDjQueue(player: ReturnType<typeof usePlayer>): DjQueueSnapshot |
 
 function restoreDjQueue(
   snapshot: DjQueueSnapshot,
-  player: ReturnType<typeof usePlayer>,
-  getLatestPlayer: () => ReturnType<typeof usePlayer>,
+  player: ReturnType<typeof usePlayerControls>,
+  getLatestPlayer: () => ReturnType<typeof usePlayerControls>,
 ): void {
   player.play(snapshot.tracks, snapshot.index, snapshot.contextId);
   window.setTimeout(() => {
@@ -146,7 +174,7 @@ function restoreDjQueue(
 
 /** Selección limpia: respeta el modo YouTube, ocultas/explícitas y no repite las últimas sesiones. */
 function cleanDjSelection(tracks: readonly Track[], keepRecent = false): Track[] {
-  return cleanDjTracks(tracks, {
+  return cleanDjTracks(withoutExcludedArtists(tracks, readDjExcludedArtists()), {
     youtubeMode: getYouTubeMode(),
     controls: readListeningControls(),
     recent: keepRecent ? [] : readRecentDjSongs(),
@@ -695,7 +723,7 @@ export function DjLiviHomeSection({
   favoriteTracks: Track[];
   onOpenFullDj: (initialPrompt?: string) => void;
 }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const playerRef = useRef(player);
   useEffect(() => {
     playerRef.current = player;
@@ -1017,7 +1045,7 @@ export default function DjLiviView({
   onClearInitialPrompt?: () => void;
   navigate: (v: View) => void;
 }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const playerRef = useRef(player);
   useEffect(() => {
     playerRef.current = player;
@@ -1082,6 +1110,8 @@ export default function DjLiviView({
   }, []);
   const [sessionArtists, setSessionArtists] = useState<string[]>([]);
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
+  /** Última petición que armó una selección: «algo más movido» ajusta esa, no la última orden. */
+  const lastSessionPrompt = useRef<string | null>(null);
   const [sessionTitle, setSessionTitle] = useState<string>("🎧 Sesión en vivo con DJ Livi");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const handledInitRef = useRef<string | null>(null);
@@ -1090,11 +1120,12 @@ export default function DjLiviView({
 
   const pushLivi = (
     text: string,
-    opts?: { sessionTitle?: string; trackCount?: number; speech?: string | null },
+    opts?: { sessionTitle?: string; trackCount?: number; speech?: string | null; suggestions?: string[] },
   ) => {
     setMessages((prev) => [
       ...prev,
       {
+        suggestions: opts?.suggestions?.filter((item) => suggestionPrompt(item).length > 1).slice(0, 3),
         id: `l-${Date.now()}`,
         role: "livi",
         text,
@@ -1215,6 +1246,53 @@ export default function DjLiviView({
       return `Suena ${curLabel}${album}.`;
     }
 
+    if (intent.kind === "exclude") {
+      if (intent.genres.length) {
+        const labels = intent.genres.map((genre) => GENRE_MAP[genre]?.label ?? genre).join(" ni ");
+        const options = ["pop", "rock", "salsa", "bachata", "electronica", "indie", "rnb", "cumbia"]
+          .filter((genre) => !intent.genres.includes(genre))
+          .slice(0, 3)
+          .map((genre) => `🎵 Pon ${GENRE_MAP[genre]?.label ?? genre}`);
+        pushLivi(`Entendido: nada de ${labels}. ¿Qué te pongo en su lugar? Pídeme un artista, un género o un ánimo.`, { suggestions: options, speech: `Entendido, nada de ${labels}. ¿Qué te pongo?` });
+        return "";
+      }
+      const names = intent.artists;
+      saveDjExcludedArtists([...readDjExcludedArtists(), ...names]);
+      const credits = (track: Track) => names.some((name) => trackCreditsArtist(track, name));
+      const upcoming = player.queue.slice(player.queueIndex + 1).filter(credits);
+      const removed = upcoming.length ? await player.removeTracksFromQueue(upcoming.map((track) => track.key)) : 0;
+      const playingIt = cur ? credits(cur) : false;
+      if (playingIt) player.next();
+      const who = names.join(" ni ");
+      return removed > 0 || playingIt
+        ? `Listo: quité ${removed + (playingIt ? 1 : 0)} ${removed + (playingIt ? 1 : 0) === 1 ? "canción" : "canciones"} de ${who} de tu cola y no te pongo más en esta sesión.`
+        : `No hay canciones de ${who} en tu cola. Tampoco te las pondré en lo que me pidas en esta sesión.`;
+    }
+
+    if (intent.kind === "history") {
+      const day = 86_400_000;
+      const now = Date.now();
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      const today = midnight.getTime();
+      const [from, to, label] =
+        intent.range === "today" ? [today, now, "hoy"]
+          : intent.range === "yesterday" ? [today - day, today, "ayer"]
+            : intent.range === "week" ? [now - 7 * day, now, "esta semana"]
+              : [now - 2 * day, now, "en los últimos días"];
+      const seen = new Set<string>();
+      const tracks = getListeningHistory()
+        .filter((entry) => entry.playedAt >= from && entry.playedAt < to)
+        .sort((a, b) => a.playedAt - b.playedAt)
+        .map((entry) => entry.track)
+        .filter((track) => (seen.has(track.key) ? false : (seen.add(track.key), true)))
+        .slice(0, 80);
+      if (!tracks.length) return `No encontré canciones de ${label} en el historial de este dispositivo.`;
+      setUndoQueue(captureDjQueue(player));
+      player.play(tracks, 0, "djlivi:history");
+      return `Te puse ${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"} que escuchaste ${label}, en el orden en que sonaron.`;
+    }
+
     if (intent.kind === "playlist_schedule") {
       const normalizeName = (value: string) =>
         value
@@ -1330,9 +1408,17 @@ export default function DjLiviView({
     void sendRequest(theme.prompt).finally(() => { autoPlayNext.current = false; });
   };
 
-  const sendRequest = async (promptText: string, refinement?: { id: DjRefinementId; artist?: string }) => {
+  const sendRequest = async (promptText: string, refinement?: { id: DjRefinementId; artist?: string }): Promise<void> => {
     const clean = promptText.trim();
     if (!clean || busy) return;
+
+    // «algo más movido», «otra más tranquila»: ajusta la última selección (como los botones de ajuste).
+    if (!refinement && lastSessionPrompt.current) {
+      const quick = parseDjRequest(clean);
+      if (quick.kind === "refine") return sendRequest(lastSessionPrompt.current, { id: quick.refinement });
+    }
+    // «agrega 5 de Feid a la cola»: se suma después de lo que suena, no reemplaza ni abre vista previa.
+    const wantsQueue = /(?:^|\s)(?:a\s+(?:la|mi)\s+cola|a\s+continuaci[oó]n|despu[eé]s\s+de\s+(?:esta|la\s+que\s+suena))(?:\s|$)/i.test(clean);
 
     // Aprende la expresión del usuario para reconocer su forma de hablar
     const detectedIntent = inferIntentFromText(clean) ?? "play";
@@ -1359,7 +1445,7 @@ export default function DjLiviView({
       }
       const localReply = await executeLocal(pre);
       if (localReply !== null) {
-        pushLivi(localReply, {
+        if (localReply !== "") pushLivi(localReply, {
           speech: pre.kind === "help" ? "Te mostré todo lo que sé hacer." : undefined,
         });
         setLastPrompt(clean);
@@ -1409,6 +1495,7 @@ export default function DjLiviView({
         action?: "enqueue" | "open_artist" | "create_playlist";
         noTracksOk?: boolean;
         localIntent?: DjIntent;
+        suggestedPrompts?: string[];
         playlistName?: string;
         playlistSource?: "top_tracks";
         refreshDays?: number | null;
@@ -1506,13 +1593,17 @@ export default function DjLiviView({
       }
 
       // Agregar a la cola sin interrumpir lo que suena.
-      if (data.action === "enqueue" && data.tracks && data.tracks.length > 0) {
+      if ((data.action === "enqueue" || (wantsQueue && !data.action)) && data.tracks && data.tracks.length > 0) {
         player.addTracksToQueue(data.tracks);
         setLastPrompt(clean);
-        pushLivi(stripMd(data.reply ?? "¡Agregado a tu cola!"), {
+        const reply = data.action === "enqueue"
+          ? stripMd(data.reply ?? "¡Agregado a tu cola!")
+          : `Listo: agregué ${data.tracks.length} ${data.tracks.length === 1 ? "canción" : "canciones"} a tu cola, después de lo que suena.`;
+        pushLivi(reply, {
           sessionTitle: data.sessionTitle,
           trackCount: data.tracks.length,
-          speech: data.speech,
+          speech: data.action === "enqueue" ? data.speech : reply,
+          suggestions: data.suggestedPrompts,
         });
         return;
       }
@@ -1535,13 +1626,14 @@ export default function DjLiviView({
             data.reply ??
               "No encontré canciones para esa búsqueda exacta en Spotify, ¿probamos con otro artista o género?",
           ),
-          { sessionTitle: data.sessionTitle, speech: data.speech },
+          { sessionTitle: data.sessionTitle, speech: data.speech, suggestions: data.suggestedPrompts },
         );
         setLastPrompt(clean);
         return;
       }
 
       const tracks = data.tracks;
+      if (!refinement) lastSessionPrompt.current = clean;
       const replyText = stripMd(data.reply ?? "¡Aquí tienes tu sesión en vivo!");
       const title = data.sessionTitle ?? "🎧 Selección de DJ Livi";
 
@@ -1559,6 +1651,7 @@ export default function DjLiviView({
           sessionTitle: title,
           trackCount: tracks.length,
           speech: data.speech || replyText,
+          suggestions: data.suggestedPrompts,
         });
         return;
       }
@@ -1581,6 +1674,7 @@ export default function DjLiviView({
         sessionTitle: title,
         trackCount: tracks.length,
         speech: data.speech || replyText,
+        suggestions: data.suggestedPrompts,
       });
     } catch {
       pushLivi("Tuvimos un hipo de red preparando tu sesión. ¡Vuelve a intentarlo!");
@@ -1866,6 +1960,16 @@ export default function DjLiviView({
                     </p>
                   )}
                   <p>{m.text}</p>
+                  {m.role === "livi" && m.suggestions?.length && m.id === messages[messages.length - 1]?.id && !busy ? (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {m.suggestions.map((suggestion) => (
+                        <button key={suggestion} type="button" onClick={() => void sendRequest(suggestionPrompt(suggestion))}
+                          className="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-1.5 text-xs font-bold text-cyan-100 hover:bg-cyan-400/20 active:scale-95">
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ))}

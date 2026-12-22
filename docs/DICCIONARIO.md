@@ -182,6 +182,10 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `wheelTarget` / `genreAt` / `pickTurnTracks` / `turnFinished` | `src/lib/lab/genre-roulette.ts` | Ruleta de géneros: dónde se detiene la rueda, las 10 canciones del turno y cuándo termina. Contexto `lab:genre` (cola finita). |
 | `pickArtistMatch` / `trackCreditsArtist` | `src/lib/dj-artist-match.ts` | DJ: elegir el artista pedido entre los resultados y saber si una canción lo acredita (por id o nombre completo). |
 | `detectArtistWithVibe` | `dj-nlu.ts` | «Bad Bunny para el gym», «algo como X pero más tranquilo»: artista + ánimo (intención `hybrid`). |
+| `detectExclusion` | `dj-nlu.ts` | «sin reggaetón», «no me pongas a X», «quita las canciones de X»: intención `exclude`, que se resuelve en el teléfono. |
+| `detectRefine` / `refineWithoutSession` | `dj-nlu.ts` | «algo más movido/tranquilo/viejo»: ajusta la última selección; sin sesión, el servidor lo convierte en un ánimo. |
+| `detectHistory` / `detectSoundtrack` | `dj-nlu.ts` | «lo que escuché ayer» (historial local) y «música de la película X» (banda sonora). |
+| `withoutExcludedArtists` | `DjLivi.tsx` | Filtra de una selección los artistas que el usuario pidió no escuchar en la sesión. |
 | `dominantSessionArtists` | `dj-live.ts` | Artistas de los que es una sesión del DJ; la radio infinita sigue con ellos. |
 | `isFixedOrderContext` / `QueueModes.fixedOrderContext` | `playback-context.ts` / `QueueModes.java` | Colas que ignoran repetir y aleatorio (turnos de la Ruleta de géneros). |
 

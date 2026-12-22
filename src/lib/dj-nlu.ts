@@ -13,7 +13,7 @@ export type DjIntent =
   | { kind: "artists_mix"; artists: string[]; operators: DjOperators; quantity: number }
   | { kind: "mood"; mood: MoodKey; operators: DjOperators; quantity: number }
   | { kind: "moods_mix"; moods: MoodKey[]; operators: DjOperators; quantity: number }
-  | { kind: "genre"; genres: string[]; operators: DjOperators; quantity: number }
+  | { kind: "genre"; genres: string[]; operators: DjOperators; quantity: number; lang?: LanguageKey }
   | {
       kind: "hybrid";
       artists: string[];
@@ -64,6 +64,14 @@ export type DjIntent =
     }
   | { kind: "playlist_schedule"; intervalDays: number; playlistName: string | null }
   | { kind: "greeting"; quantity: number }
+  /** «quita las canciones de X», «no me pongas a X», «sin reggaetón»: se resuelve en el teléfono. */
+  | { kind: "exclude"; artists: string[]; genres: string[] }
+  /** «algo más movido», «otra más tranquila»: ajusta la sesión que suena (o un ánimo si no hay). */
+  | { kind: "refine"; refinement: "calmer" | "upbeat" | "older" | "recent" | "new" }
+  /** «lo que escuché ayer»: canciones de tu historial, en el teléfono. */
+  | { kind: "history"; range: "today" | "yesterday" | "week" | "recent" }
+  /** «música de la película Encanto», «soundtrack de Interstellar». */
+  | { kind: "soundtrack"; title: string; quantity: number }
   | { kind: "unknown"; operators: DjOperators; quantity: number };
 
 export interface DjOperators {
@@ -456,7 +464,7 @@ export const GENRE_MAP: Record<string, { label: string; queries: string[] }> = {
   synthwave: { label: "Synthwave", queries: ["synthwave retro", "outrun electronic"] },
   afrobeats: { label: "Afrobeats", queries: ["afrobeats hits", "afro pop"] },
   country: { label: "Country", queries: ["country classics", "country hits"] },
-  gospel: { label: "Gospel", queries: ["gospel classics", "worship songs"] },
+  gospel: { label: "Cristiana", queries: ["música cristiana", "alabanza y adoración", "worship songs", "gospel classics"] },
   dembow: { label: "Dembow", queries: ["dembow dominicano", "dembow 2026", "perreo dembow"] },
   merengue: { label: "Merengue", queries: ["merengue clasico", "merengue 90s", "merengue electronico"] },
   bolero: { label: "Bolero", queries: ["boleros clasicos", "bolero romantico", "trio boleros"] },
@@ -1322,7 +1330,7 @@ const GENRE_SYNONYMS: [RegExp, string][] = [
   [/\b(streetpop)\b/i, "afrobeats"],
   [/\b(reggae\s*en\s*espa[nñ]ol|roots\s*reggae)\b/i, "reggae"],
   [/\b(tuareg\s*rock)\b/i, "desert blues"],
-  [/\b(worship)\b/i, "gospel"],
+  [/\b(worship|cristian[oa]s?|alabanzas?|adoraci[oó]n|m[uú]sica\s+de\s+iglesia)\b/i, "gospel"],
   [/\b(zarzuela)\b/i, "opera"],
   [/\b(bellak(eo)?|bellaqueo|maleanteo)\b/i, "reggaeton"],
   [/\b(son\s*montuno)\b/i, "son cubano"],
@@ -1890,6 +1898,76 @@ function looksLikeArtist(text: string): boolean {
  * Extrae artistas de un texto libre en español.
  * Soporta separadores: "y", ",", "con", "+", "junto a", "mezcla A con B", "entre A, B y C".
  */
+const PLAY_LEAD = /^(?:(?:hola|oye|livi|dj|pon|ponme|dame|quiero(?:\s+escuchar)?|toca|reproduce|busca|arma|hazme|prepara|necesito)\s+)+/i;
+const NOT_A_TARGET = /^(?:nada|esto|esta|eso|esa|aqu[ií]|ahora|m[aá]s|la\s+canci[oó]n|esta\s+canci[oó]n|la\s+m[uú]sica)$/i;
+
+/**
+ * Lo que el usuario NO quiere: «quita las canciones de Bad Bunny», «no me pongas a Maluma»,
+ * «ya no quiero reggaetón», «sin reggaetón», «algo que no sea reggaetón». Antes se entendía al
+ * revés y sonaba justo lo que no querían.
+ */
+export function detectExclusion(text: string): Extract<DjIntent, { kind: "exclude" }> | null {
+  const clean = text.replace(PLAY_LEAD, "").trim();
+  const match =
+    clean.match(/^(?:qu[ií]ta(?:me|le)?|saca(?:me)?|s[aá]came|elimina|borra|fuera)\s+(?:todas?\s+)?(?:las\s+canciones\s+de|los\s+temas\s+de|lo\s+de|las\s+de|los\s+de|a|al)?\s*(.+?)(?:\s+de\s+(?:la|mi)\s+(?:cola|lista|sesi[oó]n))?$/i) ??
+    clean.match(/^(?:no\s+(?:me\s+)?(?:pongas|pongan|pon|metas|toques)|ya\s+no\s+(?:quiero|pongas)|no\s+quiero(?:\s+escuchar|\s+o[ií]r)?|nada\s+de|cero)\s+(?:m[aá]s\s+)?(?:canciones\s+de\s+|temas\s+de\s+|a\s+|al\s+|de\s+)?(.+)$/i) ??
+    clean.match(/^(?:(?:algo|m[uú]sica|canciones|lo\s+que\s+sea)\s+)?(?:que\s+no\s+sean?|sin|excepto|menos|todo\s+menos)\s+(?:de\s+|a\s+)?(.+)$/i);
+  if (!match) return null;
+  const target = match[1].replace(/\s+(?:por\s+favor|porfa|gracias)$/i, "").trim();
+  if (!target || NOT_A_TARGET.test(target) || VIBE_WORDS.test(target)) return null;
+  // «sin letra»/«sin voz» no excluyen a nadie: piden música instrumental (lo decide el resto).
+  if (/^(?:letra|voz|voces|palabras|cantar)\b/i.test(target)) return null;
+  const genres = detectGenres(target);
+  if (genres.length) return { kind: "exclude", artists: [], genres };
+  const artists = extractArtists(target).filter((name) => name.length >= 2 && !NOT_A_TARGET.test(name));
+  if (!artists.length) return null;
+  return { kind: "exclude", artists: artists.map((name) => canonicalArtist(name)), genres: [] };
+}
+
+/** Sin una sesión que ajustar, «algo más movido» es pedir ese ánimo directamente. */
+export function refineWithoutSession(intent: Extract<DjIntent, { kind: "refine" }>): DjIntent {
+  const operators: DjOperators = { replace: false, append: false, strictOnly: false, discover: false };
+  switch (intent.refinement) {
+    case "calmer": return { kind: "mood", mood: "focus", operators, quantity: DEFAULT_QUANTITY };
+    case "upbeat": return { kind: "mood", mood: "energy", operators, quantity: DEFAULT_QUANTITY };
+    case "older": return { kind: "mood", mood: "nostalgia", operators, quantity: DEFAULT_QUANTITY };
+    case "recent": return { kind: "charts", quantity: 30 };
+    case "new": return { kind: "discover", quantity: DEFAULT_QUANTITY };
+  }
+}
+
+/** «algo más movido», «otra más tranquila», «más viejitas», «algo más nuevo». */
+export function detectRefine(text: string): Extract<DjIntent, { kind: "refine" }> | null {
+  const clean = text.replace(PLAY_LEAD, "").trim();
+  const match = clean.match(/^(?:(?:algo|otra|otras|una|unas|canciones|m[uú]sica|temas|y)\s+)*(m[aá]s|menos)\s+([a-záéíóúñ]+)(?:\s+(?:por\s+favor|porfa))?$/i);
+  if (!match) return null;
+  const less = /^menos$/i.test(match[1]);
+  const word = stripAccents(match[2].toLowerCase());
+  const calm = /^(tranquil|suave|lent|relaj|calm|chill|despacio|baj)/.test(word);
+  const lively = /^(movid|rapid|alegr|bailab|energ|fuert|prendid|arrib|fiester|animad|intens)/.test(word);
+  if (calm || lively) return { kind: "refine", refinement: calm !== less ? "calmer" : "upbeat" };
+  if (/^(viej|antigu|clasic|ochenter|noventer|retro)/.test(word)) return { kind: "refine", refinement: less ? "recent" : "older" };
+  if (/^(nuev|reciente|actual|modern)/.test(word)) return { kind: "refine", refinement: less ? "older" : "recent" };
+  if (/^(desconocid|rar|diferent|distint)/.test(word) && !less) return { kind: "refine", refinement: "new" };
+  return null;
+}
+
+/** «lo que escuché ayer», «lo que escuchaba la semana pasada», «lo de esta mañana». */
+export function detectHistory(text: string): Extract<DjIntent, { kind: "history" }> | null {
+  if (!/\b(lo\s+que\s+(?:escuch[eé]|escuchaba|estaba\s+escuchando|o[ií]a|son[oó])|mis\s+[uú]ltimas\s+(?:canciones|escuchas)|lo\s+[uú]ltimo\s+que\s+escuch[eé]|mi\s+historial)(?![\wáéíóúñ])/i.test(text)) return null;
+  if (/\bayer\b/i.test(text)) return { kind: "history", range: "yesterday" };
+  if (/\b(hoy|esta\s+(?:ma[nñ]ana|tarde|noche))\b/i.test(text)) return { kind: "history", range: "today" };
+  if (/\b(semana|estos\s+d[ií]as)\b/i.test(text)) return { kind: "history", range: "week" };
+  return { kind: "history", range: "recent" };
+}
+
+/** «música de la película Encanto», «el soundtrack de Interstellar», «canciones del anime Naruto». */
+export function detectSoundtrack(text: string): string | null {
+  const match = text.match(/\b(?:de\s+la\s+(?:pel[ií]cula|peli|serie|telenovela)|del\s+(?:anime|videojuego|juego|musical|show)|(?:el\s+)?(?:soundtrack|banda\s+sonora|ost)\s+de)\s+(.+)$/i);
+  const title = match?.[1]?.replace(/["«»“”]/g, "").trim();
+  return title && title.length >= 2 ? title.slice(0, 60) : null;
+}
+
 /** Ánimo con el que suena mejor cada momento o actividad, para mezclarlo con un artista. */
 const CONTEXT_MOOD: Record<ContextKey, MoodKey> = {
   morning: "happy", afternoon: "happy", evening: "sunset", dawn: "night", workout: "energy", study: "focus",
@@ -2172,8 +2250,8 @@ function extractArtistAllName(raw: string): string | null {
   return artist.replace(/^[«“"]|[»”"]$/g, "").trim() || null;
 }
 
-const ARTIST_TOP_TRIGGERS = /\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de\b|lo\s+mejor\s+de\b|los?\s+[eé]xitos\s+de\b|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de\b|greatest\s+hits\s+de\b|lo\s+m[aá]s\s+pegado\s+de\b)\b/i;
-const ARTIST_TOP_HEAD = /^[\s\S]*?\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de|lo\s+mejor\s+de|los?\s+[eé]xitos\s+de|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de|greatest\s+hits\s+de|lo\s+m[aá]s\s+pegado\s+de)\b\s*/i;
+const ARTIST_TOP_TRIGGERS = /\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de\b|lo\s+mejor\s+de\b|l[ao]s\s+mejores(\s+(canciones|temas|rolas))?\s+de\b|(los\s+)?grandes\s+[eé]xitos\s+de\b|los\s+hits\s+de\b|los?\s+[eé]xitos\s+de\b|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de\b|greatest\s+hits\s+de\b|lo\s+m[aá]s\s+pegado\s+de\b)\b/i;
+const ARTIST_TOP_HEAD = /^[\s\S]*?\b(top\s+\d*\s*(canciones|canci[oó]n|temas|tema|[eé]xitos|[eé]xito|rolas|pistas)?\s+de|lo\s+mejor\s+de|l[ao]s\s+mejores(\s+(canciones|temas|rolas))?\s+de|(los\s+)?grandes\s+[eé]xitos\s+de|los\s+hits\s+de|los?\s+[eé]xitos\s+de|las?\s+m[aá]s\s+(sonadas|pegadas|famosas|conocidas|escuchadas)\s+de|greatest\s+hits\s+de|lo\s+m[aá]s\s+pegado\s+de)\b\s*/i;
 
 const SIMILAR_PATTERNS = /\b(parecid[oa]s?|similares?|m[aá]s\s+como\s+est[ao]|como\s+est[ao]|radio\s+de\s+est[ao]|algo\s+parecido|canciones?\s+como|algo\s+como|m[aá]s\s+de\s+(esto|lo\s+mismo|este\s+estilo)|del\s+mismo\s+estilo|m[aá]s\s+as[ií]|m[aá]s\s+(?:canciones|temas|m[uú]sica|rolas)\s+as[ií]|(?:canciones|temas|rolas)\s+as[ií])(?![a-záéíóúñü0-9_])/i;
 
@@ -2529,8 +2607,11 @@ export const DJ_HELP_REPLY = [
  */
 export function parseDjRequest(rawPrompt: string): DjIntent {
   // La cortesía no es parte de lo que se pide: «ponme Feid por favor» buscaba «Feid por favor».
+  // También los signos de pregunta y exclamación: «¿qué está sonando?» buscaba esa canción.
   const text = rawPrompt
     .trim()
+    .replace(/^[¿¡\s]+/, "")
+    .replace(/[?!.\s]+$/, "")
     .replace(/^(?:por\s+favor|porfa|plis)[,\s]+/i, "")
     .replace(/[,\s]+(?:por\s+favor|porfa(?:vor)?|plis|please|gracias)[\s!.?¡¿]*$/i, "")
     .trim();
@@ -2551,6 +2632,28 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
   if (matchStandsAlone(text, LIKE_PATTERNS)) return { kind: "like_current" };
   if (matchStandsAlone(text, INFO_QUEUE_PATTERNS)) return { kind: "info", about: "queue" };
   if (matchStandsAlone(text, INFO_CURRENT_PATTERNS)) return { kind: "info", about: "current" };
+
+  // «no quiero escuchar nada»: pausa, no una búsqueda.
+  if (/^no\s+quiero\s+(?:escuchar|o[ií]r)\s+nada$/i.test(text)) return { kind: "control", action: "pause" };
+  // «sin letra», «algo instrumental»: música instrumental (no excluye a ningún artista).
+  if (/^(?:(?:pon(?:me)?|dame|algo|m[uú]sica|canciones)\s+)*(?:sin\s+(?:letra|voz|voces)|instrumental(?:es)?)$/i.test(text)) {
+    return { kind: "genre", genres: ["instrumental"], operators, quantity };
+  }
+  // «algo más», «otra», «más así»: más de lo mismo que suena.
+  if (/^(?:(?:pon(?:me)?|dame)\s+)?(?:algo\s+m[aá]s|otras?|m[aá]s(?:\s+as[ií])?|otra\s+as[ií]|una\s+m[aá]s)$/i.test(text)) {
+    return { kind: "similar", songQuery: null, quantity: 20 };
+  }
+  // Primero los ajustes («menos movido»), para que «menos …» no se lea como exclusión.
+  const refine = detectRefine(text);
+  if (refine) return refine;
+  const exclusion = detectExclusion(text);
+  if (exclusion) return exclusion;
+  const history = detectHistory(text);
+  if (history) return history;
+  // «temazos», «pon unos hits»: solos piden lo más sonado (con «de X» o «de los 90» siguen su camino).
+  if (/^(?:(?:pon|ponme|dame|quiero)\s+)?(?:unos?\s+|puros?\s+)?(?:temazos|temardos|hits|bangers|[eé]xitos)$/i.test(text)) return { kind: "charts", quantity: extractQuantity(text) ?? 30 };
+  const soundtrack = detectSoundtrack(text);
+  if (soundtrack) return { kind: "soundtrack", title: soundtrack, quantity };
 
   const allArtist = extractArtistAllName(text);
   if (allArtist) return { kind: "artist_all", artist: canonicalArtist(allArtist) };
@@ -2673,7 +2776,16 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
   if (decades.length > 0) {
     return { kind: "decade", decades, quantity: extractQuantity(withoutDecades(text)) ?? DEFAULT_QUANTITY };
   }
+  // Género con actividad o idioma: «cumbia para cocinar», «rock en español». Antes se quedaba
+  // solo la actividad o solo el idioma y se perdía el género.
+  const composedGenres = detectGenres(text);
   const context = detectContext(text);
+  if (composedGenres.length > 0) {
+    if (context) return { kind: "hybrid", artists: [], genres: composedGenres, moods: [CONTEXT_MOOD[context]], operators, quantity };
+    for (const [langPattern, lang] of LANGUAGE_PATTERNS) {
+      if (langPattern.test(text)) return { kind: "genre", genres: composedGenres, lang, operators, quantity };
+    }
+  }
   if (context) return { kind: "context", context, quantity };
   for (const [langPattern, lang] of LANGUAGE_PATTERNS) {
     if (langPattern.test(text)) return { kind: "language", lang, quantity };

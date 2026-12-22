@@ -13,6 +13,21 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · El DJ entiende mejor lo que se le pide
+
+**Hecho:**
+
+- Se probaron unas 35 frases reales contra el intérprete (`parseDjRequest`). Fallaban, entre otras: «sin reggaetón» (ponía reggaetón), «quita las canciones de Bad Bunny», «¿qué está sonando?» (por los signos), «otra más movida», «rock en español» y «cumbia para cocinar» (se perdía el género), «las mejores de Soda Stereo», «música cristiana», «temazos», «lo que escuché ayer» y «música de la película Encanto».
+- Intenciones nuevas en `dj-nlu.ts`: `exclude` (`detectExclusion`), `refine` (`detectRefine`), `history` (`detectHistory`) y `soundtrack` (`detectSoundtrack`). El género admite `lang`, y un género con actividad se vuelve `hybrid`.
+- En el teléfono (`DjLivi.tsx`): excluir un artista quita sus canciones pendientes de la cola, salta la que suena si es suya y lo filtra en lo que se pida después en la sesión (`sessionStorage`). Excluir un género pregunta qué poner en su lugar. «Algo más movido» ajusta la última selección, como los botones de ajuste. «Lo que escuché ayer» reproduce el historial de ese día. «… a la cola» suma la selección después de lo que suena.
+- Las respuestas de Livi muestran como botones las sugerencias que ya mandaba el servidor.
+- El servidor busca bandas sonoras, el género en el idioma pedido y, sin sesión que ajustar, convierte «más movido/tranquilo/viejo» en el ánimo correspondiente (`refineWithoutSession`).
+- La pantalla del DJ pasó de `usePlayer()` a `usePlayerControls()`: ya no se vuelve a dibujar cada segundo.
+
+**Comprobado:** las 35 frases dan la intención esperada. Pruebas nuevas en `dj-nlu.test.ts` y `DjLiviExclude.test.ts`. Lint sin errores, tipos limpios y `vitest` completo en verde (251 archivos).
+
+**Sin comprobar:** los botones de sugerencia y la exclusión no se vieron en el navegador ni en un teléfono; se publican en ONDA Test para probarlos.
+
 ## 2026-12-22 · Ruleta de géneros que se quedaba en 9 y DJ que mezclaba artistas
 
 **Ruleta (reporte del usuario):** el turno se quedó en la canción 9, volvió a la 1 y «Saltar» no llevaba a la 10.

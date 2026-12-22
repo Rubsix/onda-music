@@ -32,6 +32,7 @@ import {
   extractDurationMinutes,
   estimateTracksForHours,
   parseDjRequest,
+  refineWithoutSession,
   resolveDjSongRouteIntent,
   type DjIntent,
 } from "@/lib/dj-nlu";
@@ -961,11 +962,13 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
       }
     }
 
-    const intent: DjIntent =
+    const parsedIntent: DjIntent =
       resolveDjSongRouteIntent(body.discoveryMode) ??
       (body.mode === "greeting"
         ? { kind: "greeting", quantity: DEFAULT_QUANTITY }
         : parseDjRequest(promptToParse));
+    // «algo más movido» sin una sesión que ajustar: el ánimo equivalente.
+    const intent: DjIntent = parsedIntent.kind === "refine" ? refineWithoutSession(parsedIntent) : parsedIntent;
 
     // «pon X horas de canciones de…»: la cantidad ya llega convertida a temas;
     // esto solo conserva la duración pedida para el rotulado de la respuesta.
@@ -1476,14 +1479,48 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
     // =========================================================================
     // GÉNEROS MUSICALES
     // =========================================================================
+    // =========================================================================
+    // BANDA SONORA («música de la película Encanto», «soundtrack de Interstellar»)
+    // =========================================================================
+    if (intent.kind === "soundtrack") {
+      const target = Math.min(40, clampTarget(intent.quantity));
+      const pool = await collectTracks(session.token, [`${intent.title} soundtrack`, `${intent.title} banda sonora`, `${intent.title} original motion picture soundtrack`], target + 6);
+      const label = `🎬 ${intent.title.replace(/^./, (c) => c.toUpperCase())}`;
+      if (pool.length > 0) {
+        return NextResponse.json({
+          reply: `¡Luces, cámara y música, **${firstName}**! Te puse **${Math.min(target, pool.length)} canciones** de la banda sonora de **${intent.title}**.`,
+          speech: `Te puse la banda sonora de ${intent.title}.`,
+          sessionTitle: label,
+          tracks: withTag(pool.slice(0, target), label),
+          sessionArtists: [],
+          suggestedPrompts: ["📻 Pon algo parecido a esta", "🎲 Sorpréndeme", "✨ Descúbreme algo nuevo"],
+        });
+      }
+      return NextResponse.json({
+        reply: `No encontré la banda sonora de **${intent.title}**. Prueba con el título en inglés o con el nombre de una canción.`,
+        speech: "No encontré esa banda sonora.",
+        sessionTitle: label,
+        tracks: [],
+        sessionArtists: [],
+        noTracksOk: true,
+      });
+    }
+
     if (intent.kind === "genre") {
-      const genreQueries = intent.genres.flatMap((g) => GENRE_MAP[g]?.queries ?? []);
+      // «rock en español», «rap en inglés»: el género buscado en ese idioma.
+      const langLabel = intent.lang ? LANGUAGES[intent.lang]?.label : null;
+      const genreQueries = langLabel
+        ? intent.genres.flatMap((g) => {
+            const label = GENRE_MAP[g]?.label ?? g;
+            return [`${label} ${langLabel}`, `${label} ${langLabel.replace(/^en\s+/, "")}`];
+          })
+        : intent.genres.flatMap((g) => GENRE_MAP[g]?.queries ?? []);
       if (genreQueries.length > 0) {
         // Cantidad pedida por el usuario (ej: "dame 100 canciones de rock")
         const target = clampTarget(intent.quantity);
         const pool = await collectTracks(session.token, genreQueries, target + 10);
 
-        const genreLabel = intent.genres.map((g) => GENRE_MAP[g]?.label ?? g).join(" + ");
+        const genreLabel = intent.genres.map((g) => GENRE_MAP[g]?.label ?? g).join(" + ") + (langLabel ? ` ${langLabel}` : "");
         const sessionLabel = `🎸 ${genreLabel} · ${Math.min(target, pool.length)} canciones`;
 
         const finalQueue = shuffleArray(pool)
@@ -1533,6 +1570,8 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
       intent.kind === "control" ||
       intent.kind === "like_current" ||
       intent.kind === "info" ||
+      intent.kind === "exclude" ||
+      intent.kind === "history" ||
       intent.kind === "playlist_save" ||
       intent.kind === "playlist_schedule" ||
       intent.kind === "help"

@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Track } from "@/lib/types";
 
-vi.mock("@/hooks/player", () => ({ usePlayer: () => ({}) }));
+vi.mock("@/hooks/player", () => ({ usePlayer: () => ({}), usePlayerControls: () => ({}) }));
 vi.mock("@/components/ui", () => ({
   Cover: ({ alt }: { alt: string }) => <span>{alt}</span>,
   PlaylistModeBar: () => null,

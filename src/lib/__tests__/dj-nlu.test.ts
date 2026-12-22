@@ -219,6 +219,45 @@ describe("DJ: peticiones con artista que antes se malinterpretaban", () => {
   it("no inventa artistas en peticiones sin nombre", () => {
     expect(parseDjRequest("música para estudiar")).toMatchObject({ kind: "context", context: "study" });
     expect(parseDjRequest("algo tranquilo para dormir")).toMatchObject({ kind: "context", context: "sleep" });
-    expect(parseDjRequest("reggaeton para el gym")).toMatchObject({ kind: "context" });
+    // Un género con actividad mantiene el género (antes solo quedaba la actividad).
+    expect(parseDjRequest("reggaeton para el gym")).toMatchObject({ kind: "hybrid", artists: [], genres: ["reggaeton"], moods: ["energy"] });
+  });
+});
+
+describe("DJ: lo que no quieres, ajustes, historial y más", () => {
+  it("entiende lo que NO quieres (antes ponía justo eso)", () => {
+    expect(parseDjRequest("sin reggaeton")).toEqual({ kind: "exclude", artists: [], genres: ["reggaeton"] });
+    expect(parseDjRequest("algo que no sea reggaeton")).toMatchObject({ kind: "exclude", genres: ["reggaeton"] });
+    expect(parseDjRequest("quita las canciones de bad bunny")).toMatchObject({ kind: "exclude", artists: ["bad bunny"] });
+    expect(parseDjRequest("no me pongas a maluma")).toMatchObject({ kind: "exclude", artists: ["maluma"] });
+    expect(parseDjRequest("ya no quiero a feid")).toMatchObject({ kind: "exclude", artists: ["feid"] });
+    // Órdenes que se parecen pero no son exclusiones.
+    expect(parseDjRequest("quita el aleatorio")).toMatchObject({ kind: "control", action: "shuffle_off" });
+    expect(parseDjRequest("no quiero escuchar nada")).toMatchObject({ kind: "control", action: "pause" });
+    expect(parseDjRequest("sin letra")).toMatchObject({ kind: "genre", genres: ["instrumental"] });
+  });
+
+  it("ajusta lo que suena: más movido, más tranquilo, más viejo", () => {
+    expect(parseDjRequest("otra más movida")).toEqual({ kind: "refine", refinement: "upbeat" });
+    expect(parseDjRequest("algo más tranquilo")).toEqual({ kind: "refine", refinement: "calmer" });
+    expect(parseDjRequest("menos movido")).toEqual({ kind: "refine", refinement: "calmer" });
+    expect(parseDjRequest("algo más viejito")).toEqual({ kind: "refine", refinement: "older" });
+    expect(parseDjRequest("algo más")).toMatchObject({ kind: "similar", songQuery: null });
+  });
+
+  it("preguntas con signos, historial, soundtracks, cristiana y temazos", () => {
+    expect(parseDjRequest("¿qué está sonando?")).toEqual({ kind: "info", about: "current" });
+    expect(parseDjRequest("¿quién canta esto?")).toEqual({ kind: "info", about: "current" });
+    expect(parseDjRequest("ponme lo que escuchaba ayer")).toEqual({ kind: "history", range: "yesterday" });
+    expect(parseDjRequest("lo que escuché esta semana")).toEqual({ kind: "history", range: "week" });
+    expect(parseDjRequest("ponme algo de la película encanto")).toMatchObject({ kind: "soundtrack", title: "encanto" });
+    expect(parseDjRequest("musica cristiana")).toMatchObject({ kind: "genre", genres: ["gospel"] });
+    expect(parseDjRequest("temazos")).toMatchObject({ kind: "charts" });
+    expect(parseDjRequest("las mejores de soda stereo")).toMatchObject({ kind: "artist_top", artists: ["soda stereo"] });
+  });
+
+  it("mantiene el género con idioma o actividad", () => {
+    expect(parseDjRequest("pon algo de rock en español")).toMatchObject({ kind: "genre", genres: ["rock"], lang: "es" });
+    expect(parseDjRequest("cumbia para cocinar")).toMatchObject({ kind: "hybrid", genres: ["cumbia"], moods: ["happy"] });
   });
 });
