@@ -43,6 +43,8 @@ Formato de una entrada:
 - En el navegador, simulando el segundo plano, la ruleta pasó de la 9 a la 10, terminó el turno al saltar en la última y el turno 2 terminó solo.
 - lint 0 errores, tipos sin errores y 1360 pruebas sin fallos. Java se prueba en CI.
 
+**Nota de CI:** la primera prueba Java fallaba porque cargar `OndaPlaybackService` en una prueba unitaria inicia partes de Android. La regla pasó a `QueueModes.java`.
+
 **Sin comprobar:** en el teléfono.
 
 ## 2026-12-22 · Laboratorio: Ruleta de géneros
