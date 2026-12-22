@@ -21,7 +21,7 @@ Formato de una entrada:
 
 **Comprobado:** prueba nueva con el caso real (Maluma, Martina La Peligrosa, Mikecrack y El Gran Martín quedan fuera). Lint sin errores, tipos limpios y `vitest` completo en verde (251 archivos, 1369 pruebas).
 
-**Sigue:** decidir con el usuario si se actualiza la ruta del DJ en spotv3. Sin eso, la sesión puede quedar más corta de lo pedido, porque el filtro quita canciones y no trae otras.
+**spotv3 (con permiso del usuario):** se copiaron a spotv3 solo los archivos del DJ: la ruta `/api/dj` y sus pruebas, `dj-nlu`, `dj-artist-match`, `dj-live`, `DjLivi`, `DjEndlessRadio` y sus pruebas. Quedó en el commit `c61b92f` de master. En spotv3 pasaron tipos, lint, `vitest` (220 archivos, 1196 pruebas) y `next build`, y Vercel lo desplegó. No se pudo probar en vivo desde aquí porque el proxy bloquea `spotv3.vercel.app`. El resto de `main` (por ejemplo, el cambio de caché de tokens en `spotui-engine.ts`) sigue sin pasar a spotv3.
 
 ## 2026-12-22 · El DJ entiende mejor lo que se le pide
 
