@@ -32,7 +32,7 @@ import { tracksRequireLocalOnlyPlaylist } from "@/lib/playlist-sources";
 import { toast } from "@/lib/toast";
 import { sessionHeaders } from "@/lib/api";
 import { DJ_HELP_REPLY, GENRE_MAP, parseDjRequest, type DjIntent } from "@/lib/dj-nlu";
-import { trackCreditsArtist } from "@/lib/dj-artist-match";
+import { keepRequestedArtists, requestedOnlyArtists, trackCreditsArtist } from "@/lib/dj-artist-match";
 import { getListeningHistory } from "@/lib/listening-history";
 import {
   recordDjPreference,
@@ -1436,6 +1436,8 @@ export default function DjLiviView({
     // 1) Pre-parse local: las acciones instantáneas no tocan el servidor.
     let playlistCreateIntent: Extract<DjIntent, { kind: "playlist_create" }> | null = null;
     let promptForServer = clean;
+    // «2 horas de Martin Garrix»: artistas a los que se limita la petición (se filtra al volver).
+    let onlyArtists: string[] = [];
     try {
       // Un ajuste repite la petición anterior: no es una orden local.
       const pre: DjIntent = refinement ? { kind: "unknown" } as DjIntent : parseDjRequest(clean);
@@ -1443,6 +1445,7 @@ export default function DjLiviView({
         playlistCreateIntent = pre;
         if (pre.source === "dj_request" && pre.prompt) promptForServer = pre.prompt;
       }
+      onlyArtists = requestedOnlyArtists(pre);
       const localReply = await executeLocal(pre);
       if (localReply !== null) {
         if (localReply !== "") pushLivi(localReply, {
@@ -1511,6 +1514,24 @@ export default function DjLiviView({
         const personalTop = data.playlistSource === "top_tracks" || playlistCreateIntent?.source === "top_tracks";
         data.tracks = cleanDjSelection(data.tracks, personalTop);
         if (refinement?.id === "new") data.tracks = await filterOutLiked(data.tracks);
+      }
+      // Pediste solo a un artista: fuera lo que no es suyo, aunque el servidor lo haya colado
+      // (recopilatorios, nombres parecidos). Antes «2 horas de Martin Garrix» traía a Maluma.
+      if (onlyArtists.length && data.tracks?.length && !data.localIntent) {
+        const before = data.tracks.length;
+        data.tracks = keepRequestedArtists(data.tracks, onlyArtists, data.sessionArtists);
+        const dropped = before - data.tracks.length;
+        const who = (data.sessionArtists?.length ? data.sessionArtists : onlyArtists).join(", ");
+        if (!data.tracks.length) {
+          pushLivi(`No encontré canciones de ${who} en lo que me devolvió el catálogo. Revisa el nombre del artista y lo intento otra vez.`);
+          setLastPrompt(clean);
+          return;
+        }
+        if (dropped > 0) {
+          const reply = stripMd(data.reply ?? "");
+          data.reply = `${reply} Dejé solo canciones de ${who} (y colaboraciones): quité ${dropped} que no eran suyas, así que quedaron ${data.tracks.length}.`.trim();
+          data.sessionTitle = data.sessionTitle?.replace(/·\s*\d+\s+canciones/, `· ${data.tracks.length} canciones`);
+        }
       }
 
       // Eco de intención local desde el servidor: ejecutar aquí con contexto real.

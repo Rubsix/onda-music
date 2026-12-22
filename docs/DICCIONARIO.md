@@ -186,6 +186,7 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `detectRefine` / `refineWithoutSession` | `dj-nlu.ts` | «algo más movido/tranquilo/viejo»: ajusta la última selección; sin sesión, el servidor lo convierte en un ánimo. |
 | `detectHistory` / `detectSoundtrack` | `dj-nlu.ts` | «lo que escuché ayer» (historial local) y «música de la película X» (banda sonora). |
 | `withoutExcludedArtists` | `DjLivi.tsx` | Filtra de una selección los artistas que el usuario pidió no escuchar en la sesión. |
+| `requestedOnlyArtists` / `keepRequestedArtists` | `dj-artist-match.ts` | En el teléfono: si la petición es solo de artistas, deja fuera lo que el servidor coló de otros. |
 | `dominantSessionArtists` | `dj-live.ts` | Artistas de los que es una sesión del DJ; la radio infinita sigue con ellos. |
 | `isFixedOrderContext` / `QueueModes.fixedOrderContext` | `playback-context.ts` / `QueueModes.java` | Colas que ignoran repetir y aleatorio (turnos de la Ruleta de géneros). |
 

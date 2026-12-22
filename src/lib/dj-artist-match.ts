@@ -41,3 +41,35 @@ export function trackCreditsArtist(track: Pick<Track, "artists">, artistName: st
     return wanted.length >= 4 && ` ${credit} `.includes(` ${wanted} `);
   });
 }
+
+/** Petición del DJ (ya interpretada en el teléfono) que pide solo a unos artistas. */
+export interface ArtistOnlyIntent {
+  kind: string;
+  artists?: string[];
+  artist?: string;
+  moods?: unknown[];
+  genres?: unknown[];
+  contexts?: unknown[];
+}
+
+/**
+ * Artistas a los que se limita una petición: «2 horas de Martin Garrix», «pon a Feid», «lo mejor
+ * de Shakira». Vacío cuando la petición admite a otros (mezclas con un ánimo, parecidos…).
+ */
+export function requestedOnlyArtists(intent: ArtistOnlyIntent): string[] {
+  if (intent.kind === "artist_all") return intent.artist ? [intent.artist] : [];
+  if (intent.kind === "artist" || intent.kind === "artist_top" || intent.kind === "artists_mix") return intent.artists ?? [];
+  if (intent.kind === "hours" && !intent.moods?.length && !intent.genres?.length && !intent.contexts?.length) return intent.artists ?? [];
+  return [];
+}
+
+/**
+ * Deja solo las canciones de los artistas pedidos (o donde colaboran). El teléfono lo aplica a lo
+ * que devuelve el servidor, para no depender de que el servidor tenga el filtro al día.
+ * `serverNames` son los nombres que resolvió el servidor («martin garix» -> «Martin Garrix»).
+ */
+export function keepRequestedArtists<T extends Pick<Track, "artists">>(tracks: readonly T[], requested: readonly string[], serverNames: readonly string[] = []): T[] {
+  const names = [...new Set([...requested, ...serverNames].map((name) => name.trim()).filter((name) => artistKey(name).length >= 2))];
+  if (!names.length) return [...tracks];
+  return tracks.filter((track) => names.some((name) => trackCreditsArtist(track, name)));
+}

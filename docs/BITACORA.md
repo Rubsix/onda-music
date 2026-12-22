@@ -13,6 +13,16 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · «2 horas de Martin Garrix» traía a Maluma: el servidor del teléfono es spotv3
+
+**Hallazgo:** el APK pide el DJ a `spotv3.vercel.app` (`DEFAULT_BACKEND_URL`), y spotv3 (master `d563556`) tiene la ruta `/api/dj` antigua: filtra por nombre contenido (`includes`) y mete los recopilatorios enteros. Las correcciones del servidor en `src/app/api/dj/route.ts` (filtro por id, `pickArtistMatch`, bandas sonoras, género con idioma) no llegan al teléfono hasta que spotv3 incorpore `main`.
+
+**Hecho:** el teléfono filtra lo que devuelve el servidor cuando la petición es solo de artistas (`requestedOnlyArtists` y `keepRequestedArtists` en `dj-artist-match.ts`, usados en `DjLivi.tsx`). Si quita canciones, Livi dice cuántas.
+
+**Comprobado:** prueba nueva con el caso real (Maluma, Martina La Peligrosa, Mikecrack y El Gran Martín quedan fuera). Lint sin errores, tipos limpios y `vitest` completo en verde (251 archivos, 1369 pruebas).
+
+**Sigue:** decidir con el usuario si se actualiza la ruta del DJ en spotv3. Sin eso, la sesión puede quedar más corta de lo pedido, porque el filtro quita canciones y no trae otras.
+
 ## 2026-12-22 · El DJ entiende mejor lo que se le pide
 
 **Hecho:**
