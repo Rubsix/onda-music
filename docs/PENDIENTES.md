@@ -70,3 +70,5 @@ Los seis mayores están en [ARCHITECTURE.md](ARCHITECTURE.md#puntos-delicados). 
 - **La copia en la nube dejaba de funcionar con mucha música** (20 de diciembre de 2026): un historial lleno y muchas playlists superaban el límite del servidor, que lo rechazaba todo. Ahora viaja lo más reciente que cabe y no se borra nada. Corregido en `neutron`. Hace falta publicar el APK y desplegar el servidor (D-05).
 - **Letras a medio traducir** (20 de diciembre de 2026): una línea que fallaba quedaba guardada en el idioma original, y si la letra cambiaba de proveedor las traducciones salían descolocadas. Corregido en `neutron`. Hace falta publicar el APK y desplegar el servidor (D-05).
 - **P-08 · Documentación antigua** (20 de diciembre de 2026): el README y las guías explican que los APK se publican en Releases, y `.env.example` incluye las variables que faltaban.
+
+- [ ] **Web (spotv3): incorporar `main` para la Wrapped Party.** El salto a la app desde la página `/party/CODIGO` (`PartyAppJump`) y el `assetlinks.json` con ONDA Test no llegan al teléfono hasta que la web se actualice. Lo decide el usuario (2026-12-22).

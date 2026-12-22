@@ -79,6 +79,27 @@ export function sharedTrackFromUrl(raw: string): SharedTrackLink | null {
 const LEGACY_GIFT_HOST = "spotv3.vercel.app";
 
 /**
+ * Código de una Wrapped Party entrante: `https://HOST/party/CODIGO` (App Link) u
+ * `onda://party?code=CODIGO` (salto desde el navegador). "" si no es una fiesta nuestra.
+ */
+export function partyCodeFromAndroidUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    let code = "";
+    if (url.protocol === "onda:" && url.hostname === "party") code = url.searchParams.get("code") ?? "";
+    else if (url.protocol === "https:") {
+      const previewHost = new URL(PUBLIC_WEB_ORIGIN).hostname;
+      if (url.hostname !== previewHost && url.hostname !== LEGACY_GIFT_HOST) return "";
+      code = url.pathname.match(/^\/party\/([A-Za-z0-9]{6})\/?$/)?.[1] ?? "";
+    }
+    code = code.toUpperCase();
+    return /^[A-Z0-9]{6}$/.test(code) ? code : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Extrae el código de un enlace de regalo entrante (`https://HOST/buzon/CODIGO`)
  * recibido por Android App Link. Devuelve "" si no es un regalo nuestro.
  */

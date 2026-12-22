@@ -47,6 +47,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="onda" android:host="jam" />
                 <data android:scheme="onda" android:host="gift" />
+                <data android:scheme="onda" android:host="party" />
                 <data android:scheme="onda" android:host="app" />
             </intent-filter>
 
@@ -82,6 +83,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="spotv3.vercel.app" android:pathPrefix="/buzon/" />
+            </intent-filter>
+            <!-- Wrapped Party: el quiz de un amigo se juega dentro de ONDA. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="spotv3.vercel.app" android:pathPrefix="/party/" />
             </intent-filter>
         </activity>
 

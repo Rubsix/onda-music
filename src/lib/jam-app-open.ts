@@ -54,6 +54,25 @@ export function buildGiftAppIntentUri(code: string, fallbackPageUrl: string): st
   }
 }
 
+/**
+ * INTENT de la Wrapped Party: abre el quiz dentro de ONDA (onda://party). Sin `package`,
+ * para que lo abra la app que esté instalada, la oficial u ONDA Test (si están las dos,
+ * Android pregunta cuál). Si no hay ninguna, vuelve a la página con noapp=1.
+ */
+export function buildPartyAppIntentUri(code: string, fallbackPageUrl: string): string {
+  const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!/^[A-Z0-9]{6}$/.test(normalized)) return "";
+  try {
+    const fallback = new URL(fallbackPageUrl);
+    if (fallback.protocol !== "https:") return "";
+    fallback.searchParams.set(JAM_APP_OPEN_FALLBACK_PARAM, "1");
+    return "intent://party?code=" + encodeURIComponent(normalized) +
+      "#Intent;scheme=onda;S.browser_fallback_url=" + encodeURIComponent(fallback.toString()) + ";end";
+  } catch {
+    return "";
+  }
+}
+
 /** La URL actual indica que Chrome ya intentó abrir la app y no la encontró instalada. */
 export function jamAppOpenAlreadyFellBack(search: string): boolean {
   try {

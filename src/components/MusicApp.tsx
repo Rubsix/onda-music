@@ -1,5 +1,6 @@
 "use client";
 
+import WrappedPartyPlay from "@/components/WrappedPartyPlay";
 import UpdateAvailableButton from "@/components/UpdateAvailableButton";
 import { onCellular, useAutoDownloads } from "@/lib/auto-download";
 import { queueDownloads } from "@/lib/downloads";
@@ -846,6 +847,24 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
     return () => window.removeEventListener("onda:open-gift", onOpenGift);
   }, []);
   useAndroidBack(openGiftCode !== null, () => { setOpenGiftCode(null); return true; }, 75);
+  /* Wrapped Party recibida por enlace: el quiz se juega dentro de la app. */
+  const [openPartyCode, setOpenPartyCode] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const pending = sessionStorage.getItem("onda.pending.party");
+      if (pending) { sessionStorage.removeItem("onda.pending.party"); return pending; }
+    } catch { /* sin storage disponible */ }
+    return null;
+  });
+  useEffect(() => {
+    const onOpenParty = (e: Event) => {
+      try { sessionStorage.removeItem("onda.pending.party"); } catch { /* sin storage */ }
+      setOpenPartyCode((e as CustomEvent<string>).detail || null);
+    };
+    window.addEventListener("onda:open-party", onOpenParty);
+    return () => window.removeEventListener("onda:open-party", onOpenParty);
+  }, []);
+  useAndroidBack(openPartyCode !== null, () => { setOpenPartyCode(null); return true; }, 75);
   useAndroidBack(tourOpen, () => { closeGuidedTour(); return true; }, 110);
   // Atrás en el modo búsqueda (Recientes/sugerencias/resultados) → exploración.
   useAndroidBack(view.type === "search" && searchActive, () => { exitSearch(); return true; }, 40);
@@ -1112,6 +1131,25 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
             <X className="h-5 w-5" />
           </button>
           <BuzonPlayer code={openGiftCode} />
+        </div>
+      )}
+
+      {openPartyCode !== null && (
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-black" onClickCapture={(event) => {
+          // «Haz tu propio Wrapped» lleva al inicio: dentro de la app basta con cerrar el quiz.
+          if ((event.target as Element | null)?.closest("a[href='/']")) { event.preventDefault(); setOpenPartyCode(null); }
+        }}>
+          <button
+            type="button"
+            onClick={() => setOpenPartyCode(null)}
+            aria-label="Cerrar Wrapped Party"
+            title="Cerrar Wrapped Party"
+            className="fixed right-4 top-4 z-[90] grid h-10 w-10 place-items-center rounded-full bg-black/70 text-white/85 backdrop-blur transition-colors hover:bg-white/10 hover:text-white"
+            style={{ top: "max(1rem, env(safe-area-inset-top))" }}
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <WrappedPartyPlay code={openPartyCode} />
         </div>
       )}
 

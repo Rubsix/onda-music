@@ -13,6 +13,24 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · La Wrapped Party no abría la app
+
+**Hecho:** el usuario avisó que el enlace de la Wrapped Party abría el navegador aunque tuviera ONDA instalada. Causas:
+- El APK solo declaraba como App Links `/` y `/buzon/`; `/party/CODIGO` no estaba.
+- La página de la fiesta no tenía el salto con `intent://` que ya usan el Jam y el Buzón.
+- `assetlinks.json` solo lista `app.onda.music`, así que en ONDA Test Android nunca verifica los enlaces.
+
+Cambios:
+- **Manifest:** `/party/` en spotv3.vercel.app y `onda://party`.
+- **Enlace:** `partyCodeFromAndroidUrl` (public-web) lee el código del enlace.
+- **App:** `mobile/main.tsx` lanza `onda:open-party`. `MusicApp` abre `WrappedPartyPlay` a pantalla completa; Atrás y la X lo cierran, y «Haz tu propio Wrapped» también lo cierra.
+- **Web:** `PartyAppJump` en la página `/party/[code]` salta a la app con `buildPartyAppIntentUri`. Esa URI no fija el paquete, así que la abre ONDA u ONDA Test; si están las dos, Android pregunta.
+- **assetlinks:** se añadió `app.onda.music.test` con la misma huella. El build `side` usa la firma debug, igual que la oficial.
+
+**Comprobado:** `tests/party-links.test.ts` (enlaces, dominios rechazados, intent sin paquete, manifest, assetlinks). lint 0 errores, tipos sin errores y 1337 pruebas sin fallos.
+
+**Pendiente:** el salto desde el navegador y el `assetlinks.json` nuevo viven en la web (spotv3). No funcionan hasta que la web incorpore `main`, y por la regla del usuario no se toca. Con la app ya actualizada, el enlace se abre en ONDA si Android tiene activado «Abrir enlaces compatibles» para ONDA (Ajustes › Apps › ONDA › Abrir de forma predeterminada).
+
 ## 2026-12-22 · «Abriendo instalador…» se quedaba para siempre
 
 **Hecho:** el usuario avisó que al instalar una actualización ONDA decía «Abriendo instalador…» y nunca se abría nada.

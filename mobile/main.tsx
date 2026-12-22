@@ -7,7 +7,7 @@ import MobileSettings from "@/components/MobileSettings";
 import MobileUpdatePrompt from "@/components/MobileUpdatePrompt";
 import { initializeBackend, getBackendUrl } from "@/lib/backend";
 import { jamCodeFromAndroidUrl } from "@/lib/jam-links";
-import { giftCodeFromAndroidUrl, sharedTrackFromUrl } from "@/lib/public-web";
+import { giftCodeFromAndroidUrl, partyCodeFromAndroidUrl, sharedTrackFromUrl } from "@/lib/public-web";
 import { initializeClientSession } from "@/lib/session-client";
 import { initializeConnectivity } from "@/lib/connectivity";
 import { initializeDownloads } from "@/lib/downloads";
@@ -58,6 +58,12 @@ async function bootstrap() {
           return;
         }
       } catch {
+        return;
+      }
+      const partyCode = partyCodeFromAndroidUrl(raw);
+      if (partyCode) {
+        try { sessionStorage.setItem("onda.pending.party", partyCode); } catch { /* noop */ }
+        window.dispatchEvent(new CustomEvent("onda:open-party", { detail: partyCode }));
         return;
       }
       const giftCode = giftCodeFromAndroidUrl(raw);

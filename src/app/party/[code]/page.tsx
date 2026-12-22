@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import PartyAppJump from "@/components/PartyAppJump";
 import WrappedPartyPlay from "@/components/WrappedPartyPlay";
 
 export const metadata: Metadata = {
@@ -15,5 +16,8 @@ export default async function PartyPage({ params }: { params: Promise<{ code: st
   const { code } = await params;
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!/^[A-Z0-9]{6}$/.test(clean)) notFound();
-  return <WrappedPartyPlay code={clean} />;
+  return <>
+    <PartyAppJump code={clean} />
+    <WrappedPartyPlay code={clean} />
+  </>;
 }
