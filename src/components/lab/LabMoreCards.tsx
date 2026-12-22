@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Blend as BlendIcon, CalendarClock, Clock3, Ear, History, Hourglass, Play, Timer } from "lucide-react";
-import { usePlayer } from "@/hooks/player";
+import { usePlayerControls } from "@/hooks/player";
 import { buildGuessRounds, guessPool } from "@/lib/lab/guess";
 import { aYearAgo, describeAgo, rediscover } from "@/lib/lab/rediscover";
 import { daypartOf, formatHour, musicClock, WEEKDAYS } from "@/lib/lab/clock";
@@ -38,7 +38,7 @@ function topPlayed(entries: readonly ListeningEntry[], limit: number): Track[] {
 /* ------------------------------ adivina la canción ------------------------------ */
 
 export function GuessCard({ history }: { history: LabHistory }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const pool = useMemo(() => guessPool(history.entries), [history.entries]);
   const [best, setBest] = useState(0);
   useEffect(() => { setBest(readBestGuess()); }, []);
@@ -70,7 +70,7 @@ export function GuessCard({ history }: { history: LabHistory }) {
 /* ---------------------------------- redescubre ---------------------------------- */
 
 export function RediscoverCard({ history }: { history: LabHistory }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const [now] = useState(() => Date.now());
   const items = useMemo(() => rediscover(history.entries, now), [history.entries, now]);
   const yearAgo = useMemo(() => aYearAgo(history.entries, now), [history.entries, now]);
@@ -110,7 +110,7 @@ export function RediscoverCard({ history }: { history: LabHistory }) {
 /* -------------------------------- reloj musical -------------------------------- */
 
 export function ClockCard({ history }: { history: LabHistory }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const clock = useMemo(() => musicClock(history.entries), [history.entries]);
   const [nowPart] = useState(() => daypartOf(new Date().getHours()));
   return (
@@ -163,7 +163,7 @@ export function ClockCard({ history }: { history: LabHistory }) {
 const FIT_MINUTES = [10, 20, 30, 45, 60, 90];
 
 export function FitListCard({ history }: { history: LabHistory }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const [minutes, setMinutes] = useState(30);
   const [custom, setCustom] = useState("");
   const [source, setSource] = useState("liked");
@@ -235,7 +235,7 @@ export function TimeMachineCard() {
 /* --------------------------------- mezcla de dos --------------------------------- */
 
 export function BlendCard() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const options = usePlaylistOptions(true);
   const [first, setFirst] = useState("liked");
   const [second, setSecond] = useState("");

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import useSWR from "swr";
-import { usePlayer } from "@/hooks/player";
+import { usePlayerControls } from "@/hooks/player";
 import { useLocalPlaylists } from "@/hooks/useLocalPlaylists";
 import { spAllFast } from "@/lib/api";
 import { moodTracks } from "@/lib/lab/mood-tracks";
@@ -77,7 +77,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 
 /** Busca canciones de ambiente y las pone a sonar. */
 export function usePlayMood() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (id: string, queries: readonly string[], contextId: string, limit = 40): Promise<Track[]> => {
     setBusy(id);

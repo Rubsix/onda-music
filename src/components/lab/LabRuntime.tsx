@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePlayer } from "@/hooks/player";
 import { useLabEnabled } from "@/lib/lab/flags";
+import { loadCapsules, readyCapsules } from "@/lib/lab/capsule";
 import { loadFocus, saveFocus, tickFocus } from "@/lib/lab/focus";
 import { currentPosition, loadPlaces, placeAt, placesEnabled, recordPlay, savePlaces } from "@/lib/lab/places";
 import { cadenceBucket, runQueries, shouldRetune } from "@/lib/lab/run";
@@ -27,6 +28,18 @@ function LabEngine() {
   const player = usePlayer();
   const live = useRef(player);
   useEffect(() => { live.current = player; });
+
+  // Cápsula del tiempo: al abrir la app, avisar (una vez por sesión) si ya se puede abrir alguna.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("onda.lab.capsuleNotice")) return;
+      const ready = readyCapsules(loadCapsules());
+      if (!ready.length) return;
+      sessionStorage.setItem("onda.lab.capsuleNotice", "1");
+      const timer = window.setTimeout(() => live.current.flash(ready.length === 1 ? "🎁 Tienes una cápsula del tiempo lista para abrir en el Laboratorio." : `🎁 Tienes ${ready.length} cápsulas del tiempo listas en el Laboratorio.`), 4_000);
+      return () => window.clearTimeout(timer);
+    } catch { /* sin almacenamiento */ }
+  }, []);
 
   // Enfoque: cada segundo revisa si terminó el bloque.
   useEffect(() => {

@@ -13,6 +13,25 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Laboratorio: revisión y cuatro funciones nuevas
+
+**Hecho:** el usuario pidió revisar, mejorar y ampliar el Laboratorio.
+
+- **Revisión de las 16 funciones:**
+  - Todas las tarjetas usaban `usePlayer()`, así que la pantalla entera se volvía a dibujar cada segundo. Ahora usan `usePlayerControls()`, como pide CLAUDE.md. `snapshotSession` y `restoreSession` aceptan `PlayerControlsApi`.
+  - La Trivia leía solo las escuchas recientes; ahora usa el historial completo de estadísticas, igual que las demás.
+  - El Clima no tenía forma de reintentar si fallaba; ahora tiene «Reintentar».
+  - El resto se revisó sin encontrar fallos. «Lista a la medida» ya termina bien porque `lab:fit` es `finite-list`.
+- **Nuevas** (etiqueta «Nuevo»), con la lógica en `src/lib/lab`:
+  - **Tus números** (`pulse.ts`): racha de días (no se rompe por la mañana si ayer hubo música), récord, minutos de hoy, 7 días frente a la semana anterior, la canción más repetida hoy y los artistas descubiertos en 30 días. Esto último solo aparece si el historial tiene más de 45 días.
+  - **Ruleta musical** (`roulette.ts`): elige una de tus canciones con peso 1/√veces, para que salgan las menos escuchadas, y no repite la anterior. Después suenan más del mismo artista y otras tuyas.
+  - **Dales otra oportunidad** (`second-chance.ts`): artistas que sonaron 1 o 2 veces y hace más de una semana, uno por canción.
+  - **Cápsula del tiempo** (`capsule.ts`): una canción y un mensaje sellados de 1 semana a 1 año, guardados en el dispositivo (solo los datos de la canción). `LabRuntime` avisa una vez por sesión cuando alguna está lista.
+
+**Comprobado:** `src/lib/lab/new-lab.test.ts` (7 pruebas). Captura en el navegador (Pixel 7) con historial de prueba: números, ruleta girando y cápsula. lint 0 errores, tipos sin errores y 1344 pruebas sin fallos.
+
+**Sin comprobar:** en el teléfono con el historial real.
+
 ## 2026-12-22 · La Wrapped Party no abría la app
 
 **Hecho:** el usuario avisó que el enlace de la Wrapped Party abría el navegador aunque tuviera ONDA instalada. Causas:

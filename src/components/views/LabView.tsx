@@ -5,7 +5,7 @@ import {
   AlarmClock, Brain, Car, CloudSun, FlaskConical, Footprints, Loader2, MapPin, Moon, Pencil, Play, Share2,
   Smartphone, Sparkles, Square, Trash2, Trophy, Waves,
 } from "lucide-react";
-import { usePlayer } from "@/hooks/player";
+import { usePlayerControls } from "@/hooks/player";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { AMBIENT_KINDS, ambientStatus, setAmbientVolume, startAmbient, stopAmbient, type AmbientKind } from "@/lib/lab/ambient";
 import { FOCUS_QUERIES, formatRemaining, loadFocus, saveFocus, startFocus, stopFocus, type FocusState } from "@/lib/lab/focus";
@@ -20,12 +20,13 @@ import { buildSleepQueue, SLEEP_STAGES } from "@/lib/lab/sleep";
 import { runModeOn, setLabLive, setRunModeOn, useLabLive } from "@/lib/lab/store";
 import { buildTrivia, lyricQuestion, triviaShareText, type TriviaQuestion } from "@/lib/lab/trivia";
 import type { WeatherNow } from "@/lib/lab/weather";
-import { useListeningHistory, useStatsListeningHistory } from "@/lib/listening-history";
+import { useListeningHistory, useStatsListeningHistory, type ListeningEntry } from "@/lib/listening-history";
 import { fetchLyrics } from "@/lib/lyrics";
 import { isAndroid, Onda } from "@/lib/native";
 import { resolveModeSource } from "@/lib/mode-sources";
 import { toTrack, type SearchResults, type Track } from "@/lib/types";
 import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, Toggle, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
+import { CapsuleCard, PulseCard, RouletteCard, SecondChanceCard } from "@/components/lab/LabNewCards";
 import { BlendCard, ClockCard, FitListCard, GuessCard, RediscoverCard, TimeMachineCard } from "@/components/lab/LabMoreCards";
 
 type LabCategory = "all" | "listen" | "play" | "phone";
@@ -42,7 +43,11 @@ export default function LabView() {
   const android = isAndroid();
   const history = useStatsListeningHistory();
   const [category, setCategory] = useState<LabCategory>("all");
-  const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode }[] = [
+  const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode; isNew?: boolean }[] = [
+    { id: "pulse", category: "play", node: <PulseCard history={history} />, isNew: true },
+    { id: "roulette", category: "listen", node: <RouletteCard history={history} />, isNew: true },
+    { id: "second-chance", category: "listen", node: <SecondChanceCard history={history} />, isNew: true },
+    { id: "capsule", category: "play", node: <CapsuleCard />, isNew: true },
     { id: "guess", category: "play", node: <GuessCard history={history} /> },
     { id: "visualizer", category: "listen", node: <VisualizerCard /> },
     { id: "rediscover", category: "listen", node: <RediscoverCard history={history} /> },
@@ -53,7 +58,7 @@ export default function LabView() {
     { id: "blend", category: "listen", node: <BlendCard /> },
     { id: "weather", category: "listen", node: <WeatherCard /> },
     { id: "clock", category: "play", node: <ClockCard history={history} /> },
-    { id: "trivia", category: "play", node: <TriviaCard /> },
+    { id: "trivia", category: "play", node: <TriviaCard history={history.entries} /> },
     { id: "places", category: "phone", node: <PlacesCard /> },
     { id: "run", category: "phone", node: android ? <RunCard /> : <AndroidOnly icon={<Footprints className="h-6 w-6" />} title="Modo correr" text="Usa el sensor de pasos del teléfono: pruébalo en ONDA Test para Android." /> },
     { id: "gestures", category: "phone", node: android ? <GesturesCard /> : <AndroidOnly icon={<Smartphone className="h-6 w-6" />} title="Gestos" text="Agitar para cambiar de canción y voltear para pausar: solo en el teléfono." /> },
@@ -73,7 +78,12 @@ export default function LabView() {
       <div className="mb-5"><Chips label="Categorías" value={category} onChange={setCategory} options={CATEGORIES} /></div>
       {/* grid-cols-1 = minmax(0, 1fr): la columna nunca crece más que la pantalla. */}
       <div className="grid grid-cols-1 gap-4">
-        {visible.map((card) => <div key={card.id} className="min-w-0">{card.node}</div>)}
+        {visible.map((card) => (
+          <div key={card.id} className="relative min-w-0">
+            {card.isNew && <span className="pointer-events-none absolute -top-2 right-4 z-[1] rounded-full shadow bg-green px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-black">Nuevo</span>}
+            {card.node}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -84,7 +94,7 @@ export default function LabView() {
 /* -------------------------------- 10 · visualizador -------------------------------- */
 
 function VisualizerCard() {
-  const { current } = usePlayer();
+  const { current } = usePlayerControls();
   return (
     <Card icon={<Sparkles className="h-6 w-6" />} tone="bg-fuchsia-500/15 text-fuchsia-300" title="Visualizador"
       description="Pantalla completa que late con la música: en el PC mide el sonido real; en el teléfono sigue el BPM de la canción.">
@@ -140,7 +150,7 @@ function FocusCard() {
 /* ------------------------------------ 6 · dormir ------------------------------------ */
 
 function SleepCard() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const [minutes, setMinutes] = useState(30);
   const [kind, setKind] = useState<AmbientKind | "none">("lluvia");
   const [volume, setVolume] = useState(0.35);
@@ -230,14 +240,15 @@ function WeatherCard() {
   const { busy, run } = usePlayMood();
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     apiFetch("/api/lab/weather", { signal: AbortSignal.timeout(10_000) })
       .then((response) => (response.ok ? response.json() as Promise<WeatherNow> : Promise.reject(new Error(String(response.status)))))
-      .then((data) => { if (alive) setWeather(data); })
+      .then((data) => { if (alive) { setWeather(data); setError(false); } })
       .catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
   return (
     <Card icon={<CloudSun className="h-6 w-6" />} tone="bg-amber-500/15 text-amber-300" title="Música según el clima"
       description="Mira el clima donde estás (ciudad aproximada por tu conexión, sin pedir GPS) y arma una lista que le queda.">
@@ -252,7 +263,10 @@ function WeatherCard() {
           </Primary>
         </div>
       ) : error ? (
-        <p className="text-sm text-sub">No pude saber el clima ahora mismo.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-sub">No pude saber el clima ahora mismo.</p>
+          <Secondary onClick={() => { setError(false); setAttempt((value) => value + 1); }}>Reintentar</Secondary>
+        </div>
       ) : (
         <p className="flex items-center gap-2 text-sm text-sub"><Loader2 className="h-4 w-4 animate-spin" /> Mirando el cielo…</p>
       )}
@@ -262,9 +276,8 @@ function WeatherCard() {
 
 /* ------------------------------------ 8 · trivia ------------------------------------ */
 
-function TriviaCard() {
-  const history = useListeningHistory();
-  const player = usePlayer();
+function TriviaCard({ history }: { history: readonly ListeningEntry[] }) {
+  const player = usePlayerControls();
   const [questions, setQuestions] = useState<TriviaQuestion[] | null>(null);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -348,7 +361,7 @@ function TriviaCard() {
 /* ------------------------------------ 9 · lugares ------------------------------------ */
 
 function PlacesCard() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const live = useLabLive();
   const [enabled, setEnabled] = useState(() => placesEnabled());
   const [places, setPlaces] = useState<PlaceMemory[]>(() => loadPlaces());
@@ -455,7 +468,7 @@ type AlarmMusic = "history" | "queue" | "playlist" | "song";
 type AlarmInfo = { enabled: boolean; at: number; hour: number; minute: number; repeat: boolean; label?: string };
 
 function AlarmCard() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const history = useListeningHistory();
   const [info, setInfo] = useState<AlarmInfo | null>(null);
   const [time, setTime] = useState("07:00");
@@ -607,7 +620,7 @@ function AlarmCard() {
 /* ------------------------- 5 · audífonos y carro (Android) ------------------------- */
 
 function DevicesCard() {
-  const player = usePlayer();
+  const player = usePlayerControls();
   const [state, setState] = useState<{ enabled: boolean; cars: string[]; connected: { name: string; bluetooth: boolean }[]; hasDriveMix: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = () => void Onda.labDevices({}).then(setState).catch(() => undefined);

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Music2, Share2, Trophy, X } from "lucide-react";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
-import type { PlayerApi } from "@/hooks/player-context";
+import type { PlayerControlsApi } from "@/hooks/player-context";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { buildGuessRounds, GUESS_CLIP_MS, GUESS_CONTEXT, guessPoints, guessShareText, type GuessRound } from "@/lib/lab/guess";
 import { setLabLive, useLabLive, type GuessGameState, type SavedSession } from "@/lib/lab/store";
@@ -37,7 +37,7 @@ export function readBestGuess(): number {
 }
 
 /** Foto de lo que sonaba, para devolverlo al terminar. */
-export function snapshotSession(player: PlayerApi): SavedSession | null {
+export function snapshotSession(player: PlayerControlsApi): SavedSession | null {
   if (!player.queue.length || player.queueIndex < 0) return null;
   return {
     queue: player.queue,
@@ -49,7 +49,7 @@ export function snapshotSession(player: PlayerApi): SavedSession | null {
 }
 
 /** Vuelve a poner lo que sonaba, en la misma canción y segundo (y en pausa si lo estaba). */
-export function restoreSession(player: PlayerApi, saved: SavedSession | null): void {
+export function restoreSession(player: PlayerControlsApi, saved: SavedSession | null): void {
   if (!saved || !saved.queue.length) {
     player.setPlaybackPaused(true);
     player.setTransientGain(1);
