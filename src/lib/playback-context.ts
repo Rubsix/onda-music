@@ -5,6 +5,14 @@ import { isPrivateSession } from "@/lib/private-session";
 export type QueueEndPolicy = "youtube-radio" | "spotify-continuation" | "finite-list" | "autoplay";
 
 /** Decide qué debe ocurrir cuando se agota la cola de cada contexto. */
+/**
+ * Colas que se escuchan enteras, en orden y una sola vez (turnos de la Ruleta de géneros):
+ * repetir no las vuelve a empezar ni repite la canción. El motor Android hace lo mismo.
+ */
+export function isFixedOrderContext(contextId: string | null | undefined): boolean {
+  return Boolean(contextId?.startsWith("lab:genre"));
+}
+
 export function getQueueEndPolicy(contextId: string | null): QueueEndPolicy {
   if (contextId?.startsWith("wrapped:")) return "finite-list";
   // Laboratorio: los juegos y «Lista a la medida» (dura justo lo pedido) no siguen con radio.

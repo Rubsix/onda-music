@@ -13,6 +13,38 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Ruleta de géneros que se quedaba en 9 y DJ que mezclaba artistas
+
+**Ruleta (reporte del usuario):** el turno se quedó en la canción 9, volvió a la 1 y «Saltar» no llevaba a la 10.
+- **Causa:** el turno contaba las canciones que la pantalla vio pasar. Con la app en segundo plano, o si la 10 fallaba y el motor la saltaba solo, una no se contaba. Con «repetir lista» activado, el motor volvía a la 1 y el turno no terminaba nunca.
+- **Arreglo:**
+  - La cola `lab:genre` ignora repetir y aleatorio en los dos reproductores (`fixedOrderContext`/`applyQueueModes` en Java, `isFixedOrderContext` en `player.tsx`), sin cambiar la preferencia del usuario.
+  - El turno cuenta por la posición del reproductor en la cola (`turnProgress`).
+  - Termina cuando la última llegó al final (`turnFinished`), o si la cola vuelve atrás.
+  - Saltar en la última termina el turno. Una canción que se queda cargando 25 s se pasa sola.
+
+**DJ (reporte del usuario):** «2 horas de un artista» trajo canciones de otros.
+- **Causas:**
+  1. Al recorrer la discografía entraban enteros los recopilatorios donde aparece el artista.
+  2. El filtro por nombre era laxo: bastaba con que un nombre contuviera al otro.
+  3. «solo Feid durante 2 horas» buscaba el artista «Feid durante», y «Peso Pluma por 2 horas» buscaba «Peso Pluma por».
+  4. Se usaba el primer artista que devolvía Spotify.
+  5. La radio infinita del DJ añadía canciones «parecidas» de otros artistas.
+- **Arreglo:**
+  - Nuevo `src/lib/dj-artist-match.ts`: `pickArtistMatch` elige el artista por nombre y `trackCreditsArtist` filtra por id o por nombre completo.
+  - Las canciones de los álbumes se filtran por artista.
+  - El parser quita conectores y coletillas («durante», «por», «sin repetir», «por favor»).
+  - `detectArtistWithVibe`: «Bad Bunny para el gym» y «algo como Feid pero más tranquilo» ahora son artista + ánimo, antes perdían al artista.
+  - `dominantSessionArtists`: la radio infinita sigue con el mismo artista si la sesión es de un artista, y ya no repite otra versión de una canción.
+  - Las sesiones largas dicen qué entendió el DJ («solo canciones de X y colaboraciones») y, si no encontró el nombre exacto, qué artista usó.
+
+**Comprobado:**
+- Pruebas nuevas: `dj-artist-match.test.ts`, peticiones en `dj-nlu.test.ts`, recopilatorios en `route.test.ts`, radio en `dj-endless.test.ts`, `turnProgress` y `FixedOrderContextTest.java`.
+- En el navegador, simulando el segundo plano, la ruleta pasó de la 9 a la 10, terminó el turno al saltar en la última y el turno 2 terminó solo.
+- lint 0 errores, tipos sin errores y 1360 pruebas sin fallos. Java se prueba en CI.
+
+**Sin comprobar:** en el teléfono.
+
 ## 2026-12-22 · Laboratorio: Ruleta de géneros
 
 **Hecho:** el usuario la pidió.

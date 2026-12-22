@@ -694,8 +694,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 player.pause();
             }
         });
-        result.setRepeatMode(toNativeRepeat(repeatMode));
-        result.setShuffleModeEnabled(shuffleEnabled);
+        applyQueueModes(result);
         result.setVolume(effectiveVolume());
         return result;
     }
@@ -1105,6 +1104,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         queue.clear(); queue.addAll(next);
         queueRevision++;
         contextId = context; lastRadioSeed = null; playbackError = null; retriedKey = null; labAlarmSkips = 0;
+        applyQueueModes(player);
         String selectedKey = next.get(safeIndex).optString("key");
         startupAt = SystemClock.elapsedRealtime(); startupMs = -1;
         playerContext.metrics.begin(selectedKey);
@@ -1126,6 +1126,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         boolean ended = player.getPlaybackState() == Player.STATE_ENDED && playing;
         long position = player.getCurrentPosition();
         queue.clear(); queue.addAll(next); queueRevision++; contextId = context; lastRadioSeed = null;
+        applyQueueModes(player);
         List<MediaItem> desired = items(next);
         if (same) {
             // Mantener el elemento activo (y su buffer) al reordenar/insertar/quitar el resto.
@@ -1176,8 +1177,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 break;
             case "seek": player.seekTo(Math.max(0, (long) value)); break;
             case "volume": userVolume = (float) Math.max(0, Math.min(1, value)); applyVolumes(); break;
-            case "shuffle": shuffleEnabled = value != 0; player.setShuffleModeEnabled(shuffleEnabled); updateMediaButtonPreferences(); break;
-            case "repeat": repeatMode = Math.max(0, Math.min(2, (int) value)); player.setRepeatMode(toNativeRepeat(repeatMode)); updateMediaButtonPreferences(); break;
+            case "shuffle": shuffleEnabled = value != 0; applyQueueModes(player); updateMediaButtonPreferences(); break;
+            case "repeat": repeatMode = Math.max(0, Math.min(2, (int) value)); applyQueueModes(player); updateMediaButtonPreferences(); break;
             case "setLiked": setTrackLiked(trackKey, value != 0); break;
             case "sleep":
                 if (value == SLEEP_END_OF_TRACK) cancelCrossfade();
@@ -2385,8 +2386,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         ExoPlayer old = player;
         ExoPlayer incoming = secondary;
         // El reproductor entrante ya recibió la cola completa antes de empezar el fundido.
-        incoming.setRepeatMode(toNativeRepeat(repeatMode));
-        incoming.setShuffleModeEnabled(shuffleEnabled);
+        applyQueueModes(incoming);
         old.setAudioAttributes(attributes, false);
         PlayerContext oldContext = playerContext;
         player = incoming; secondary = old;
@@ -2775,6 +2775,20 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     static boolean labSkipContext(String context) { return context != null && context.startsWith("lab:"); }
+
+    /**
+     * Colas que se escuchan enteras, en orden y una sola vez (los turnos de la Ruleta de géneros):
+     * ignoran repetir y aleatorio sin cambiar la preferencia del usuario, que vuelve con la
+     * siguiente cola. Así el turno termina aunque la app esté en segundo plano.
+     */
+    static boolean fixedOrderContext(String context) { return context != null && context.startsWith("lab:genre"); }
+
+    private void applyQueueModes(@Nullable ExoPlayer target) {
+        if (target == null) return;
+        boolean fixed = fixedOrderContext(contextId);
+        target.setRepeatMode(fixed ? Player.REPEAT_MODE_OFF : toNativeRepeat(repeatMode));
+        target.setShuffleModeEnabled(!fixed && shuffleEnabled);
+    }
 
     private int savedSkips; private long savedSkipAt;
     /**

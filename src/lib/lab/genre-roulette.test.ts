@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Track } from "@/lib/types";
-import { GENRES, canRetire, genreAt, pickGenre, pickTurnTracks, turnFinished, wheelTarget } from "./genre-roulette";
+import { GENRES, canRetire, genreAt, pickGenre, pickTurnTracks, turnFinished, turnProgress, wheelTarget } from "./genre-roulette";
 
 const track = (key: string): Track => ({ key, spotifyId: null, uri: null, title: key, artists: [{ id: null, name: key }], album: null, image: null, durationMs: 1, explicit: false });
 
@@ -41,11 +41,19 @@ describe("Ruleta de géneros", () => {
   });
 
   it("el turno termina al acabar la última canción, no al pausarla", () => {
-    const base = { contextId: "lab:genre:1", turnContext: "lab:genre:1", heard: 10, turnSize: 10, paused: true, buffering: false, positionMs: 199_000, durationMs: 200_000 };
+    const base = { contextId: "lab:genre:1", turnContext: "lab:genre:1", queueIndex: 9, queueLength: 10, paused: true, buffering: false, positionMs: 199_000, durationMs: 200_000 };
     expect(turnFinished(base)).toBe(true);
     expect(turnFinished({ ...base, positionMs: 60_000 })).toBe(false);
-    expect(turnFinished({ ...base, heard: 9 })).toBe(false);
+    expect(turnFinished({ ...base, queueIndex: 8 })).toBe(false);
     expect(turnFinished({ ...base, paused: false })).toBe(false);
+    expect(turnFinished({ ...base, buffering: true })).toBe(false);
     expect(turnFinished({ ...base, contextId: "otro" })).toBe(false);
+  });
+
+  it("cuenta por la posición en la cola: una canción saltada sola también avanza", () => {
+    // Antes contaba las canciones que la pantalla vio pasar: si la 10 fallaba, se quedaba en 9.
+    expect(turnProgress(9, 10)).toBe(10);
+    expect(turnProgress(-1, 10)).toBe(1);
+    expect(turnProgress(4, 9)).toBe(5);
   });
 });

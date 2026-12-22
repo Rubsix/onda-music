@@ -1890,8 +1890,49 @@ function looksLikeArtist(text: string): boolean {
  * Extrae artistas de un texto libre en español.
  * Soporta separadores: "y", ",", "con", "+", "junto a", "mezcla A con B", "entre A, B y C".
  */
+/** Ánimo con el que suena mejor cada momento o actividad, para mezclarlo con un artista. */
+const CONTEXT_MOOD: Record<ContextKey, MoodKey> = {
+  morning: "happy", afternoon: "happy", evening: "sunset", dawn: "night", workout: "energy", study: "focus",
+  work: "focus", sleep: "night", drive: "energy", cook: "happy", clean: "energy", weekend: "party", kids: "happy", meditate: "focus",
+};
+
+/** Palabras que describen cómo suena, no quién canta: no pueden ser el nombre del artista. */
+const VIBE_WORDS = /\b(tranquil[oa]s?|suaves?|lent[oa]s?|movid[oa]s?|bailables?|r[aá]pid[oa]s?|relajad[oa]s?|relajante|calmad[oa]s?|chill|alegres?|tristes?|rom[aá]ntic[oa]s?|fuertes?|duras?|viej[oa]s?|nuev[oa]s?|cl[aá]sic[oa]s?|ac[uú]stic[oa]s?)\b/i;
+
+/**
+ * Artista con un momento o ánimo: «Bad Bunny para el gym», «Karol G para cocinar»,
+ * «algo como Feid pero más tranquilo». Devuelve el artista y el ánimo, o null si lo que va antes
+ * del «para» / «pero» no es un nombre (por ejemplo, «música para estudiar»).
+ */
+export function detectArtistWithVibe(text: string): { artists: string[]; moods: MoodKey[] } | null {
+  const like = text.match(/\b(?:algo|m[uú]sica|canciones)\s+(?:como|parecid[oa]s?\s+a|tipo|estilo)\s+(.+?)\s+pero\s+(.+)$/i);
+  const forContext = like ? null : text.match(/^(.+?)\s+para\s+(.+)$/i);
+  const match = like ?? forContext;
+  if (!match) return null;
+  const who = match[1];
+  const vibe = match[2];
+  if (VIBE_WORDS.test(who) || detectMoods(who).length || detectGenres(who).length || detectContext(who)) return null;
+  const artists = extractArtists(who).filter((name) => name.length >= 2 && !VIBE_WORDS.test(name));
+  if (!artists.length || artists.length > 3) return null;
+  let moods = detectMoods(vibe);
+  if (!moods.length) {
+    const context = detectContext(`para ${vibe}`);
+    if (context) moods = [CONTEXT_MOOD[context]];
+  }
+  if (!moods.length && /\b(tranquil|suave|lent|relaj|calm|chill)/i.test(vibe)) moods = ["focus"];
+  if (!moods.length && /\b(movid|bailable|r[aá]pid|fuert|energ)/i.test(vibe)) moods = ["energy"];
+  if (!moods.length) return null;
+  return { artists, moods: moods.slice(0, 2) };
+}
+
 export function extractArtists(text: string): string[] {
   let t = text;
+
+  // Cortar coletillas que no son parte del nombre («Bad Bunny sin repetir», «Feid por favor»).
+  t = t.replace(
+    /\s+\b(sin\s+repetir|sin\s+parar|sin\s+cortes|en\s+orden|al\s+azar|aleatori[oa]s?|mezclad[oa]s?|seguid[oa]s?|por\s+favor|porfa|plis|please)\b.*$/i,
+    "",
+  );
 
   // Cortar cláusulas de ambiente/sentimiento al final
   t = t.replace(
@@ -2487,7 +2528,12 @@ export const DJ_HELP_REPLY = [
  * Soporta: artistas, mezclas de artistas, sentimientos, géneros, híbridos y CANTIDADES.
  */
 export function parseDjRequest(rawPrompt: string): DjIntent {
-  const text = rawPrompt.trim();
+  // La cortesía no es parte de lo que se pide: «ponme Feid por favor» buscaba «Feid por favor».
+  const text = rawPrompt
+    .trim()
+    .replace(/^(?:por\s+favor|porfa|plis)[,\s]+/i, "")
+    .replace(/[,\s]+(?:por\s+favor|porfa(?:vor)?|plis|please|gracias)[\s!.?¡¿]*$/i, "")
+    .trim();
   if (!text) return { kind: "greeting", quantity: DEFAULT_QUANTITY };
 
   const operators = detectOperators(text);
@@ -2530,6 +2576,10 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
             " ",
           )
           .replace(/^\s*(?:(?:de|del|con|para|a)\s+)+/i, "")
+          // «solo Feid durante 2 horas» / «Peso Pluma por 2 horas»: al quitar la duración quedan
+          // conectores sueltos que se colaban en el nombre del artista («Feid durante»).
+          .replace(/^\s*(?:(?:solo|s[oó]lo|solamente|[uú]nicamente|puro|pura|nada\s+m[aá]s\s+que)\s+)+/i, "")
+          .replace(/(?:\s+(?:durante|por|unas?|aprox(?:imadamente)?|como|m[aá]s\s+o\s+menos|al\s+menos|alrededor\s+de|seguidas?|seguidos?|de|del|y))+\s*$/i, "")
           .replace(/\s+/g, " ")
           .trim(),
       );
@@ -2597,6 +2647,10 @@ export function parseDjRequest(rawPrompt: string): DjIntent {
     return { kind: "top", scope, quantity: extractQuantity(text) ?? 10 };
   }
   if (LIKED_PATTERNS.test(text)) return { kind: "liked", quantity };
+  // «Bad Bunny para el gym», «algo como Feid pero más tranquilo»: artista + momento o ánimo.
+  // Antes el artista se perdía y sonaba música genérica del momento o del ánimo.
+  const artistWithVibe = detectArtistWithVibe(text);
+  if (artistWithVibe) return { kind: "hybrid", ...artistWithVibe, genres: [], operators, quantity };
   const similar = detectSimilar(text);
   if (similar && !similar.skip && !hasExtraConstraint(text)) {
     return { kind: "similar", songQuery: similar.songQuery, quantity: extractQuantity(withoutDecades(text)) ?? 20 };

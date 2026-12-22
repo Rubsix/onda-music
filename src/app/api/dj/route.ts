@@ -13,6 +13,7 @@ import {
   spotuiSearch,
 } from "@/lib/spotui-engine";
 import { toTrack, type SpArtist, type SpTrack, type Track } from "@/lib/types";
+import { pickArtistMatch, trackCreditsArtist } from "@/lib/dj-artist-match";
 import { ARTIST_RELEASE_LOOKBACK_DAYS, getReleaseTimestamp } from "@/lib/artist-notifications";
 import { fisherYatesShuffle } from "@/lib/random";
 import {
@@ -138,7 +139,6 @@ async function getStrictArtistTracks(
   artistNames: string[],
   perArtist = 18,
 ): Promise<Track[]> {
-  const allowedNorms = artistNames.map((n) => normalizeArtistName(n));
   const out: Track[] = [];
   const seen = new Set<string>();
   // Rondas de offset según lo pedido: más cantidad, más páginas (máx 8 por artista),
@@ -165,10 +165,8 @@ async function getStrictArtistTracks(
     let added = 0;
     for (const t of [...byQuote, ...byPlain]) {
       if (added >= perArtist) break;
-      const matches = t.artists.some((a) => {
-        const an = normalizeArtistName(a.name);
-        return allowedNorms.some((allowed) => an === allowed || an.includes(allowed) || allowed.includes(an));
-      });
+      // Nombre completo, no fragmentos: «Bad» ya no pasa por «Bad Bunny» ni al revés.
+      const matches = artistNames.some((allowed) => trackCreditsArtist(t, allowed));
       if (!matches) continue;
       const sig = normSig(t);
       if (seen.has(sig)) continue;
@@ -201,8 +199,10 @@ function humanDuration(minutes: number): string {
 async function resolveArtistNames(token: string, rawNames: string[]): Promise<string[]> {
   const resolved: string[] = [];
   for (const rawName of rawNames) {
-    const search = await spotuiSearch(token, rawName, 3, 0).catch(() => null);
-    const match = search?.artists?.items?.[0];
+    const search = await spotuiSearch(token, rawName, 5, 0).catch(() => null);
+    const items = search?.artists?.items ?? [];
+    // El primero que Spotify devuelve no siempre es el pedido: se prefiere el que coincide de nombre.
+    const match = pickArtistMatch(items, rawName);
     resolved.push(match?.name ?? canonicalArtist(rawName));
   }
   return resolved;
@@ -387,12 +387,10 @@ async function collectArtistLongTracks(
   seen: Set<string>,
   albumBudget: number,
 ): Promise<Track[]> {
-  const wanted = normalizeArtistName(artistName);
-  const matchesArtist = (t: Track) =>
-    t.artists.some((a) => {
-      const an = normalizeArtistName(a.name);
-      return an === wanted || an.includes(wanted) || wanted.includes(an);
-    });
+  // El id del artista hace exacto el filtro: nada de homónimos ni nombres parecidos.
+  const found = await spotuiSearch(token, artistName, 5, 0).catch(() => null);
+  const artistId = (pickArtistMatch(found?.artists?.items ?? [], artistName) as { id?: string } | undefined)?.id ?? null;
+  const matchesArtist = (t: Track) => trackCreditsArtist(t, artistName, artistId);
 
   const out: Track[] = [];
   const push = (t: Track) => {
@@ -421,8 +419,6 @@ async function collectArtistLongTracks(
 
   // 2) Discografía completa en oleadas de 4 álbumes.
   if (out.length < target && albumBudget > 0) {
-    const found = await spotuiSearch(token, artistName, 5, 0).catch(() => null);
-    const artistId = found?.artists?.items?.find((a) => artistNameMatchesQuery(a.name, artistName))?.id;
     if (artistId) {
       const overview = await spotuiGetArtistOverview(token, artistId).catch(() => null);
       const albums = [...(overview?.albums ?? [])]
@@ -435,8 +431,13 @@ async function collectArtistLongTracks(
             al.id ? spotuiGetAlbum(token, al.id).catch(() => null) : Promise.resolve(null),
           ),
         );
+        // Los recopilatorios donde aparece el artista traen canciones de otros: solo entran las suyas
+        // (y sus colaboraciones). Este era el origen de «canciones nada que ver» en las sesiones largas.
         for (const album of loaded) {
-          for (const st of album?.tracks?.items ?? []) push(toTrack(st));
+          for (const st of album?.tracks?.items ?? []) {
+            const track = toTrack(st);
+            if (!track.artists.length || matchesArtist(track)) push(track);
+          }
         }
       }
     }
@@ -761,6 +762,17 @@ async function handleHoursRequest(
         : "de **lo más sonado del momento**";
   const speechWho = resolvedArtists.length > 0 ? ` de ${resolvedArtists.join(" y ")}` : "";
   const saveHint = `Si quieres conservarla, dime «guarda esta sesión como ${hoursLabel} de música».`;
+  // Decir qué se entendió: solo canciones del artista (y sus colaboraciones) y, si el nombre
+  // pedido no coincidía con ningún artista, cuál se usó, para que el usuario pueda corregirlo.
+  const guessed = intent.artists
+    .map((raw, index) => ({ raw, used: resolvedArtists[index] }))
+    .filter(({ raw, used }) => used && !artistNameMatchesQuery(used, raw) && !artistNameMatchesQuery(raw, used) && !artistNameMatchesQuery(used, canonicalArtist(raw)));
+  const understood = [
+    resolvedArtists.length > 0
+      ? `Solo entran canciones ${resolvedArtists.length === 1 ? `de **${resolvedArtists[0]}**` : "de esos artistas"} y colaboraciones donde ${resolvedArtists.length === 1 ? "aparece" : "aparecen"}.`
+      : "",
+    ...guessed.map(({ raw, used }) => `No encontré a «${raw}» tal cual; usé a **${used}**. Si no era, dime el nombre exacto.`),
+  ].filter(Boolean).join(" ");
 
   // «crea una lista de 30 horas de X»: la lista se guarda en la biblioteca de ONDA.
   if (intent.playlist) {
@@ -781,8 +793,8 @@ async function handleHoursRequest(
   }
 
   const reply = reachedTarget
-    ? `¡Listo **${firstName}**! Armé una **sesión de ${hoursLabel}** con **${finalQueue.length} canciones** ${whoText} (aprox. ${coveredLabel} reales). Ya está en tu cola. ${saveHint}`
-    : `¡Listo **${firstName}**! Reuní **${finalQueue.length} canciones** ${whoText}: dan aprox. **${coveredLabel}** (pediste ${hoursLabel}). Es todo lo que puedo juntar del catálogo disponible, así que la sesión quedó lo más larga posible en tu cola.`;
+    ? `¡Listo **${firstName}**! Armé una **sesión de ${hoursLabel}** con **${finalQueue.length} canciones** ${whoText} (aprox. ${coveredLabel} reales). Ya está en tu cola. ${understood ? `${understood} ` : ""}${saveHint}`
+    : `¡Listo **${firstName}**! Reuní **${finalQueue.length} canciones** ${whoText}: dan aprox. **${coveredLabel}** (pediste ${hoursLabel}). Es todo lo que puedo juntar del catálogo disponible, así que la sesión quedó lo más larga posible en tu cola.${understood ? ` ${understood}` : ""}`;
 
   const speech = reachedTarget
     ? `¡Listo ${firstName}! Armé una sesión de ${hoursLabel} con ${finalQueue.length} canciones${speechWho}. Ya está sonando en tu cola.`
@@ -816,8 +828,8 @@ async function handleArtistRequest(
 ): Promise<Record<string, unknown>> {
   const resolvedArtists: string[] = [];
   for (const rawName of artistNames) {
-    const search = await spotuiSearch(session.token, rawName, 3, 0).catch(() => null);
-    const match = search?.artists?.items?.[0];
+    const search = await spotuiSearch(session.token, rawName, 5, 0).catch(() => null);
+    const match = pickArtistMatch(search?.artists?.items ?? [], rawName);
     resolvedArtists.push(match?.name ?? canonicalArtist(rawName));
   }
 
@@ -1549,8 +1561,8 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
       const target = Math.min(50, clampTarget(intent.quantity));
       const topsPerArtist: Track[][] = [];
       for (const name of resolved) {
-        const search = await spotuiSearch(session.token, name, 3, 0).catch(() => null);
-        const artistId = search?.artists?.items?.[0]?.id;
+        const search = await spotuiSearch(session.token, name, 5, 0).catch(() => null);
+        const artistId = pickArtistMatch(search?.artists?.items ?? [], name)?.id;
         if (!artistId) continue;
         const ov = await spotuiGetArtistOverview(session.token, artistId).catch(() => null);
         if (ov?.topTracks?.length) topsPerArtist.push(ov.topTracks.map((st) => toTrack(st)));
@@ -1623,8 +1635,8 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
         const recentCutoff = now - ARTIST_RELEASE_LOOKBACK_DAYS * 24 * 60 * 60 * 1_000;
         let freshFound = false;
         for (const name of resolved) {
-          const search = await spotuiSearch(session.token, name, 3, 0).catch(() => null);
-          const artistId = search?.artists?.items?.[0]?.id;
+          const search = await spotuiSearch(session.token, name, 5, 0).catch(() => null);
+          const artistId = pickArtistMatch(search?.artists?.items ?? [], name)?.id;
           if (!artistId) continue;
           const ov = await spotuiGetArtistOverview(session.token, artistId).catch(() => null);
           if (!ov) continue;
@@ -1909,8 +1921,8 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
       const seeds = userArtists.slice(0, 3);
       const relatedNames: string[] = [];
       for (const seed of seeds) {
-        const search = await spotuiSearch(session.token, seed, 2, 0).catch(() => null);
-        const artistId = search?.artists?.items?.[0]?.id;
+        const search = await spotuiSearch(session.token, seed, 5, 0).catch(() => null);
+        const artistId = pickArtistMatch(search?.artists?.items ?? [], seed)?.id;
         if (!artistId) continue;
         const ov = await spotuiGetArtistOverview(session.token, artistId).catch(() => null);
         for (const rel of ov?.relatedArtists ?? []) {
@@ -2084,8 +2096,8 @@ async function generateDjResponse(req: NextRequest, rawBody: Record<string, unkn
     // =========================================================================
     if (intent.kind === "artist_info") {
       const name = intent.artists[0] ?? "";
-      const search = await spotuiSearch(session.token, name, 3, 0).catch(() => null);
-      const found = search?.artists?.items?.[0];
+      const search = await spotuiSearch(session.token, name, 5, 0).catch(() => null);
+      const found = pickArtistMatch(search?.artists?.items ?? [], name);
       if (found) {
         const ov = await spotuiGetArtistOverview(session.token, found.id).catch(() => null);
         const displayName = ov?.name ?? found.name;

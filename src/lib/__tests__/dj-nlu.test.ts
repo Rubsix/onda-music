@@ -201,3 +201,24 @@ describe("DJ duration sessions", () => {
     expect(extractHoursRequest("música para un día triste")).toBeNull();
   });
 });
+
+describe("DJ: peticiones con artista que antes se malinterpretaban", () => {
+  it("quita de los nombres los conectores de la duración y las coletillas", () => {
+    expect(parseDjRequest("quiero escuchar solo Feid durante 2 horas")).toMatchObject({ kind: "hours", artists: ["feid"] });
+    expect(parseDjRequest("pon música de Peso Pluma por 2 horas")).toMatchObject({ kind: "hours", artists: ["peso pluma"] });
+    expect(parseDjRequest("3 horas de Bad Bunny sin repetir")).toMatchObject({ kind: "hours", artists: ["bad bunny"] });
+    expect(parseDjRequest("ponme Feid por favor")).toMatchObject({ kind: "artist", artists: ["feid"] });
+  });
+
+  it("mantiene el artista cuando viene con un momento o un ánimo", () => {
+    expect(parseDjRequest("Bad Bunny para el gym")).toMatchObject({ kind: "hybrid", artists: ["bad bunny"], moods: ["energy"] });
+    expect(parseDjRequest("algo como Bad Bunny pero más tranquilo")).toMatchObject({ kind: "hybrid", artists: ["bad bunny"], moods: ["focus"] });
+    expect(parseDjRequest("Rosalía para la noche")).toMatchObject({ kind: "hybrid", moods: ["night"] });
+  });
+
+  it("no inventa artistas en peticiones sin nombre", () => {
+    expect(parseDjRequest("música para estudiar")).toMatchObject({ kind: "context", context: "study" });
+    expect(parseDjRequest("algo tranquilo para dormir")).toMatchObject({ kind: "context", context: "sleep" });
+    expect(parseDjRequest("reggaeton para el gym")).toMatchObject({ kind: "context" });
+  });
+});

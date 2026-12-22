@@ -3,6 +3,7 @@
  * canciones. Lógica pura (sin React) para poder probarla.
  */
 import { artistLine, type Track } from "@/lib/types";
+import { artistKey } from "@/lib/dj-artist-match";
 
 export type DjHostMode = "off" | "sometimes" | "always";
 export const DJ_HOST_MODES: { id: DjHostMode; label: string }[] = [
@@ -87,15 +88,47 @@ export const DJ_REFILL_WHEN_LEFT = 2;
 export function needsDjRefill(contextId: string | null | undefined, queueLength: number, index: number): boolean {
   return isDjContext(contextId) && index >= 0 && queueLength - index - 1 <= DJ_REFILL_WHEN_LEFT;
 }
-/** Canciones nuevas para seguir la sesión: sin repetir lo que ya está en la cola. */
+const songIdentity = (track: Track) => `${artistKey(track.title).replace(/\s*(remaster|live|en vivo|version)\b.*$/, "")}|${artistKey(track.artists[0]?.name ?? "")}`;
+
+/** Canciones nuevas para seguir la sesión: sin repetir lo que ya está en la cola (ni otra versión). */
 export function djRefillTracks(queue: readonly Track[], recommendations: readonly Track[], max = 8): Track[] {
   const seen = new Set(queue.map((track) => track.key));
+  const seenSongs = new Set(queue.map(songIdentity));
   const out: Track[] = [];
   for (const track of recommendations) {
-    if (seen.has(track.key)) continue;
+    if (seen.has(track.key) || seenSongs.has(songIdentity(track))) continue;
     seen.add(track.key);
+    seenSongs.add(songIdentity(track));
     out.push(track);
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * Artistas de los que es la sesión («2 horas de Bad Bunny», «Feid y Karol G»): hasta 3 que juntos
+ * aparecen en casi todas las canciones. Vacío si la sesión es variada. La radio infinita usa esto
+ * para seguir con los mismos artistas en vez de traer canciones parecidas de otros.
+ */
+export function dominantSessionArtists(queue: readonly Track[], coverage = 0.85): string[] {
+  if (queue.length < 5) return [];
+  const counts = new Map<string, { name: string; tracks: Set<number> }>();
+  queue.forEach((track, index) => {
+    for (const artist of track.artists) {
+      const key = artistKey(artist.name);
+      if (!key) continue;
+      const entry = counts.get(key) ?? { name: artist.name, tracks: new Set<number>() };
+      entry.tracks.add(index);
+      counts.set(key, entry);
+    }
+  });
+  const ranked = [...counts.values()].sort((a, b) => b.tracks.size - a.tracks.size);
+  const covered = new Set<number>();
+  const chosen: string[] = [];
+  for (const entry of ranked.slice(0, 3)) {
+    chosen.push(entry.name);
+    entry.tracks.forEach((index) => covered.add(index));
+    if (covered.size >= queue.length * coverage) return chosen;
+  }
+  return [];
 }

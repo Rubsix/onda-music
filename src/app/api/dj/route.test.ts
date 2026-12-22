@@ -221,7 +221,8 @@ describe("long sessions by duration", () => {
       name: title,
       uri: `spotify:track:${id}`,
       duration_ms: durationMs,
-      artists: [{ id: `${id}-artist`, name: artist }],
+      // Como en Spotify: el mismo artista tiene el mismo id en todas sus canciones.
+      artists: [{ id: `${artist.toLowerCase().replace(/\s+/g, "-")}-id`, name: artist }],
       album: { id: `${id}-album`, name: "Álbum", images: [] },
     };
   }
@@ -256,7 +257,7 @@ describe("long sessions by duration", () => {
       const byQuery = /feid/i.test(query) ? feid : karol;
       const name = /feid/i.test(query) ? "Feid" : "Karol G";
       return {
-        artists: { items: [{ id: `${name}-id`, name }] },
+        artists: { items: [{ id: `${name.toLowerCase().replace(/\s+/g, "-")}-id`, name }] },
         tracks: { items: byQuery.slice(0, limit) },
       };
     });
@@ -340,7 +341,7 @@ describe("long sessions by duration", () => {
       const isFeid = /feid/i.test(query);
       const tracks = isFeid ? feid : bad;
       return {
-        artists: { items: [{ id: isFeid ? "feid-id" : "bad-id", name: isFeid ? "Feid" : "Bad Bunny" }] },
+        artists: { items: [{ id: isFeid ? "feid-id" : "bad-bunny-id", name: isFeid ? "Feid" : "Bad Bunny" }] },
         tracks: { items: tracks.slice(offset, offset + limit) },
       };
     });
@@ -412,9 +413,44 @@ describe("long sessions by duration", () => {
     expect(body.tracks.length).toBeGreaterThanOrEqual(40);
   });
 
+  it("leaves out other artists' songs from compilations in the discography", async () => {
+    // «2 horas de Queen» traía canciones nada que ver: los recopilatorios donde aparece el
+    // artista entraban enteros. Ahora solo entran las canciones que lo acreditan.
+    engineMocks.spotuiSearch.mockImplementation(async (_token: string, query: string, limit = 20) => ({
+      artists: { items: [{ id: "queen-id", name: "Queen" }] },
+      tracks: { items: /artist:/i.test(query) ? catalog("Queen", 2, "queen-hit").slice(0, limit) : [] },
+    }));
+    engineMocks.spotuiGetAlbum.mockImplementation(async (_token: string, albumId: string) => ({
+      id: albumId,
+      name: `Éxitos ${albumId}`,
+      uri: `spotify:album:${albumId}`,
+      images: [],
+      release_date: "2010-01-01",
+      tracks: {
+        items: Array.from({ length: 12 }, (_, i) =>
+          stTrack(`${albumId}-${i}`, `${albumId} Track ${i}`, i % 3 === 0 ? "Queen" : `Otro Artista ${i}`)),
+        total: 12,
+        limit: 50,
+        next: null,
+      },
+    }));
+    engineMocks.spotuiGetArtistOverview.mockResolvedValue({
+      relatedArtists: [],
+      topTracks: [],
+      albums: Array.from({ length: 4 }, (_, i) => ({ id: `comp-${i}`, name: `Recopilatorio ${i}`, uri: `spotify:album:comp-${i}`, release_date: "2015-01-01" })),
+    });
+
+    const response = await requestHours("pon 2 horas de queen");
+    const body = (await response.json()) as { tracks: { artists: { name: string }[] }[] };
+
+    expect(response.status).toBe(200);
+    expect(body.tracks.length).toBeGreaterThan(5);
+    expect(body.tracks.every((track) => track.artists.some((artist) => artist.name === "Queen"))).toBe(true);
+  });
+
   it("reports honestly when the catalogue cannot cover the requested hours", async () => {
     engineMocks.spotuiSearch.mockImplementation(async (_token: string, query: string, limit = 20) => ({
-      artists: { items: [{ id: "rare-id", name: "Rare Artist" }] },
+      artists: { items: [{ id: "rare-artist-id", name: "Rare Artist" }] },
       tracks: { items: /artist:/i.test(query) ? catalog("Rare Artist", 5, "rare").slice(0, limit) : [] },
     }));
     engineMocks.spotuiGetAlbum.mockResolvedValue(null);

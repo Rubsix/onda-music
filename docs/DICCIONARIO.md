@@ -180,3 +180,8 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `ShuffleToggle` | `src/components/CollectionControls.tsx` | Aleatorio junto al play. En ONDA Test abre la hoja «Modo de reproducción» (Orden normal + cuatro modos) y su icono muestra el modo activo; en la app oficial y la web alterna el aleatorio. |
 
 | `wheelTarget` / `genreAt` / `pickTurnTracks` / `turnFinished` | `src/lib/lab/genre-roulette.ts` | Ruleta de géneros: dónde se detiene la rueda, las 10 canciones del turno y cuándo termina. Contexto `lab:genre` (cola finita). |
+| `pickArtistMatch` / `trackCreditsArtist` | `src/lib/dj-artist-match.ts` | DJ: elegir el artista pedido entre los resultados y saber si una canción lo acredita (por id o nombre completo). |
+| `detectArtistWithVibe` | `dj-nlu.ts` | «Bad Bunny para el gym», «algo como X pero más tranquilo»: artista + ánimo (intención `hybrid`). |
+| `dominantSessionArtists` | `dj-live.ts` | Artistas de los que es una sesión del DJ; la radio infinita sigue con ellos. |
+| `isFixedOrderContext` / `fixedOrderContext` | `playback-context.ts` / `OndaPlaybackService.java` | Colas que ignoran repetir y aleatorio (turnos de la Ruleta de géneros). |
+

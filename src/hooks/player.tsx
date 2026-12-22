@@ -28,6 +28,7 @@ import {
   buildRadioContinuation,
   capturePlaybackCursor,
   getQueueEndPolicy,
+  isFixedOrderContext,
   isPlaybackCursorCurrent,
   isVideoRadioContext,
   isUntrackedPlaybackContext,
@@ -1713,7 +1714,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       const t = s.queueIndex + dir;
       if (t >= 0 && t < s.queue.length) {
         idx = t;
-      } else if (s.repeatMode === 1) {
+      } else if (s.repeatMode === 1 && !isFixedOrderContext(s.contextId)) {
         if (
           dir === 1 &&
           s.shuffleMode === "shuffle" &&
@@ -1868,7 +1869,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
     if (S.current.current && !isUntrackedPlaybackContext(S.current.contextId)) {
       recordTrackCompleted(S.current.current);
     }
-    if (S.current.repeatMode === 2) {
+    if (S.current.repeatMode === 2 && !isFixedOrderContext(S.current.contextId)) {
       const ap = activeRef.current === 0 ? ytRef.current : cfRef.current;
       ap?.seekTo(0, true);
       ap?.playVideo();

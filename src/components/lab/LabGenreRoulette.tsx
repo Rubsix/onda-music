@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Flag, Pause, Play, RotateCw, SkipForward, X } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
-import { GENRES, SPIN_MS, TURN_SKIPS, canRetire, pickGenre, pickTurnTracks, turnFinished, wheelTarget } from "@/lib/lab/genre-roulette";
+import { GENRES, SPIN_MS, TURN_SKIPS, canRetire, pickGenre, pickTurnTracks, turnFinished, turnProgress, wheelTarget } from "@/lib/lab/genre-roulette";
 import { moodTracks } from "@/lib/lab/mood-tracks";
 import { setLabLive, useLabLive, type GenreGameState } from "@/lib/lab/store";
 import type { Track } from "@/lib/types";
@@ -77,7 +77,6 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
   const [rotation, setRotation] = useState(0);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [history, setHistory] = useState<number[]>([]);
-  const [heard, setHeard] = useState<string[]>([]);
   const [skips, setSkips] = useState(TURN_SKIPS);
   const played = useRef(new Set<string>());
   const lastGenre = useRef<number | undefined>(undefined);
@@ -125,11 +124,10 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
         const context = `${GENRE_CONTEXT}:${number}:${genre.id}`;
         tracks.forEach((track) => played.current.add(track.key));
         setTurn({ number, genre: index, tracks, context });
-        setHeard([]);
+        furthest.current = 0;
         setSkips(TURN_SKIPS);
         setPhase("turn");
-        // La repetición de una canción dejaría el turno sin fin.
-        if (live.current.repeatMode === 2) live.current.cycleRepeat();
+        // Repetir y aleatorio no aplican al turno: los dos reproductores lo ignoran en `lab:genre`.
         live.current.setTransientGain(1);
         live.current.play(tracks, 0, context);
       });
@@ -143,41 +141,39 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
     live.current.setPlaybackPaused(true);
   };
 
-  // Lleva la cuenta de las canciones del turno que ya sonaron.
+  // El turno avanza según dónde está el reproductor en la cola del turno (no según lo que la
+  // pantalla vio pasar): con la app en segundo plano o con canciones que se saltan solas, al
+  // volver la cuenta sigue bien.
   const inTurn = phase === "turn" && turn !== null && player.contextId === turn.context;
-  const currentKey = inTurn ? player.current?.key : undefined;
-  useEffect(() => {
-    if (!currentKey || !turn?.tracks.some((track) => track.key === currentKey)) return;
-    setHeard((list) => (list.includes(currentKey) ? list : [...list, currentKey]));
-  }, [currentKey, turn]);
+  const queueLength = inTurn ? player.queue.length : turn?.tracks.length ?? 0;
+  const queueIndex = inTurn ? player.queueIndex : -1;
+  const furthest = useRef(0);
+  if (inTurn && queueIndex > furthest.current) furthest.current = queueIndex;
+  const atLast = inTurn && queueIndex >= queueLength - 1;
 
-  // Fin del turno: la última canción llegó al final (o la lista volvió a empezar por la repetición).
   useEffect(() => {
     if (phase !== "turn" || !turn) return;
-    const size = turn.tracks.length;
-    if (turnFinished({ contextId: player.contextId, turnContext: turn.context, heard: heard.length, turnSize: size, paused: player.paused, buffering: player.buffering, positionMs: player.positionMs, durationMs: player.durationMs })) {
+    if (turnFinished({ contextId: player.contextId, turnContext: turn.context, queueIndex, queueLength, paused: player.paused, buffering: player.buffering, positionMs: player.positionMs, durationMs: player.durationMs })) {
       finishTurn();
+      return;
     }
+    // Volver atrás en la cola solo pasa si algo la reinició: el turno ya se escuchó entero.
+    if (inTurn && furthest.current >= queueLength - 1 && queueIndex >= 0 && queueIndex < furthest.current) finishTurn();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, turn, heard.length, player.contextId, player.paused, player.buffering, player.positionMs, player.durationMs]);
+  }, [phase, turn, inTurn, queueIndex, queueLength, player.contextId, player.paused, player.buffering, player.positionMs, player.durationMs]);
 
-  // Repetir la lista: si vuelve a la primera tras oírlas todas, el turno ya terminó.
+  // Una canción que no suena (error o cargando sin fin) se pasa sola, sin gastar saltos; si era
+  // la última, termina el turno.
+  const stuck = inTurn && (Boolean(player.playbackError) || player.buffering);
   useEffect(() => {
-    if (phase === "turn" && turn && heard.length >= turn.tracks.length && currentKey === turn.tracks[0].key && player.queueIndex === 0 && heard[heard.length - 1] !== currentKey) finishTurn();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentKey, player.queueIndex]);
-
-  // Una canción que no suena se pasa sola (sin gastar saltos); si era la última, termina el turno.
-  const error = inTurn ? player.playbackError : null;
-  useEffect(() => {
-    if (!error || !turn) return;
+    if (!stuck) return;
     const timer = window.setTimeout(() => {
-      if (heard.length >= turn.tracks.length) finishTurn();
+      if (atLast) finishTurn();
       else live.current.next();
-    }, 2_500);
+    }, player.playbackError ? 3_000 : 25_000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error]);
+  }, [stuck, atLast, queueIndex, player.playbackError]);
 
   // Si otra cosa reemplaza la música (por ejemplo, un enlace de Jam), el turno se da por terminado.
   const away = phase === "turn" && turn !== null && player.contextId !== turn.context;
@@ -191,13 +187,14 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
   const skip = () => {
     if (!turn || skips <= 0) return;
     setSkips((value) => value - 1);
-    if (heard.length >= turn.tracks.length) finishTurn();
+    // En la última no hay siguiente: saltarla termina el turno.
+    if (atLast) finishTurn();
     else player.next();
   };
 
   const genre = turn ? GENRES[turn.genre] : null;
   const current = inTurn ? player.current : null;
-  const count = turn ? Math.min(turn.tracks.length, Math.max(1, heard.length)) : 0;
+  const count = turnProgress(Math.max(queueIndex, furthest.current), queueLength);
 
   return (
     <div className="fixed inset-0 z-[300] flex flex-col overflow-y-auto bg-[#0b0b12] text-white" role="dialog" aria-modal="true" aria-label="Ruleta de géneros">
@@ -263,10 +260,10 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
               <p className="truncate text-sm text-sub">{current?.artists.map((artist) => artist.name).join(", ")}</p>
             </div>
             <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-sub">Canción {count} de {turn.tracks.length}</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-sub">Canción {count} de {queueLength}</p>
               <div className="flex justify-center gap-1.5" aria-hidden>
-                {turn.tracks.map((track, index) => (
-                  <span key={track.key} className="h-1.5 w-5 rounded-full" style={{ background: index < heard.length ? genre.color : "rgba(255,255,255,.15)" }} />
+                {Array.from({ length: queueLength }, (_, index) => (
+                  <span key={index} className="h-1.5 w-5 rounded-full" style={{ background: index < count ? genre.color : "rgba(255,255,255,.15)" }} />
                 ))}
               </div>
             </div>

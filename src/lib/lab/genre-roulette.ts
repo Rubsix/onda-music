@@ -78,21 +78,29 @@ export function canRetire(turnsDone: number): boolean {
 }
 
 /**
- * ¿Terminó el turno? Cuando ya sonaron todas las canciones del turno (en cualquier orden, por si
- * el aleatorio está activo) y la última llegó al final: la cola del Laboratorio es finita y el
- * reproductor se pausa ahí. Pausar a mitad de canción no cuenta.
+ * ¿Terminó el turno? La cola del turno va en orden y sin repetir (también en Android con la app
+ * en segundo plano), así que termina cuando la última canción llegó al final: el reproductor se
+ * para ahí. Pausar a mitad de canción no cuenta. Funciona igual al volver del segundo plano,
+ * porque mira dónde está el reproductor y no qué canciones vio pasar la pantalla.
  */
 export function turnFinished(state: {
   contextId: string | null;
   turnContext: string;
-  heard: number;
-  turnSize: number;
+  queueIndex: number;
+  queueLength: number;
   paused: boolean;
   buffering: boolean;
   positionMs: number;
   durationMs: number;
 }): boolean {
-  if (state.contextId !== state.turnContext || state.heard < state.turnSize) return false;
+  if (state.contextId !== state.turnContext || state.queueLength <= 0) return false;
+  if (state.queueIndex < state.queueLength - 1) return false;
   if (!state.paused || state.buffering) return false;
   return state.durationMs <= 0 || state.positionMs >= state.durationMs - 3_000;
+}
+
+/** Canción del turno que suena (1…N), según la posición del reproductor en la cola del turno. */
+export function turnProgress(queueIndex: number, queueLength: number): number {
+  if (queueLength <= 0) return 0;
+  return Math.min(queueLength, Math.max(1, queueIndex + 1));
 }
