@@ -30,7 +30,8 @@ import {
   albumFacts, artistCardStats, firstPlayOf, musicalAge, trackPeakDay, timeMachine as buildTimeMachine, wrappedPeriod, type ListeningReceipt,
   monthlySoundtrack, yearCalendar,
 } from "@/lib/wrapped-2026";
-import { sharePngImage } from "@/lib/share-image";
+import { canvasToPng, sharePngImage } from "@/lib/share-image";
+import { CARD_H, CARD_W, cardFont, drawBackdrop, drawBrand, loadCover, roundedRect } from "@/lib/share-card";
 import { useReleaseYears } from "@/lib/release-years";
 import { toast } from "@/lib/toast";
 import {
@@ -654,101 +655,148 @@ function wrapCanvasText(context: CanvasRenderingContext2D, text: string, maxWidt
   return lines;
 }
 
-function createWrappedStoryShareImage(
+/** Imagen protagonista de cada lámina: el artista, la canción o el disco del que habla. */
+function wrappedHero(stats: WrappedPresentationStats, slideId: string, artistImage: (artist: WrappedArtistSummary) => string | null): { image: string | null; round: boolean } {
+  const artistCard = /^artist-card-(\d+)$/.exec(slideId);
+  const topArtist = stats.topArtists[artistCard ? Number(artistCard[1]) - 1 : 0];
+  const topTrack = stats.topTracks[0]?.track ?? null;
+  const topAlbum = stats.topAlbums[0] ?? null;
+  if (artistCard || slideId.startsWith("artist") || slideId === "top-artist" || slideId === "artists") {
+    if (topArtist) return { image: artistImage(topArtist) ?? topArtist.topTrack?.image ?? null, round: true };
+  }
+  if (slideId === "top-album" || slideId === "albums") return { image: topAlbum?.image ?? topTrack?.image ?? null, round: false };
+  return { image: topTrack?.image ?? topAlbum?.image ?? null, round: false };
+}
+
+/** Lámina para historias (1080×1920): imagen protagonista sobre su color, titular y datos. */
+async function createWrappedStoryShareImage(
   stats: WrappedPresentationStats,
   slideId: string,
   genres: readonly WrappedGenreCount[] = [],
   genreCount = genres.length,
+  artistImage: (artist: WrappedArtistSummary) => string | null = (artist) => artist.image,
 ): Promise<Blob> {
   const content = wrappedStoryCardContent(stats, slideId, genres, genreCount);
+  const W = CARD_W, H = CARD_H;
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.width = W;
+  canvas.height = H;
   const context = canvas.getContext("2d");
-  if (!context) return Promise.reject(new Error("No se pudo crear la tarjeta del Wrapped."));
-
+  if (!context) throw new Error("No se pudo crear la tarjeta del Wrapped.");
+  const hero = wrappedHero(stats, slideId, artistImage);
+  const strip = stats.topTracks.slice(0, 5).map((item) => item.track.image);
+  const [heroImage, stripImages, font] = await Promise.all([
+    loadCover(hero.image),
+    Promise.all(strip.map((image) => loadCover(image))),
+    cardFont(),
+  ]);
   const annual = "year" in stats;
-  const background = context.createLinearGradient(0, 0, 1080, 1350);
-  background.addColorStop(0, "#171719");
-  background.addColorStop(0.5, "#080809");
-  background.addColorStop(1, "#151518");
-  context.fillStyle = background;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  const accent = content.accent;
+  const hex = accent.replace("#", "");
+  const accentRgb: [number, number, number] = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+
+  drawBackdrop(context, heroImage, [accentRgb[0] * 0.45, accentRgb[1] * 0.45, accentRgb[2] * 0.45], W, H);
   for (const [x, y, radius, color] of [
-    [950, 155, 340, content.accent],
-    [55, 1180, 330, "#7c66ff"],
-    [1010, 990, 220, "#ff6988"],
+    [960, 180, 420, accent],
+    [80, 1500, 460, "#7c66ff"],
   ] as const) {
     const glow = context.createRadialGradient(x, y, 0, x, y, radius);
-    glow.addColorStop(0, `${color}50`);
+    glow.addColorStop(0, `${color}55`);
     glow.addColorStop(1, `${color}00`);
     context.fillStyle = glow;
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
-  context.save();
-  context.globalAlpha = 0.38;
-  context.translate(540, 675);
-  context.rotate(-0.34);
-  const ribbon = context.createLinearGradient(-540, 0, 540, 0);
-  ribbon.addColorStop(0, "#67f5f1");
-  ribbon.addColorStop(0.3, "#6c79ff");
-  ribbon.addColorStop(0.62, "#ff668f");
-  ribbon.addColorStop(0.82, "#9bf05b");
-  ribbon.addColorStop(1, "#67f5f1");
-  context.fillStyle = ribbon;
-  context.fillRect(-720, -50, 1440, 100);
-  context.restore();
 
-  context.fillStyle = content.accent;
-  context.font = "800 28px system-ui, sans-serif";
+  drawBrand(context, font, 80, 120, "left", 0.9);
   context.textAlign = "left";
-  context.fillText("ONDA  ·  WRAPPED", 76, 96);
-  context.fillStyle = "rgba(255,255,255,0.7)";
-  context.font = "700 23px system-ui, sans-serif";
-  context.fillText(content.label.toLocaleUpperCase("es-CO"), 78, 145, 920);
+  context.fillStyle = accent;
+  context.font = `800 30px ${font}`;
+  context.fillText(content.label.toLocaleUpperCase("es-CO"), 82, 205, W - 160);
+
+  // Imagen protagonista.
+  let y = 260;
+  if (heroImage) {
+    const size = 600;
+    const x = (W - size) / 2;
+    context.save();
+    context.shadowColor = "rgba(0,0,0,0.55)";
+    context.shadowBlur = 90;
+    context.shadowOffsetY = 32;
+    context.beginPath();
+    if (hero.round) context.arc(W / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    else roundedRect(context, x, y, size, size, 32);
+    context.fillStyle = "#111";
+    context.fill();
+    context.restore();
+    context.save();
+    context.beginPath();
+    if (hero.round) context.arc(W / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    else roundedRect(context, x, y, size, size, 32);
+    context.clip();
+    const side = Math.min(heroImage.naturalWidth, heroImage.naturalHeight);
+    context.drawImage(heroImage, (heroImage.naturalWidth - side) / 2, (heroImage.naturalHeight - side) / 2, side, side, x, y, size, size);
+    context.restore();
+    y += size + 120;
+  } else {
+    y += 260;
+  }
 
   context.fillStyle = "#ffffff";
-  const headlineSize = content.headline.length > 26 ? 61 : content.headline.length > 16 ? 76 : 98;
-  context.font = `900 ${headlineSize}px system-ui, sans-serif`;
-  const headlineLines = wrapCanvasText(context, content.headline, 920, 3);
-  let y = 330;
-  headlineLines.forEach((line) => {
-    context.fillText(line, 78, y, 920);
-    y += headlineSize + 14;
-  });
+  const headlineSize = content.headline.length > 26 ? 72 : content.headline.length > 16 ? 88 : 108;
+  context.font = `900 ${headlineSize}px ${font}`;
+  for (const line of wrapCanvasText(context, content.headline, W - 160, 2)) {
+    context.fillText(line, 80, y, W - 160);
+    y += headlineSize + 10;
+  }
+  context.fillStyle = "rgba(255,255,255,0.75)";
+  context.font = `600 38px ${font}`;
+  for (const line of wrapCanvasText(context, content.subtitle, W - 160, 2)) {
+    context.fillText(line, 82, y + 4, W - 160);
+    y += 50;
+  }
+  y += 40;
 
-  context.fillStyle = "rgba(255,255,255,0.72)";
-  context.font = "650 30px system-ui, sans-serif";
-  const subtitleLines = wrapCanvasText(context, content.subtitle, 900, 2);
-  subtitleLines.forEach((line) => {
-    context.fillText(line, 82, y + 10, 900);
-    y += 40;
-  });
-
-  const panelY = Math.max(610, y + 85);
-  context.fillStyle = "rgba(255,255,255,0.08)";
-  context.fillRect(76, panelY, 928, 440);
-  const rows = content.details.slice(0, 5);
-  const rowHeight = rows.length > 0 ? Math.min(82, 400 / rows.length) : 82;
-  rows.forEach((detail, index) => {
-    const rowY = panelY + 24 + index * rowHeight;
-    context.fillStyle = "rgba(255,255,255,0.08)";
-    context.fillRect(98, rowY, 884, rowHeight - 8);
-    context.fillStyle = content.accent;
-    context.font = "800 24px system-ui, sans-serif";
-    context.fillText(String(index + 1).padStart(2, "0"), 120, rowY + 39);
+  // Datos de la lámina.
+  const rows = content.details.slice(0, 4);
+  const rowH = 92;
+  const footerTop = H - 330;
+  for (const [index, detail] of rows.entries()) {
+    if (y + rowH > footerTop) break;
+    context.fillStyle = "rgba(255,255,255,0.09)";
+    roundedRect(context, 80, y, W - 160, rowH - 14, 24);
+    context.fill();
+    context.fillStyle = accent;
+    context.font = `800 30px ${font}`;
+    context.fillText(String(index + 1).padStart(2, "0"), 112, y + 50);
     context.fillStyle = "#ffffff";
-    context.font = "650 27px system-ui, sans-serif";
-    const lines = wrapCanvasText(context, detail, 770, 2);
-    lines.forEach((line, lineIndex) => context.fillText(line, 175, rowY + 34 + lineIndex * 30, 770));
-  });
+    context.font = `650 32px ${font}`;
+    context.fillText(wrapCanvasText(context, detail, W - 320, 1)[0] ?? detail, 182, y + 50, W - 300);
+    y += rowH;
+  }
 
-  context.fillStyle = "rgba(255,255,255,0.45)";
-  context.font = "600 22px system-ui, sans-serif";
-  context.fillText(annual ? "12 MESES · UNA SOLA HISTORIA · HECHO CON ONDA" : "Hecho con ONDA  ·  Tus escuchas, tu historia", 78, 1280, 900);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("No se pudo exportar la tarjeta del Wrapped.")), "image/png");
-  });
+  // Tira con las portadas de las canciones más escuchadas.
+  const covers = stripImages.filter((image): image is HTMLImageElement => Boolean(image));
+  if (covers.length >= 3 && y + 200 <= H - 200) {
+    const tile = 150, gap = 24;
+    const total = covers.length * tile + (covers.length - 1) * gap;
+    let x = (W - total) / 2;
+    const tileY = Math.max(y + 30, H - 420);
+    for (const image of covers) {
+      context.save();
+      roundedRect(context, x, tileY, tile, tile, 18);
+      context.clip();
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, tileY, tile, tile);
+      context.restore();
+      x += tile + gap;
+    }
+  }
+
+  context.textAlign = "center";
+  context.fillStyle = "rgba(255,255,255,0.55)";
+  context.font = `600 28px ${font}`;
+  context.fillText(annual ? "12 meses · una sola historia · hecho con ONDA" : "Tus escuchas, tu historia · hecho con ONDA", W / 2, H - 110, W - 160);
+  return canvasToPng(canvas);
 }
 
 function RankingMonthBreakdown({ months }: { months: WrappedMonthBreakdown[] }) {
@@ -2860,7 +2908,7 @@ export default function WrappedStory({ stats, onClose }: { stats: WrappedPresent
       const shareSlideId = active.id === "artists" && visibleArtistRank > 0
         ? `artist-card-${visibleArtistRank}`
         : active.id;
-      const blob = await createWrappedStoryShareImage(stats, shareSlideId, genreRanking.genres, genreRanking.genreCount);
+      const blob = await createWrappedStoryShareImage(stats, shareSlideId, genreRanking.genres, genreRanking.genreCount, (artist) => (artist.id ? artistProfiles[artist.id]?.image : null) ?? artist.image);
       const result = await sharePngImage(blob, {
         fileName: `onda-wrapped-${periodKey}-${shareSlideId}.png`,
         title: `ONDA Wrapped · ${periodLabel}`,

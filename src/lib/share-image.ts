@@ -3,8 +3,9 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { isAndroid, Onda } from "@/lib/native";
 
-export type PngShareResult = "shared" | "downloaded" | "cancelled";
+export type PngShareResult = "shared" | "downloaded" | "saved" | "cancelled";
 
 function safeFileName(fileName: string): string {
   const clean = fileName
@@ -59,6 +60,11 @@ export async function sharePngImage(
 ): Promise<PngShareResult> {
   const fileName = safeFileName(options.fileName);
 
+  if (isAndroid()) {
+    // El selector nativo de ONDA (FileProvider propio); el WebView no tiene Web Share.
+    await Onda.shareImage({ base64: await blobToBase64(blob), text: options.text, title: options.title });
+    return "shared";
+  }
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.writeFile({
       path: `share/${fileName}`,
@@ -96,6 +102,44 @@ export async function sharePngImage(
 
   downloadPng(blob, fileName);
   return "downloaded";
+}
+
+/**
+ * Guarda un PNG: en Android va a la galería (Imágenes/ONDA); en Android 9 o anterior,
+ * que no lo permite sin pedir permisos, abre el menú de compartir. En la web, se descarga.
+ * El WebView de Android ignora los enlaces `download` con blob: por eso no se usan allí.
+ */
+export async function savePngImage(
+  blob: Blob,
+  options: { fileName: string; title: string; text?: string },
+): Promise<PngShareResult> {
+  const fileName = safeFileName(options.fileName);
+  if (isAndroid()) {
+    const result = await Onda.saveImage({ base64: await blobToBase64(blob), fileName });
+    if (result.saved) return "saved";
+    return sharePngImage(blob, { fileName, title: options.title, text: options.text ?? "" });
+  }
+  if (Capacitor.isNativePlatform()) return sharePngImage(blob, { fileName, title: options.title, text: options.text ?? "" });
+  downloadPng(blob, fileName);
+  return "downloaded";
+}
+
+/** Texto corto para avisar del resultado de compartir o guardar. */
+export function shareResultMessage(result: PngShareResult, what = "La imagen"): string | null {
+  if (result === "saved") return `${what} se guardó en tu galería (Imágenes › ONDA).`;
+  if (result === "downloaded") return `${what} se descargó como PNG.`;
+  return null;
+}
+
+/** Canvas → PNG. */
+export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No se pudo crear la imagen."))), "image/png");
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
 
 /**

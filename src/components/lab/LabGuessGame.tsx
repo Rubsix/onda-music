@@ -229,7 +229,7 @@ function GuessGame({ game }: { game: GuessGameState }) {
           <>
             <div className="mx-auto mt-2 grid aspect-square w-full max-w-[15rem] place-items-center overflow-hidden rounded-3xl bg-gradient-to-br from-pink-500/30 via-fuchsia-500/20 to-indigo-500/30">
               {phase === "revealed" ? (
-                <Cover src={round.track.image} alt={round.track.title} className="h-full w-full" rounded="rounded-3xl" />
+                <Cover src={round.track.image} alt={round.track.title} className="h-full w-full" rounded="rounded-3xl" size={640} />
               ) : (
                 <div className="text-center">
                   <Music2 className={`mx-auto h-16 w-16 text-white/80 ${phase === "listening" ? "animate-pulse" : ""}`} />

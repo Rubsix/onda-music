@@ -1,5 +1,6 @@
 "use client";
 
+import { coverUrl, type CoverSize } from "@/lib/cover-url";
 import { useVisiblePrefetch } from "@/lib/visible-prefetch";
 import { isBlocked, useListeningControls } from "@/lib/listening-controls";
 import {
@@ -463,13 +464,17 @@ export function Cover({
   alt,
   className = "",
   rounded = "rounded-md",
+  size = 300,
 }: {
   src: string | null | undefined;
   alt: string;
   className?: string;
   rounded?: string;
+  /** Resolución mínima pedida: 300 en listas y tarjetas, 640 en portadas grandes. */
+  size?: CoverSize;
 }) {
   const [loaded, setLoaded] = useState(false);
+  src = coverUrl(src, size);
   if (!src) {
     return (
       <div className={`grid place-items-center bg-cardh text-sub ${rounded} ${className}`}>
@@ -1985,6 +1990,7 @@ export function DetailHeader({
             alt={typeof title === "string" ? title : kind}
             className="h-44 w-44 shrink-0 shadow-[0_20px_60px_rgba(0,0,0,0.6)] md:h-56 md:w-56"
             rounded={round ? "rounded-full" : "rounded-[4px]"}
+            size={640}
           />
         )}
         <div className="min-w-0">

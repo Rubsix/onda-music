@@ -13,6 +13,28 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-22 · Imágenes para compartir y portadas en alta resolución
+
+**Hecho:** el usuario pidió mejorar las imágenes que se comparten (letra, Wrapped), arreglar «Descargar portada» y «Compartir tarjeta», y preguntó por qué las portadas se ven en baja resolución.
+
+- **Portadas borrosas:** las canciones traían la portada de 300 px de Spotify, y las playlists y álbumes de las listas la de 60-64 px. En un móvil (2,5-3 píxeles por punto) eso se ve borroso en cuanto la portada pasa de ~120 puntos. `src/lib/cover-url.ts` (`coverUrl`) pide la misma imagen a otro tamaño cambiando la URL. Funciona con álbumes y artistas de Spotify, mosaicos, Google/YouTube Music y miniaturas de YouTube. `Cover` pide 300 px como mínimo y 640 px en las portadas grandes: reproductor, cabeceras, Explorar, Mix en directo, juegos y detalles de playlist.
+- **Botones que no funcionaban en el APK:**
+  - «Compartir o descargar PNG» de la tarjeta y «Crear portada PNG» del Playlist doctor usaban Web Share o un enlace `download` con blob, y el WebView de Android ignora los dos.
+  - Ahora `sharePngImage` usa en Android el selector nativo (`Onda.shareImage`).
+  - El nuevo `savePngImage` guarda en la galería (Imágenes › ONDA) con el nuevo `Onda.saveImage` (MediaStore, sin permisos). En Android 9 o anterior abre el menú de compartir.
+  - La prueba `tests/share-cards.test.ts` impide volver a usar `download` fuera de `share-image.ts`.
+- **Diseño:** las tarjetas de canción y letra y la lámina del Wrapped pasan a formato historia (1080×1920).
+  - Fondo con la portada difuminada y su color protagonista (`vividColor`), en lugar del promedio, que quedaba marrón.
+  - Portada a 640 px, fuente de la app y marca ONDA.
+  - La letra va en un bloque del color de la portada, con aire entre versos.
+  - El Wrapped muestra la imagen del artista, la canción o el disco de cada lámina, sus datos y una tira con las cinco canciones más escuchadas.
+  - La portada del Playlist doctor pasa a 1200 px.
+- La hoja de una canción tiene «Guardar portada» (640 px). La ventana de la tarjeta tiene «Compartir» y «Guardar imagen».
+
+**Comprobado:** capturas de las tarjetas de canción, con frase y de letra, y de dos láminas del Wrapped, en el navegador con portadas de prueba. Con curl desde el PC del usuario: i.scdn.co, mosaic.scdn.co, i.ytimg.com y googleusercontent responden `Access-Control-Allow-Origin: *`, así que el canvas se puede exportar. Pruebas nuevas de `coverUrl`, color, compartir y guardar en Android. lint 0 errores, tipos sin errores y 1331 pruebas sin fallos. `saveImage` (Java) solo se compila en CI.
+
+**Sin comprobar:** guardar y compartir en un teléfono real.
+
 ## 2026-12-21 · Botón de actualización en la barra superior
 
 **Hecho:** el usuario pidió un botón en la barra superior que aparezca solo cuando haya una versión nueva, para revisarla e instalarla a mano si no se hizo antes.

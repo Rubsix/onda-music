@@ -106,6 +106,9 @@ Los archivos sin ruta de esta tabla y las siguientes están en `src/lib`.
 | `TransitionProgram.speedFor(…)` / `loopMs(…)` | `TransitionProgram` | Velocidad de la canción que entra (beatmatching o a mano) y largo del bucle. Réplicas en `src/lib/transitions.ts`; la tabla `transition-parity.json` comprueba que dan lo mismo. |
 | `setLoop(ms)` | `TransitionFxAudioProcessor` | Bucle de la canción que sale durante la transición (0 lo apaga). |
 | `cachedAnalyses({ keys })` | `OndaPlugin` | BPM y tonalidad ya analizados, sin pedir nada a YouTube. En la interfaz, `useMixAnalyses()`. |
+| `coverUrl(url, size)` | `src/lib/cover-url.ts` | La misma portada a 300 o 640 px (Spotify, mosaicos, Google, YouTube). `Cover` la usa con `size`. |
+| `sharePngImage()` / `savePngImage()` | `src/lib/share-image.ts` | Compartir o guardar un PNG; en Android, `Onda.shareImage` y `Onda.saveImage` (galería). |
+| `renderShareCard()` / `shareTrackCard()` / `saveCoverImage()` | `src/lib/share-card.ts` | Tarjetas de canción y letra 1080×1920 y guardar la portada. |
 | `publishAvailableUpdate()` / `openAvailableUpdate()` / `useAvailableUpdate()` | `src/lib/update-store.ts` | Versión nueva del APK por instalar; la usa `UpdateAvailableButton` en la barra superior. |
 | `updateMixPreview({ program, durationMs })` | `OndaPlugin` → `OndaPlaybackService.updateMixPreview` | Cambia las capas de la vista previa del editor sin reiniciarla. |
 | `songSpeedFor()` / `applySongSpeed()` / `deckSpeed()` | `OndaPlaybackService` | Velocidad de la canción entera en el Mix de su playlist (`speeds`), por la velocidad global. |

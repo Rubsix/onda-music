@@ -71,7 +71,7 @@ export default function PlaylistDetailsSheet({
         <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-5">
           <div className="mb-5 flex flex-col items-center gap-2">
             <div className="relative">
-              <Cover src={image} alt={name || "Portada"} className="h-36 w-36 shadow-[0_12px_40px_rgba(0,0,0,0.55)]" rounded="rounded-md" />
+              <Cover src={image} alt={name || "Portada"} className="h-36 w-36 shadow-[0_12px_40px_rgba(0,0,0,0.55)]" rounded="rounded-md" size={640} />
               {onPickCover && (
                 <label
                   className="absolute -bottom-2 -right-2 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white text-black shadow-lg transition-transform hover:scale-105"

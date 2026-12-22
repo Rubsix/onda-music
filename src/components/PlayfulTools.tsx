@@ -1,5 +1,7 @@
 "use client";
 
+import { cardFont, drawBrand, loadCover, wrapText } from "@/lib/share-card";
+import { canvasToPng, savePngImage } from "@/lib/share-image";
 import { Activity, ArrowLeft, CalendarClock, Clipboard, Disc3, Loader2, Music2, RefreshCw, Sparkles, ThumbsUp, Ticket, Trophy, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "@/hooks/player";
@@ -146,7 +148,7 @@ function SwipeDiscovery({ tracks }: { tracks: Track[] }) {
             style={{ transform: `translateX(${Math.max(-100, Math.min(100, offset))}px) rotate(${Math.max(-8, Math.min(8, offset / 12))}deg)`, touchAction: "pan-y" }}
             className="mx-auto w-40 cursor-grab select-none transition-transform active:cursor-grabbing md:w-44"
           >
-            <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-xl" rounded="rounded-2xl" />
+            <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-xl" rounded="rounded-2xl" size={640} />
             <p className="mt-2 text-center text-[11px] font-bold text-white/50">{index + 1} / {batch.length}</p>
           </div>
           <div className="min-w-0">
@@ -576,43 +578,43 @@ function ListeningTimeTravel() {
 
 interface PlaylistItem { item?: SpTrack | null; track?: SpTrack | null }
 
+/** Portada de playlist en 1200 px: mosaico de cuatro portadas grandes con el título. */
 async function makePlaylistCover(title: string, tracks: Track[]): Promise<Blob> {
+  const SIZE = 1200, HALF = SIZE / 2;
   const canvas = document.createElement("canvas");
-  canvas.width = 900;
-  canvas.height = 900;
+  canvas.width = SIZE;
+  canvas.height = SIZE;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No se pudo crear la portada.");
   const picks = uniqueTracks(tracks).slice(0, 4);
-  const images = await Promise.all(picks.map((track) => new Promise<HTMLImageElement | null>((resolve) => {
-    if (!track.image) return resolve(null);
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = track.image;
-  })));
+  const [images, font] = await Promise.all([Promise.all(picks.map((track) => loadCover(track.image))), cardFont()]);
   const palette = ["#166534", "#7e22ce", "#0e7490", "#be123c"];
   for (let index = 0; index < 4; index++) {
-    const x = (index % 2) * 450;
-    const y = Math.floor(index / 2) * 450;
-    const image = images[index];
-    if (image) ctx.drawImage(image, x, y, 450, 450);
-    else {
-      const tile = ctx.createLinearGradient(x, y, x + 450, y + 450);
+    const x = (index % 2) * HALF;
+    const y = Math.floor(index / 2) * HALF;
+    const image = images[index] ?? images.find(Boolean) ?? null;
+    if (image) {
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, HALF, HALF);
+    } else {
+      const tile = ctx.createLinearGradient(x, y, x + HALF, y + HALF);
       tile.addColorStop(0, palette[index]); tile.addColorStop(1, "#10151d");
-      ctx.fillStyle = tile; ctx.fillRect(x, y, 450, 450);
-      ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.font = "900 100px system-ui, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(picks[index]?.title.slice(0, 1).toLocaleUpperCase("es-CO") || "♪", x + 225, y + 250);
+      ctx.fillStyle = tile; ctx.fillRect(x, y, HALF, HALF);
+      ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.font = `900 140px ${font}`; ctx.textAlign = "center";
+      ctx.fillText(picks[index]?.title.slice(0, 1).toLocaleUpperCase("es-CO") || "♪", x + HALF / 2, y + HALF / 2 + 50);
       ctx.textAlign = "left";
     }
   }
-  const shade = ctx.createLinearGradient(0, 430, 0, 900);
-  shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.86)");
-  ctx.fillStyle = shade; ctx.fillRect(0, 0, 900, 900);
-  ctx.fillStyle = "#86efac"; ctx.font = "800 23px system-ui, sans-serif"; ctx.fillText("ONDA  ·  PLAYLIST", 48, 748);
-  ctx.fillStyle = "#fff"; ctx.font = "900 48px system-ui, sans-serif"; ctx.fillText(title, 46, 812, 810);
-  ctx.fillStyle = "rgba(255,255,255,.62)"; ctx.font = "600 20px system-ui, sans-serif"; ctx.fillText(`${uniqueTracks(tracks).length} canciones · Hecha en ONDA`, 48, 854);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("No pudimos exportar el PNG.")), "image/png"));
+  const veil = ctx.createLinearGradient(0, SIZE * 0.45, 0, SIZE);
+  veil.addColorStop(0, "rgba(0,0,0,0)"); veil.addColorStop(1, "rgba(0,0,0,.88)");
+  ctx.fillStyle = veil; ctx.fillRect(0, 0, SIZE, SIZE);
+  drawBrand(ctx, font, 64, SIZE - 250, "left", 0.8);
+  ctx.fillStyle = "#fff";
+  ctx.font = `900 76px ${font}`;
+  ctx.fillText(wrapText(title, SIZE - 128, (text) => ctx.measureText(text).width, 1)[0] ?? title, 62, SIZE - 140);
+  ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.font = `600 30px ${font}`;
+  ctx.fillText(`${uniqueTracks(tracks).length} canciones · Hecha en ONDA`, 64, SIZE - 80);
+  return canvasToPng(canvas);
 }
 
 function PlaylistDoctor({ spotifyPlaylists, localPlaylists }: { spotifyPlaylists: SpPlaylist[]; localPlaylists: CustomPlaylist[] }) {
@@ -696,13 +698,8 @@ function PlaylistDoctor({ spotifyPlaylists, localPlaylists }: { spotifyPlaylists
     try {
       const title = coverTitle.trim() || loadedName || "Mi playlist ONDA";
       const blob = await makePlaylistCover(title, unique);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `onda-portada-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "playlist"}.png`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-      setCoverStatus("Portada descargada en PNG. Puedes usarla o compartirla donde quieras.");
+      const result = await savePngImage(blob, { fileName: `onda-portada-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "playlist"}.png`, title: `Portada · ${title}` });
+      setCoverStatus(result === "saved" ? "Portada guardada en tu galería (Imágenes › ONDA)." : result === "downloaded" ? "Portada descargada en PNG. Puedes usarla o compartirla donde quieras." : result === "shared" ? "Portada lista para compartir." : "");
     } catch (reason) {
       setCoverStatus((reason as Error).message || "No pudimos crear la portada.");
     } finally {

@@ -20,11 +20,11 @@ export default function MixLiveBadge({ from, to }: { from: Track; to: Track }) {
         </span>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <Cover src={from.image} alt="" className="aspect-square w-full shadow-lg" rounded="rounded-lg" />
+            <Cover src={from.image} alt="" className="aspect-square w-full shadow-lg" rounded="rounded-lg" size={640} />
             <p className="mt-2 truncate text-center text-xs font-bold text-white/70">{from.title}</p>
           </div>
           <div className="min-w-0 flex-1 animate-[mix-slide-in_.7s_cubic-bezier(0.22,0.68,0.36,1)_both]">
-            <Cover src={to.image} alt="" className="aspect-square w-full shadow-lg" rounded="rounded-lg" />
+            <Cover src={to.image} alt="" className="aspect-square w-full shadow-lg" rounded="rounded-lg" size={640} />
             <p className="mt-2 truncate text-center text-xs font-black text-white">{to.title}</p>
           </div>
         </div>

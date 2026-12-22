@@ -128,6 +128,8 @@ export interface OndaPlugin {
   share(options: { title?: string; text: string; url?: string }): Promise<void>;
   /** Comparte una imagen PNG (base64 sin prefijo data:) con el selector de Android. */
   shareImage(options: { base64: string; text?: string; title?: string }): Promise<void>;
+  /** Guarda un PNG en la galería (Imágenes/ONDA). unsupported en Android 9 o anterior. */
+  saveImage(options: { base64: string; fileName: string }): Promise<{ saved: boolean; unsupported?: boolean }>;
   setPlaybackParameters(options: { speed: number; pitchSemitones: number }): Promise<void>;
   /** Gain temporal del reproductor, no persistido como volumen del usuario. */
   setTransientGain(options: { gain: number }): Promise<void>;

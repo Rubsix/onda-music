@@ -155,7 +155,7 @@ export default function ExploreView({ navigate }: { navigate: (v: View) => void 
               <img src={track.image} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
             )}
             <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/80" />
-            <Cover src={track.image} alt={track.title} className={`relative z-[1] aspect-square w-[min(78vw,420px)] shadow-2xl transition-transform duration-500 ${i === active ? "scale-100" : "scale-90 opacity-70"}`} rounded="rounded-xl" />
+            <Cover size={640} src={track.image} alt={track.title} className={`relative z-[1] aspect-square w-[min(78vw,420px)] shadow-2xl transition-transform duration-500 ${i === active ? "scale-100" : "scale-90 opacity-70"}`} rounded="rounded-xl" />
             <div className="relative z-[1] w-full max-w-md">
               <p className="truncate text-2xl font-black">{track.title}</p>
               <p className="truncate text-base text-white/80">{artistLine(track)}</p>

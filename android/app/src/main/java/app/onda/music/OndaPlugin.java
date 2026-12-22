@@ -220,6 +220,46 @@ public final class OndaPlugin extends Plugin {
             } catch (Exception error) { call.reject("No se pudo compartir la imagen."); }
         });
     }
+    /**
+     * Guarda una imagen PNG en la galería (Imágenes/ONDA) con MediaStore. No pide permisos:
+     * en Android 9 o anterior responde unsupported y la interfaz abre el menú de compartir.
+     */
+    @PluginMethod public void saveImage(PluginCall call) {
+        String base64 = call.getString("base64", "");
+        String rawName = call.getString("fileName", "onda.png");
+        if (base64 == null || base64.isEmpty() || base64.length() > 12_000_000) { call.reject("Imagen inválida."); return; }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { JSObject out = new JSObject(); out.put("saved", false); out.put("unsupported", true); call.resolve(out); return; }
+        String clean = (rawName == null ? "onda" : rawName).replaceAll("[^A-Za-z0-9._-]+", "-").replaceAll("^-+|-+$", "");
+        if (clean.isEmpty()) clean = "onda";
+        final String fileName = clean.toLowerCase(java.util.Locale.ROOT).endsWith(".png") ? clean : clean + ".png";
+        io.execute(() -> {
+            android.content.ContentResolver resolver = getContext().getContentResolver();
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName);
+            values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/ONDA");
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = null;
+            try {
+                byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new java.io.IOException("Sin destino");
+                try (java.io.OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) throw new java.io.IOException("Sin destino");
+                    out.write(bytes);
+                }
+                values.clear();
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                resolver.update(uri, values, null, null);
+                JSObject out = new JSObject();
+                out.put("saved", true);
+                call.resolve(out);
+            } catch (Exception error) {
+                if (uri != null) { try { resolver.delete(uri, null, null); } catch (Exception ignored) { } }
+                call.reject("No se pudo guardar la imagen.");
+            }
+        });
+    }
     @PluginMethod public void setQueue(PluginCall call) {
         service(call, current -> {
             current.setQueue(call.getArray("tracks", new JSArray()), call.getInt("index", 0), call.getLong("positionMs", 0L), call.getBoolean("play", true), call.getString("backend", ""), call.getString("contextId"));

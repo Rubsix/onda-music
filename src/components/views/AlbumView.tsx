@@ -367,7 +367,7 @@ function AlbumImmersiveExperience({
               transition={{ type: "spring", stiffness: 95, damping: 17, delay: 0.16 }}
               className="absolute left-[4%] top-1/2 z-10 aspect-square w-[66%] -translate-y-1/2 overflow-hidden rounded-[3px] border border-white/20 bg-black shadow-[0_24px_70px_rgba(0,0,0,.65)]"
             >
-              <Cover src={image} alt={`Portada de ${title}`} className="h-full w-full" rounded="rounded-[3px]" />
+              <Cover src={image} alt={`Portada de ${title}`} className="h-full w-full" rounded="rounded-[3px]" size={640} />
               <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/30" />
               <span aria-hidden="true" className="pointer-events-none absolute inset-2 border border-white/10" />
             </motion.div>
