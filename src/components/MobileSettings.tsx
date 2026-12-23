@@ -49,8 +49,8 @@ export default function MobileSettings({ required = false, onClose, onSaved }: {
       setError(failure instanceof Error ? failure.message : "No pudimos conectar. Comprueba la URL, la conexión a internet y que el servidor ONDA esté disponible.");
     } finally { setBusy(false); }
   };
-  return <div className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/90 px-4 py-8 backdrop-blur-xl">
-    <form onSubmit={(event) => { void save(event); }} className="w-full max-w-md rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl">
+  return <div className="fixed inset-0 z-[110] flex items-start justify-center overflow-y-auto bg-black/90 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] backdrop-blur-xl">
+    <form onSubmit={(event) => { void save(event); }} className="my-auto w-full max-w-md rounded-3xl border border-white/10 bg-panel p-6 shadow-2xl">
       <div className="mb-5 flex items-start gap-3">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-green/15 text-green"><Server className="h-6 w-6" /></span>
         <div className="flex-1"><p className="text-xs font-extrabold uppercase tracking-widest text-green">ONDA · Android</p><h1 className="mt-1 text-xl font-extrabold">{required ? "Conecta tu servidor" : "Ajustes del servidor"}</h1></div>

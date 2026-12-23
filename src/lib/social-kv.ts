@@ -26,6 +26,17 @@ export interface SocialKv {
   hgetall(key: string): Promise<Record<string, string>>;
 }
 
+/** HGETALL llega como objeto o, sin deserialización automática, como lista plana [campo, valor, …]. */
+export function hashFromRedis(raw: unknown): Record<string, string> {
+  if (Array.isArray(raw)) {
+    const out: Record<string, string> = {};
+    for (let i = 0; i + 1 < raw.length; i += 2) out[String(raw[i])] = String(raw[i + 1]);
+    return out;
+  }
+  if (raw && typeof raw === "object") return Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, String(value)]));
+  return {};
+}
+
 /* --------------------------------- memoria --------------------------------- */
 
 type Entry = { value: string | Set<string> | string[] | Map<string, string>; expiresAt: number };
@@ -105,7 +116,7 @@ function createRedisKv(redis: Redis): SocialKv {
       return (await pipe.exec()) as string[][];
     }),
     hset: (key, field, value) => guard(async () => { await redis.hset(key, { [field]: value }); }),
-    hgetall: (key) => guard(async () => ((await redis.hgetall<Record<string, string>>(key)) ?? {})),
+    hgetall: (key) => guard(async () => hashFromRedis(await redis.hgetall(key))),
   };
 }
 

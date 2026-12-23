@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   BarChart3,
@@ -90,10 +91,14 @@ export function AccountDrawer({ me, navigate, onSwitchAccount, onStartTutorial }
   const isOpen = useSyncExternalStore(subscribe, () => open, () => false);
   const close = () => setDrawerOpen(false);
   useAndroidBack(isOpen, () => { close(); return true; }, 90);
-  return (
+  if (typeof document === "undefined") return null;
+  // En <body>: dentro de la barra superior, su desenfoque de fondo (al bajar, o en
+  // Biblioteca) encerraba el panel en la barra y solo se veía un recuadro negro.
+  return createPortal(
     <AnimatePresence>
       {isOpen && <DrawerBody me={me} navigate={navigate} onSwitchAccount={onSwitchAccount} onStartTutorial={onStartTutorial} onClose={close} />}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

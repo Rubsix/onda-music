@@ -130,3 +130,12 @@ describe("chat entre amigos: utilidades", () => {
     expect(cleanChatText("x".repeat(900))).toHaveLength(500);
   });
 });
+
+describe("lectura de Redis", () => {
+  it("entiende HGETALL como lista plana o como objeto", async () => {
+    const { hashFromRedis } = await import("@/lib/social-kv");
+    expect(hashFromRedis(["amigo1", "1700", "amigo2", "1800"])).toEqual({ amigo1: "1700", amigo2: "1800" });
+    expect(hashFromRedis({ amigo1: 1700 })).toEqual({ amigo1: "1700" });
+    expect(hashFromRedis(null)).toEqual({});
+  });
+});

@@ -13,6 +13,14 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Cuatro fallos del panel de la cuenta y del chat (fotos del usuario)
+
+- **El panel no se abría al bajar en una pestaña, ni en Biblioteca:** el panel vivía dentro de la barra superior. Al desplazarse (y siempre en Biblioteca, porque muestra título) la barra aplica `backdrop-blur`, que crea un bloque contenedor para lo `fixed`: el panel quedaba encerrado en la barra y solo se veía un recuadro negro. Ahora se pinta con `createPortal` en `<body>`.
+- **Aviso de mensajes nuevos cuando el último era mío:** con `automaticDeserialization: false`, `@upstash/redis` devuelve HGETALL como lista plana `[campo, valor, …]`. El servidor leía las marcas de «leído» como vacías, contaba todo como no leído y nunca mostraba «Visto». Lo corrige `hashFromRedis` en `social-kv.ts`, también desplegado en spotv3 (solo ese archivo y su prueba: es el servidor del chat).
+- **Ajustes del servidor cortados por arriba:** el contenedor centraba (`items-center`) una ventana más alta que la pantalla. Ahora la ventana empieza arriba, respeta la barra de estado y se desplaza.
+
+**Comprobado:** prueba de `hashFromRedis`. En Chromium, con la página desplazada, el panel ocupa toda la pantalla (para probarlo se activó un momento el canal `web` en local y luego se quitó). Lint, tipos y `vitest` completo en verde (1392 pruebas). En spotv3: prueba del chat y despliegue de Vercel correctos.
+
 ## 2026-12-23 · Panel de la cuenta y arrastrar el reproductor (video «diseño»)
 
 **Hecho:** adaptación del video `diseño.mp4` que el usuario dejó en su carpeta del PC.
