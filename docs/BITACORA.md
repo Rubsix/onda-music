@@ -25,7 +25,9 @@ Formato de una entrada:
 
 **Comprobado:** `tests/social.test.ts` recorre todo el flujo por la ruta (agregar, aceptar, conversar, Jam, canción, leídos, eliminar, claves falsas, origen y límite). Lint sin errores, tipos limpios y `vitest` completo en verde (1386 pruebas). En Chromium, dos navegadores separados se agregaron y conversaron con la API local.
 
-**Sin comprobar:** el servidor de producción. La ruta nueva solo existe en los teléfonos cuando se copia a spotv3, y eso necesita el visto bueno del usuario. No hay notificaciones push: los mensajes se ven al abrir la app.
+**Desplegado:** con el visto bueno del usuario, la ruta y sus tres archivos se copiaron a spotv3 (`master`, commit «Servidor del chat entre amigos»). Allí pasaron las 1206 pruebas, `next build` y el despliegue de Vercel.
+
+**Sin comprobar:** el chat contra el servidor real (el proxy de esta sesión bloquea spotv3.vercel.app) y en un teléfono. No hay notificaciones push: los mensajes se ven al abrir la app.
 
 ## 2026-12-22 · Edición de audio: revisión, fallos corregidos y efectos nuevos
 
