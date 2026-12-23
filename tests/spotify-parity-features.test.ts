@@ -23,8 +23,10 @@ beforeEach(() => localStorage.clear());
 describe("Jam en segundo plano", () => {
   it("el invitado nativo no corrige mientras carga y espera entre saltos", () => {
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
-    expect(service).toContain("JamSync.shouldCorrectPosition(");
-    expect(read("android/app/src/main/java/app/onda/music/JamSync.java")).toContain("if (!ready) return false;");
+    expect(service).toContain("JamSync.plan(");
+    const sync = read("android/app/src/main/java/app/onda/music/JamSync.java");
+    expect(sync).toContain("if (!ready) return false;");
+    expect(sync).toContain("if (!ready || paused) return 1;");
     expect(service).toContain('if (jamGuestCode != null && contextId != null && contextId.startsWith("jam:")) return;');
   });
   it("al volver al frente se espera el estado real antes de sincronizar", () => {

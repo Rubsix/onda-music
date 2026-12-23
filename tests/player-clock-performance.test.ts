@@ -53,7 +53,7 @@ describe("Reloj del reproductor sin re-renders globales", () => {
   it("Jam y atajos leen la posición exacta al instante (getPositionMs)", () => {
     const jam = read("src/components/Jam.tsx");
     expect(jam).toContain("positionMs: Math.round(p.getPositionMs())");
-    expect(jam).toContain("shouldHardSyncJamPosition(p.getPositionMs()");
+    expect(jam).toContain("planJamCorrection(p.getPositionMs()");
     expect(jam).toContain("positionMs: Math.round(player.getPositionMs())");
     const shortcuts = read("src/components/KeyboardShortcuts.tsx");
     expect(shortcuts).toContain("p.getPositionMs() + 5_000");

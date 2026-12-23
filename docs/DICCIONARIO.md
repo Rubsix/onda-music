@@ -162,7 +162,14 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `speakLiviSpanish(…)` | `src/components/DjLivi.tsx` | Habla con la mejor voz disponible y baja la música. |
 | `createJamSession` / `joinJam` / `heartbeatJam` | `jam-store.ts` | Crean un Jam, entran y publican el estado del anfitrión. |
 | `mutateStoredJam(…)` | `jam-persistence.ts` | Cambia un Jam guardado dentro de una transacción. |
-| `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición. |
+| `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición (más de 1 s de diferencia, con pausa entre saltos). |
+| `planJamCorrection(…)` | `jam-playback-sync.ts` | Qué hace el invitado con la diferencia: nada (≤ 60 ms), acelerar o frenar hasta un 4 % (`nudge`) o saltar (`seek`). Su gemelo nativo es `JamSync.plan`. |
+| `createJamClock()` | `jam-playback-sync.ts` | Diferencia entre el reloj del teléfono y el del servidor (`serverTime` de cada respuesta del Jam); usa la muestra con el viaje más corto. Nativo: `JamSync.Clock`. |
+| `jamTargetPositionMs(…)` | `jam-playback-sync.ts` | Posición del anfitrión ahora: `positionMs` + tiempo desde `positionAt` (hora del servidor) + ajuste manual del invitado. Nativo: `JamSync.targetPosition`. |
+| `loadJamLatency` / `saveJamLatency` | `jam-playback-sync.ts` | Ajuste de retraso del invitado (±500 ms, pasos de 50), guardado en el teléfono. |
+| `PlayerApi.setSyncRate(rate)` | `player-context.ts` | Velocidad de ajuste del Jam (0.96 a 1.04), aparte de la velocidad del usuario. Web: solo el motor de audio directo. Android: `Onda.setJamTuning({ nudge })`. |
+| `Onda.setJamTuning({ nudge?, latencyMs? })` | `native.ts` / `OndaPlugin.java` | Pasa al servicio nativo la velocidad de ajuste y el retraso manual del invitado. |
+| `cleanPositionAt(raw, now)` | `jam-store.ts` | Acepta la hora en que el anfitrión midió su posición solo si es creíble (de 5 s antes a ahora). |
 | `createMail` / `openMail` / `revokeMail` | `mail-store.ts` | Crean, abren y anulan una dedicatoria. |
 | `registerProfile` / `authenticate` | `social-store.ts` | Crean el perfil del chat (código de amigo y clave) y comprueban la clave en cada petición. |
 | `addFriendByCode` / `respondToRequest` / `removeFriend` | `social-store.ts` | Solicitudes de amistad; si los dos se agregan, quedan como amigos directamente. |

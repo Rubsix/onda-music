@@ -13,6 +13,28 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Menos retraso en el Jam
+
+El usuario pidió mejorar el retraso del Jam. Las causas, leyendo el código:
+
+- el invitado proyectaba la posición con su propio reloj y la hora del servidor (`beatAt`), y los relojes de los teléfonos difieren;
+- la posición del anfitrión se medía al enviarla, pero el servidor la fechaba al recibirla (no se descontaba el viaje por la red);
+- se toleraban 1,5 s de diferencia;
+- la única corrección era un salto, con 4 a 6 s de espera entre saltos.
+
+Cambios:
+
+- **Reloj:** cada respuesta del Jam (`create`, `heartbeat`, `join`, `touch`) lleva `serverTime`. Cada teléfono estima su diferencia con el servidor con `createJamClock` (web) o `JamSync.Clock` (Java), usando la muestra con el viaje más corto de las últimas ocho.
+- **Momento de la posición:** el anfitrión envía `positionAt`, la hora del servidor estimada cuando midió la posición, solo si ya conoce el reloj. El servidor lo acepta si cae entre 5 s antes y ahora (`cleanPositionAt`), y los invitados lo reciben en el estado.
+- **Corrección sin saltos:** hasta 60 ms no se toca nada. Hasta 1 s, la canción se acelera o frena en proporción, como mucho un 4 % y sin cambiar el tono: `planJamCorrection` / `JamSync.plan`, `PlayerApi.setSyncRate` y `Onda.setJamTuning({ nudge })`. En Android se multiplica en `deckSpeed()`; en la web solo afecta al motor de audio directo, porque el de YouTube no admite velocidades finas. Más de 1 s sigue saltando, con la misma pausa entre saltos; entretanto se acerca al 4 %. La velocidad vuelve a 1 al pausar, al cambiar de canción y al salir del Jam.
+- **Ajuste de retraso manual:** de −500 a +500 ms en la pantalla del invitado («Ajuste de retraso»), para auriculares Bluetooth. Se guarda en el teléfono y llega también al servicio nativo.
+- Tras cargar una canción nueva, la posición se recalcula a los 700 ms; antes se usaba la de 700 ms atrás.
+- «Sincronizado» ahora significa menos de 250 ms de diferencia.
+
+**spotv3:** se desplegó solo el servidor del Jam (`jam-store.ts`, la ruta `api/jam` como parche sobre la versión de spotv3 y su prueba). Vercel lo desplegó correctamente. Es compatible en los dos sentidos: las apps antiguas ignoran los campos nuevos, y si una app nueva habla con un servidor sin `serverTime`, usa la hora local como antes.
+
+**Comprobado:** pruebas nuevas de reloj, posición, ajuste manual y corrección (TS); `JamSyncTest` (Java, compilado y ejecutado aquí con JUnit); prueba de `cleanPositionAt`. Lint, tipos y `vitest` completo en verde (1400 pruebas). Se actualizaron tres pruebas que leen el código y esperaban el umbral de 1,5 s o `shouldHardSyncJamPosition` en `Jam.tsx`. El resto del servicio Java se compila en CI. **Sin comprobar:** cuánto mejora en dos teléfonos reales.
+
 ## 2026-12-23 · Cuatro fallos del panel de la cuenta y del chat (fotos del usuario)
 
 - **El panel no se abría al bajar en una pestaña, ni en Biblioteca:** el panel vivía dentro de la barra superior. Al desplazarse (y siempre en Biblioteca, porque muestra título) la barra aplica `backdrop-blur`, que crea un bloque contenedor para lo `fixed`: el panel quedaba encerrado en la barra y solo se veía un recuadro negro. Ahora se pinta con `createPortal` en `<body>`.

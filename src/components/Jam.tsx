@@ -11,9 +11,17 @@ import { apiFetch, getBackendUrl } from "@/lib/backend";
 import {
   JAM_BACKGROUND_SYNC_INTERVAL_MS,
   JAM_VISIBLE_SYNC_INTERVAL_MS,
-  JAM_POSITION_DRIFT_THRESHOLD_MS,
-  shouldHardSyncJamPosition,
+  JAM_LATENCY_MAX_MS,
+  JAM_LATENCY_MIN_MS,
+  JAM_LATENCY_STEP_MS,
+  JAM_SYNCED_MS,
+  clampJamLatency,
+  createJamClock,
   isJamResumeSettling,
+  jamTargetPositionMs,
+  loadJamLatency,
+  planJamCorrection,
+  saveJamLatency,
 } from "@/lib/jam-playback-sync";
 import { ensureUnrestrictedBackground } from "@/lib/download-background";
 
@@ -182,13 +190,21 @@ function getJamStorage(): Storage | null {
   catch { return null; }
 }
 
+/** Reloj del servidor, estimado con cada respuesta del Jam (sirve a anfitrión e invitado). */
+const jamClock = createJamClock();
+/** Hora del servidor a la que corresponde una posición medida ahora (si ya se conoce el reloj). */
+const jamPositionAt = () => (jamClock.ready() ? jamClock.now() : undefined);
+
 async function jamPost<T>(payload: Record<string, unknown>): Promise<T> {
+  const sentAt = Date.now();
   const res = await apiFetch("/api/jam", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const data = await res.json() as T & { error?: string };
+  const receivedAt = Date.now();
+  const data = await res.json() as T & { error?: string; serverTime?: number };
+  jamClock.add(sentAt, receivedAt, data.serverTime);
   if (!res.ok && data.error) throw new Error(data.error);
   return data;
 }
@@ -253,6 +269,16 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
   const [readMessageId, setReadMessageId] = useState<string | null>(null);
   const knownGuestsRef = useRef<Set<string> | null>(null);
   const [guestView, setGuestView] = useState<{ title: string; artist: string; positionMs: number } | null>(null);
+  // Ajuste manual del invitado (auriculares Bluetooth, altavoces lentos…).
+  const [latencyMs, setLatencyMs] = useState(() => loadJamLatency(getJamStorage()));
+  const latencyRef = useRef(latencyMs);
+  const changeLatency = useCallback((next: number) => {
+    const value = clampJamLatency(next);
+    latencyRef.current = value;
+    setLatencyMs(value);
+    saveJamLatency(getJamStorage(), value);
+    if (isAndroid()) void Onda.setJamTuning({ latencyMs: value }).catch(() => undefined);
+  }, []);
   const [hostOffline, setHostOffline] = useState(false);
   const [jamConnectivity, setJamConnectivity] = useState<"connected" | "offline" | "reconnecting">("connected");
   const [guestSyncStatus, setGuestSyncStatus] = useState<"syncing" | "synced" | "offline" | "reconnecting">("syncing");
@@ -344,7 +370,8 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
     const options = { code: nativeJamCode, backend: getBackendUrl() };
     const start = nativeJamRole === "host"
       ? Onda.startJamHost({ ...options, hostToken: nativeJamToken })
-      : Onda.startJamGuest({ ...options, guestToken: nativeJamToken, name: myName });
+      : Onda.startJamGuest({ ...options, guestToken: nativeJamToken, name: myName })
+        .then(() => Onda.setJamTuning({ latencyMs: latencyRef.current, nudge: 1 }));
     void start.catch(() => {
       if (active) playerRef.current.flash("No se pudo activar la conexión Jam en segundo plano. Mantén ONDA abierta.");
     });
@@ -526,6 +553,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           hostToken: jam.token,
           track: p.current,
           positionMs: Math.round(p.getPositionMs()),
+          positionAt: jamPositionAt(),
           paused: p.paused,
           queue: p.queue.slice(Math.max(0, p.queueIndex - 10), Math.max(0, p.queueIndex - 10) + 60),
           queueIndex: Math.min(10, p.queueIndex),
@@ -602,6 +630,13 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       const interval = !online ? 5_000 : document.hidden ? JAM_BACKGROUND_SYNC_INTERVAL_MS : JAM_VISIBLE_SYNC_INTERVAL_MS;
       timer = window.setTimeout(() => void poll(), interval);
     };
+    let syncRate = 1;
+    const setRate = (p: ReturnType<typeof usePlayer>, rate: number) => {
+      if (Math.abs(rate - syncRate) < 0.0005) return;
+      syncRate = rate;
+      p.setSyncRate(rate);
+    };
+    /** Salta si la diferencia es grande; si es pequeña, acelera o frena un poco. */
     const correctPosition = (
       p: ReturnType<typeof usePlayer>,
       targetMs: number,
@@ -612,11 +647,14 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         lastHardSeekAt = 0;
       }
       const now = Date.now();
-      if (shouldHardSyncJamPosition(p.getPositionMs(), targetMs, p.buffering, lastHardSeekAt, now)) {
+      const plan = planJamCorrection(p.getPositionMs(), targetMs, p.buffering, p.paused, lastHardSeekAt, now);
+      if (plan.kind === "seek") {
+        setRate(p, 1);
         p.seek(Math.max(0, targetMs));
         lastHardSeekAt = now;
         return true;
       }
+      setRate(p, plan.rate);
       return false;
     };
     let resumedAt = 0;
@@ -646,6 +684,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           state?: {
             hostName: string;
             beatAt: number;
+            positionAt?: number;
             guestCount: number;
             hostOnline?: boolean;
             track: Track | null;
@@ -732,8 +771,9 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         // Al volver de segundo plano el servicio nativo ya venía sincronizando; esperar
         // a que llegue su estado real evita reiniciar la canción que ya suena.
         if (isJamResumeSettling(resumedAt, Date.now())) return;
-        const elapsed = Math.max(0, Date.now() - (s.beatAt ?? Date.now()));
-        const serverPos = (s.positionMs ?? 0) + (s.paused ? 0 : elapsed);
+        // Posición del anfitrión ahora mismo, con la hora del servidor y el ajuste manual.
+        const targetNow = () => jamTargetPositionMs(s, jamClock.now(), latencyRef.current, st.durationMs);
+        const serverPos = targetNow();
         setGuestView({ title: st.title, artist: st.artists[0]?.name ?? "", positionMs: serverPos });
         const same = sameJamTrack(p.current, st);
         const hostQueue = s.queue ?? [];
@@ -745,14 +785,17 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           else p.play([st], 0, `jam:${jam.code}`);
           // Un único inicio por pista; espera al decoder y luego alinea posición y pausa.
           const targetKey = st.key;
+          setRate(p, 1);
           window.setTimeout(() => {
             if (stop) return;
             const now = playerRef.current;
             if (!sameJamTrack(now.current, st)) return;
-            correctPosition(now, serverPos, targetKey);
+            // Se recalcula: el anfitrión siguió avanzando mientras cargaba la pista.
+            const target = targetNow();
+            correctPosition(now, target, targetKey);
             if (now.paused !== desiredPaused) now.setPlaybackPaused(desiredPaused);
-            const drift = Math.abs(now.getPositionMs() - serverPos);
-            setGuestSyncStatus(now.buffering || drift > JAM_POSITION_DRIFT_THRESHOLD_MS ? "syncing" : "synced");
+            const drift = Math.abs(now.getPositionMs() - target);
+            setGuestSyncStatus(now.buffering || drift > JAM_SYNCED_MS ? "syncing" : "synced");
           }, 700);
         } else {
           const hostQueueIndex = hostQueue.length > 0
@@ -765,13 +808,13 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           const seekIssued = correctPosition(p, serverPos, st.key);
           if (p.paused !== desiredPaused) p.setPlaybackPaused(desiredPaused);
           const drift = Math.abs(p.getPositionMs() - serverPos);
-          setGuestSyncStatus(p.buffering || drift > JAM_POSITION_DRIFT_THRESHOLD_MS ? "syncing" : "synced");
+          setGuestSyncStatus(p.buffering || drift > JAM_SYNCED_MS ? "syncing" : "synced");
           if (seekIssued) {
             window.setTimeout(() => {
               if (stop || !sameJamTrack(playerRef.current.current, st)) return;
               const current = playerRef.current;
-              const currentDrift = Math.abs(current.getPositionMs() - serverPos);
-              setGuestSyncStatus(current.buffering || currentDrift > JAM_POSITION_DRIFT_THRESHOLD_MS ? "syncing" : "synced");
+              const currentDrift = Math.abs(current.getPositionMs() - targetNow());
+              setGuestSyncStatus(current.buffering || currentDrift > JAM_SYNCED_MS ? "syncing" : "synced");
             }, 700);
           }
         }
@@ -810,6 +853,8 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", resume);
       if (appStateHandle) void appStateHandle.remove();
+      // Al salir del Jam (o al reiniciar el sondeo) la canción vuelve a su velocidad.
+      setRate(playerRef.current, 1);
     };
   }, [jam, jamReconnectRequest, ingestReactions, myName, online, setJam]);
 
@@ -822,6 +867,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         name: myName,
         track: player.current,
         positionMs: Math.round(player.getPositionMs()),
+        positionAt: jamPositionAt(),
         paused: player.paused,
         queue: player.queue.slice(Math.max(0, player.queueIndex - 10), Math.max(0, player.queueIndex - 10) + 60),
         queueIndex: Math.min(10, player.queueIndex),
@@ -1404,6 +1450,21 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
                           ? "Sin internet. Conservamos el Jam y reintentaremos al volver la conexión."
                           : "Reconectando con el Jam…"}
                   </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-white">Ajuste de retraso</p>
+                      <p className="text-[11px] leading-snug text-sub">Si oyes la música tarde (por ejemplo, con auriculares Bluetooth), adelántala.</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button type="button" aria-label="Atrasar 50 ms" disabled={latencyMs <= JAM_LATENCY_MIN_MS} onClick={() => changeLatency(latencyMs - JAM_LATENCY_STEP_MS)} className="tap relative grid h-8 w-8 place-items-center rounded-full bg-white/10 text-base font-black text-white disabled:opacity-40">−</button>
+                      <button type="button" aria-label="Quitar el ajuste de retraso" onClick={() => changeLatency(0)} className="min-w-[4.5rem] rounded-full px-2 py-1 text-center text-xs font-extrabold tabular-nums text-cyan-200">
+                        {latencyMs === 0 ? "0 ms" : `${latencyMs > 0 ? "+" : "−"}${Math.abs(latencyMs)} ms`}
+                      </button>
+                      <button type="button" aria-label="Adelantar 50 ms" disabled={latencyMs >= JAM_LATENCY_MAX_MS} onClick={() => changeLatency(latencyMs + JAM_LATENCY_STEP_MS)} className="tap relative grid h-8 w-8 place-items-center rounded-full bg-white/10 text-base font-black text-white disabled:opacity-40">+</button>
+                    </div>
+                  </div>
                 </div>
                 {(jamConnectivity !== "connected" || hostOffline) && (
                   <div role="status" className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-100">

@@ -324,6 +324,16 @@ public final class OndaPlugin extends Plugin {
             call.resolve();
         });
     }
+    /** Jam del invitado: velocidad de ajuste (nudge, 0.96 a 1.04) y retraso manual (latencyMs). */
+    @PluginMethod public void setJamTuning(PluginCall call) {
+        service(call, current -> {
+            Double nudge = call.getDouble("nudge");
+            if (nudge != null) current.setJamNudge(nudge);
+            Integer latency = call.getInt("latencyMs");
+            if (latency != null) current.setJamLatency(latency);
+            call.resolve();
+        });
+    }
     @PluginMethod public void stopJamGuest(PluginCall call) {
         service(call, current -> {
             current.stopJamGuest(call.getString("code", ""), call.getString("guestToken", ""));

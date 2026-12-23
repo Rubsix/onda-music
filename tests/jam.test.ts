@@ -200,3 +200,13 @@ describe("Jam", () => {
     expect(command[6]).toBe("new");
   });
 });
+
+describe("hora de la posición del anfitrión", () => {
+  it("acepta la hora estimada por el anfitrión solo si es creíble", async () => {
+    const { cleanPositionAt } = await import("@/lib/jam-store");
+    expect(cleanPositionAt(9_800, 10_000)).toBe(9_800);
+    expect(cleanPositionAt(undefined, 10_000)).toBe(10_000);
+    expect(cleanPositionAt(1_000, 10_000)).toBe(5_000);
+    expect(cleanPositionAt(20_000, 10_000)).toBe(10_000);
+  });
+});

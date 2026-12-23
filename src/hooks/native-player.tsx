@@ -649,6 +649,10 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
         pitchSemitones: Math.max(-12, Math.min(12, pitchSemitones)),
       }));
     },
+    setSyncRate: (rate) => {
+      const nudge = Number.isFinite(rate) ? Math.max(0.96, Math.min(1.04, rate)) : 1;
+      void Onda.setJamTuning({ nudge }).catch(() => undefined);
+    },
     setAutoplay: (enabled) => {
       setAutoplay(enabled);
       localStorage.setItem("onda.autoplay", enabled ? "1" : "0");

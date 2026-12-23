@@ -1498,6 +1498,8 @@ public final class OndaPlaybackService extends MediaLibraryService {
         jamGuestToken = null;
         jamGuestBackend = null;
         jamGuestName = null;
+        setJamNudge(1.0);
+        jamClock.reset();
         scheduleJamHeartbeat();
     }
     JSONObject jamHeartbeatPayload(String code, String token) throws JSONException {
@@ -1518,6 +1520,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
                 .put("hostToken", token)
                 .put("track", track == null ? JSONObject.NULL : track)
                 .put("positionMs", positionMs)
+                .put("positionAt", jamClock.ready() ? System.currentTimeMillis() + jamClock.offset() : 0)
                 .put("paused", paused)
                 .put("queue", currentQueue)
                 .put("queueIndex", Math.min(10, currentIndex));
@@ -1533,7 +1536,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         jamHeartbeatInFlight = true;
         try {
             jamExecutor.execute(() -> {
-                int status = postJamHeartbeat(backend, payload);
+                int status = postJamHeartbeat(backend, payload, jamClock);
                 handler.post(() -> {
                     jamHeartbeatInFlight = false;
                     if (status == 404) clearJamHost(code, token);
@@ -1557,7 +1560,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         jamHeartbeatInFlight = true;
         try {
             jamExecutor.execute(() -> {
-                JSONObject response = postJamGuestTouch(backend, payload);
+                JSONObject response = postJamGuestTouch(backend, payload, jamClock);
                 handler.post(() -> {
                     jamHeartbeatInFlight = false;
                     if (!isCurrentJamGuest(code, token) || jamHostUiVisible || response == null) return;
@@ -1595,7 +1598,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
         jamHeartbeatInFlight = true;
         try {
             jamExecutor.execute(() -> {
-                JSONObject response = postJamGuestTouch(backend, payload);
+                JSONObject response = postJamGuestTouch(backend, payload, jamClock);
                 handler.post(() -> {
                     jamHeartbeatInFlight = false;
                     if (!expectedCode.equals(jamGuestCode) || !backend.equals(jamGuestBackend) || jamHostUiVisible) return;
@@ -1619,7 +1622,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
             jamHeartbeatInFlight = false;
         }
     }
-    private static JSONObject postJamGuestTouch(String backend, String payload) {
+    private static JSONObject postJamGuestTouch(String backend, String payload, JamSync.Clock clock) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(backend + "/api/jam").openConnection();
@@ -1635,11 +1638,16 @@ public final class OndaPlaybackService extends MediaLibraryService {
             connection.setRequestProperty("X-Onda-Native", "1");
             connection.setRequestProperty("Origin", "https://onda.local");
             byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            long sentAt = System.currentTimeMillis();
             try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
             int status = connection.getResponseCode();
+            long receivedAt = System.currentTimeMillis();
             InputStream response = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             String responseText = readJamResponse(response);
-            return responseText.isEmpty() ? null : new JSONObject(responseText);
+            if (responseText.isEmpty()) return null;
+            JSONObject body = new JSONObject(responseText);
+            clock.add(sentAt, receivedAt, body.optLong("serverTime", 0));
+            return body;
         } catch (Exception ignored) {
             return null;
         } finally {
@@ -1667,14 +1675,15 @@ public final class OndaPlaybackService extends MediaLibraryService {
             else tracks.put(index, new JSONObject(track.toString()));
         }
         boolean paused = state.optBoolean("paused", true);
-        long beatAt = state.optLong("beatAt", System.currentTimeMillis());
-        long position = Math.max(0, state.optLong("positionMs", 0)) + (paused ? 0 : Math.max(0, System.currentTimeMillis() - beatAt));
+        long serverNow = System.currentTimeMillis() + jamClock.offset();
+        long positionAt = state.optLong("positionAt", state.optLong("beatAt", serverNow));
         long duration = track.optLong("durationMs", 0);
-        if (duration > 0) position = Math.min(position, Math.max(0, duration - 250));
+        long position = JamSync.targetPosition(state.optLong("positionMs", 0), positionAt, paused, serverNow, jamLatencyMs, duration);
         MediaItem current = player.getCurrentMediaItem();
         long now = SystemClock.elapsedRealtime();
         if (current == null || !trackKey.equals(current.mediaId)) {
             // Compensa lo que tarda en cargar: arrancar ya adelantado evita un salto después.
+            setJamNudge(1.0);
             setQueue(tracks, index, position + (paused ? 0 : JAM_LOAD_LEAD_MS), !paused, backend, "jam:" + code);
             jamSeekTrackKey = trackKey;
             jamLastSeekAt = now;
@@ -1692,10 +1701,14 @@ public final class OndaPlaybackService extends MediaLibraryService {
         }
         if (!queueMatches || player.getCurrentMediaItemIndex() != index) updateQueue(tracks, index, "jam:" + code);
         if (!trackKey.equals(jamSeekTrackKey)) { jamSeekTrackKey = trackKey; jamLastSeekAt = 0; }
-        if (JamSync.shouldCorrectPosition(player.getCurrentPosition(), position, player.getPlaybackState() == Player.STATE_READY, jamLastSeekAt, now)) {
-            // Mientras carga, la posición no avanza: corregir ahí causaba un bucle de recargas.
-            player.seekTo(position + (paused ? 0 : JAM_SEEK_LEAD_MS));
+        // Mientras carga, la posición no avanza: corregir ahí causaba un bucle de recargas.
+        double plan = JamSync.plan(player.getCurrentPosition(), position, player.getPlaybackState() == Player.STATE_READY, paused, jamLastSeekAt, now);
+        if (plan == JamSync.SEEK) {
+            setJamNudge(1.0);
+            player.seekTo(position + JAM_SEEK_LEAD_MS);
             jamLastSeekAt = now;
+        } else {
+            setJamNudge(plan);
         }
         if (paused) player.pause();
         else if (!player.getPlayWhenReady() || player.getPlaybackState() == Player.STATE_ENDED) player.play();
@@ -1704,7 +1717,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     private long jamLastSeekAt;
     private static final long JAM_LOAD_LEAD_MS = 600L, JAM_SEEK_LEAD_MS = 250L;
 
-    private static int postJamHeartbeat(String backend, String payload) {
+    private static int postJamHeartbeat(String backend, String payload, JamSync.Clock clock) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(backend + "/api/jam").openConnection();
@@ -1720,12 +1733,18 @@ public final class OndaPlaybackService extends MediaLibraryService {
             connection.setRequestProperty("X-Onda-Native", "1");
             connection.setRequestProperty("Origin", "https://onda.local");
             byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+            long sentAt = System.currentTimeMillis();
             try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
             int status = connection.getResponseCode();
+            long receivedAt = System.currentTimeMillis();
             InputStream response = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             String responseText = readJamResponse(response);
             if (status >= 200 && status < 300) {
-                try { return new JSONObject(responseText).optBoolean("ok") ? status : -1; }
+                try {
+                    JSONObject body = new JSONObject(responseText);
+                    clock.add(sentAt, receivedAt, body.optLong("serverTime", 0));
+                    return body.optBoolean("ok") ? status : -1;
+                }
                 catch (JSONException ignored) { return -1; }
             }
             if ((status == 404 || status == 410) && isJamSessionUnavailable(responseText)) return 404;
@@ -1986,7 +2005,19 @@ public final class OndaPlaybackService extends MediaLibraryService {
     }
 
     /** Velocidad real del deck principal: la global por la de la canción en el Mix. */
-    private double deckSpeed() { return playbackSpeed * currentSongSpeed; }
+    private double deckSpeed() { return playbackSpeed * currentSongSpeed * jamNudge; }
+
+    /* Jam: el invitado acelera o frena un poco (hasta un 4 %) para alcanzar al anfitrión sin saltos. */
+    private double jamNudge = 1.0;
+    private int jamLatencyMs;
+    private final JamSync.Clock jamClock = new JamSync.Clock();
+    void setJamNudge(double rate) {
+        double next = Double.isFinite(rate) ? Math.max(1 - JamSync.NUDGE_MAX, Math.min(1 + JamSync.NUDGE_MAX, rate)) : 1.0;
+        if (Math.abs(next - jamNudge) < 0.0005) return;
+        jamNudge = next;
+        if (player != null) player.setPlaybackParameters(tuningFor(playerContext, deckSpeed()));
+    }
+    void setJamLatency(int latencyMs) { jamLatencyMs = JamSync.clampLatency(latencyMs); }
 
     private JSONObject mixPlaylist(String playlistId) {
         // Sesiones de DJ Livi: con «Mezcla DJ» encendida se enlazan a tempo como un set.

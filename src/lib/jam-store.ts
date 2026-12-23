@@ -11,9 +11,11 @@ export interface JamReactionInfo { id: string; emoji: string; byName: string; at
 export interface JamMessageInfo { id: string; text: string; byName: string; at: number; host?: boolean }
 export interface JamSession extends JamSnapshot {
   code: string; hostToken: string; hostName: string; createdAt: number; beatAt: number; guests: Record<string, JamGuestInfo>;
+  /** Hora del servidor a la que corresponde positionMs (el anfitrión la mide al enviarla). */
+  positionAt?: number;
   requests: JamRequestInfo[]; reactions: JamReactionInfo[]; messages?: JamMessageInfo[];
 }
-export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[] }
+export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; positionAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[] }
 const HOST_TIMEOUT_MS = 60_000;
 const GUEST_TIMEOUT_MS = 30_000;
 const SESSION_MAX_AGE_MS = 6 * 3_600_000;
@@ -64,6 +66,7 @@ function publicState(session: JamSession, voterToken?: string): JamPublicState {
   return {
     hostName: session.hostName,
     beatAt: session.beatAt,
+    positionAt: session.positionAt ?? session.beatAt,
     guestCount: Object.keys(session.guests).length,
     hostOnline: isJamAlive(session),
     track: session.track,
@@ -96,6 +99,16 @@ function sanitizeSnapshot(input: Partial<JamSnapshot>): JamSnapshot {
   return { track: cleanTrack(input.track), positionMs: Math.max(0, Math.min(86_400_000, Math.floor(Number(input.positionMs) || 0))),
     paused: Boolean(input.paused), queue, queueIndex: Math.max(0, Math.min(Math.max(0, queue.length - 1), Math.floor(Number(input.queueIndex) || 0))) };
 }
+/**
+ * Momento (hora del servidor) en que el anfitrión midió su posición. Lo estima el
+ * anfitrión con su reloj ya ajustado al del servidor; así se descuenta el viaje por la
+ * red. Si falta o no es creíble, se usa la hora de llegada.
+ */
+export function cleanPositionAt(raw: unknown, now: number): number {
+  const at = Math.floor(Number(raw));
+  if (!Number.isFinite(at) || at <= 0) return now;
+  return Math.max(now - 5_000, Math.min(now, at));
+}
 function decode(raw: string | null): JamSession | null {
   try {
     const session = raw ? JSON.parse(raw) as JamSession : null;
@@ -115,7 +128,7 @@ async function mutate<T>(code: string, operation: (session: JamSession | null) =
       ttl: session ? Math.ceil((SESSION_MAX_AGE_MS - (Date.now() - session.createdAt)) / 1000) : 1 };
   });
 }
-export async function createJamSession(hostName: string, snapshot: Partial<JamSnapshot>): Promise<JamSession> {
+export async function createJamSession(hostName: string, snapshot: Partial<JamSnapshot>, positionAt?: number): Promise<JamSession> {
   const now = Date.now();
   for (let attempt = 0; attempt < 10; attempt++) {
     const session: JamSession = {
@@ -125,6 +138,7 @@ export async function createJamSession(hostName: string, snapshot: Partial<JamSn
       hostName: cleanName(hostName, "Anfitrión"),
       createdAt: now,
       beatAt: now,
+      positionAt: cleanPositionAt(positionAt, now),
       guests: {},
       requests: [],
       reactions: [],
@@ -140,6 +154,7 @@ export async function heartbeatJam(
   code: string,
   token: string,
   snapshot: Partial<JamSnapshot>,
+  positionAt?: number,
 ): Promise<{
   ok: boolean;
   reason?: string;
@@ -158,7 +173,8 @@ export async function heartbeatJam(
   }>(code, (session) => {
     if (!session) return { result: { ok: false, reason: "not_found" } };
     if (session.hostToken !== token) return { result: { ok: false, reason: "host_changed" } };
-    Object.assign(session, sanitizeSnapshot(snapshot), { beatAt: Date.now() });
+    const now = Date.now();
+    Object.assign(session, sanitizeSnapshot(snapshot), { beatAt: now, positionAt: cleanPositionAt(positionAt, now) });
     pruneGuests(session, session.beatAt);
     session.requests ??= [];
     session.reactions = (session.reactions ?? []).filter((reaction) => session.beatAt - reaction.at < REACTION_TTL_MS);

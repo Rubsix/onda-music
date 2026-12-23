@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
       emoji?: string;
       text?: string;
       positionMs?: number;
+      positionAt?: number;
       paused?: boolean;
       queue?: Parameters<typeof createJamSession>[1]["queue"];
       queueIndex?: number;
@@ -71,8 +72,8 @@ export async function POST(req: NextRequest) {
           paused: body.paused ?? true,
           queue: body.queue ?? [],
           queueIndex: body.queueIndex ?? 0,
-        });
-        return NextResponse.json({ ok: true, code: session.code, hostToken: session.hostToken });
+        }, body.positionAt);
+        return NextResponse.json({ ok: true, code: session.code, hostToken: session.hostToken, serverTime: Date.now() });
       }
       case "heartbeat": {
         if (!body.code || !body.hostToken) return NextResponse.json({ ok: false }, { status: 400 });
@@ -82,20 +83,21 @@ export async function POST(req: NextRequest) {
           paused: body.paused ?? true,
           queue: body.queue ?? [],
           queueIndex: body.queueIndex ?? 0,
-        });
-        return NextResponse.json(r, { status: r.ok ? 200 : 404 });
+        }, body.positionAt);
+        // serverTime: los teléfonos ajustan su reloj al del servidor para sincronizar.
+        return NextResponse.json({ ...r, serverTime: Date.now() }, { status: r.ok ? 200 : 404 });
       }
       case "join": {
         if (!body.code) return NextResponse.json({ ok: false, reason: "not_found" }, { status: 404 });
         const r = await joinJam(body.code, body.name ?? "");
-        return NextResponse.json(r, { status: r.ok ? 200 : 404 });
+        return NextResponse.json({ ...r, serverTime: Date.now() }, { status: r.ok ? 200 : 404 });
       }
       case "touch": {
         if (!body.code || !body.guestToken) {
           return NextResponse.json({ ok: false, reason: "unknown_guest" }, { status: 400 });
         }
         const r = await touchJam(body.code, body.guestToken);
-        return NextResponse.json(r, { status: r.ok ? 200 : 410 });
+        return NextResponse.json({ ...r, serverTime: Date.now() }, { status: r.ok ? 200 : 410 });
       }
       case "request": {
         if (!body.code || !body.guestToken) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });

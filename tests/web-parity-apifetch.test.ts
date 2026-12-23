@@ -157,13 +157,17 @@ describe("paridad web→app: nada de fetch relativo a /api en el shell compartid
     expect(jam).toContain("document.hidden ? JAM_BACKGROUND_SYNC_INTERVAL_MS : JAM_VISIBLE_SYNC_INTERVAL_MS");
     const sync = read("src/lib/jam-playback-sync.ts");
     expect(sync).toContain("JAM_VISIBLE_SYNC_INTERVAL_MS = 1_000");
-    expect(sync).toContain("JAM_POSITION_DRIFT_THRESHOLD_MS = 1_500");
+    // Por debajo de 1 s ya no se salta: se acelera o frena un poco (sin cortes).
+    expect(sync).toContain("JAM_POSITION_DRIFT_THRESHOLD_MS = 1_000");
+    expect(sync).toContain("JAM_NUDGE_DEADBAND_MS = 60");
     expect(jam.match(/if \(stop \|\| inFlight\) return;/g)?.length).toBeGreaterThanOrEqual(2);
     expect(jam).not.toContain("setInterval(beat,");
     expect(jam).not.toContain("setInterval(poll,");
     expect(jam).not.toContain("p.toggle()");
     expect(jam).toContain("p.setPlaybackPaused(desiredPaused)");
-    expect(jam).toContain("shouldHardSyncJamPosition");
+    // planJamCorrection decide entre no tocar, ajustar la velocidad o saltar (con shouldHardSyncJamPosition).
+    expect(jam).toContain("planJamCorrection");
+    expect(sync).toContain("shouldHardSyncJamPosition(localPositionMs, targetPositionMs");
     const service = read("android/app/src/main/java/app/onda/music/OndaPlaybackService.java");
     expect(service).toContain("JAM_HEARTBEAT_INTERVAL_MS = 1_500L");
   });

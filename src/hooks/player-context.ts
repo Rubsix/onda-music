@@ -111,6 +111,11 @@ export interface PlayerApi {
   setCrossfade(seconds: number): void;
   /** Velocidad (0.5-2x) y tono independiente (-12 a +12 semitonos). */
   setPlaybackTuning(speed: number, pitchSemitones: number): void;
+  /**
+   * Jam: acelera o frena un poco (0.96 a 1.04) para alcanzar al anfitrión sin saltos.
+   * No cambia el tono ni la velocidad guardada; 1 lo quita.
+   */
+  setSyncRate(rate: number): void;
   startRadio(expectedContextId?: string): Promise<void>;
   retryCurrent(): Promise<void>;
   flash(msg: string): void;  /** Retoma la sesión recuperada solo en la web; en el shell Android no hace nada. */

@@ -679,6 +679,15 @@ function makeAudioShim(audio: HTMLAudioElement) {
       url = null;
       errored = false;
     },
+    /** Solo el motor de audio directo: el de YouTube no admite velocidades finas. */
+    setSyncRate(rate: number) {
+      try {
+        audio.preservesPitch = true;
+        audio.playbackRate = rate;
+      } catch {
+        /* noop */
+      }
+    },
     seekTo(sec: number) {
       try {
         audio.currentTime = Math.max(0, sec);
@@ -3333,6 +3342,10 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       pitchSemitones: 0,
       playbackSpeed: 1,
       setPlaybackTuning: () => {},
+      setSyncRate: (rate) => {
+        const safe = Number.isFinite(rate) ? Math.max(0.96, Math.min(1.04, rate)) : 1;
+        (activeRef.current === 0 ? ytRef.current : cfRef.current)?.setSyncRate?.(safe);
+      },
       notice,
       queue,
       queueIndex,
