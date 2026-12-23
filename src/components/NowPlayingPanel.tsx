@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanelDragDismiss } from "@/hooks/usePanelDragDismiss";
 import { blindPlaybackLabels, isBlindPlaybackContext } from "@/lib/playback-context";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
 import { AudioWaveform, BookmarkPlus, Check, ChevronDown, CircleHelp, Download, Gauge, GripVertical, Heart, Layers, ListMusic, Loader2, MoreVertical, Pause, Play, Radio, Repeat, Repeat1, Share2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
@@ -107,7 +108,6 @@ export default function NowPlayingPanel({
   const coverGestures = useSwipeGestures({
     onSwipeLeft: current ? () => p.next() : undefined,
     onSwipeRight: current ? () => p.previous() : undefined,
-    onSwipeDown: () => onClose(),
     onDoubleTap: current && canLike(current) ? () => {
       setHeartBurst((n) => n + 1);
       if (!likedOf(current)) void toggle(current);
@@ -196,6 +196,10 @@ export default function NowPlayingPanel({
      quedan la canción, el play y una línea de progreso. Se activa cuando el
      transporte sale por arriba del área con scroll. */
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Arrastrar el reproductor hacia abajo desde cualquier punto, siguiendo el dedo.
+  const panelRef = useRef<HTMLElement | null>(null);
+  const backdropRef = useRef<HTMLButtonElement | null>(null);
+  usePanelDragDismiss(panelRef, scrollRef, backdropRef, onClose);
   const transportRef = useRef<HTMLDivElement | null>(null);
   const [compact, setCompact] = useState(false);
   const hasCurrent = Boolean(current);
@@ -386,12 +390,13 @@ export default function NowPlayingPanel({
     <>
       {/* fondo: tocar fuera cierra (solo móvil; en xl es panel lateral) */}
       <button
+        ref={backdropRef}
         type="button"
         aria-label="Cerrar"
         onClick={onClose}
-        className="fixed inset-0 z-[50] cursor-default bg-black/60 xl:hidden"
+        className="fixed inset-0 z-[50] cursor-default bg-black/60 animate-[fade-in_.2s_ease-out] xl:hidden"
       />
-      <aside className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex text-white flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:rounded-lg xl:border-0 xl:shadow-none">
+      <aside ref={panelRef} className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex text-white flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] animate-[sheet-up_.3s_cubic-bezier(.2,.8,.2,1)] will-change-transform xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:animate-none xl:rounded-lg xl:border-0 xl:shadow-none">
       {animatedBackdrop && current?.image && (
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -717,6 +722,7 @@ export default function NowPlayingPanel({
               </span>
               <div
                 ref={seek.ref}
+                data-no-panel-drag
                 onPointerDown={current && durationMs > 0 ? seek.onPointerDown : undefined}
                 className="h-6 flex-1 cursor-pointer touch-none"
               >

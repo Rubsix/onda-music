@@ -185,8 +185,9 @@ export function shareToFriend(share: ChatShare): void {
   window.dispatchEvent(new CustomEvent<ChatShare>("onda:share-to-friend", { detail: share }));
 }
 
-export function openChat(): void {
-  window.dispatchEvent(new CustomEvent("onda:open-chat"));
+/** Abre el chat; con `friendId`, directamente en la conversación con ese amigo. */
+export function openChat(friendId?: string): void {
+  window.dispatchEvent(new CustomEvent<string | undefined>("onda:open-chat", { detail: friendId }));
 }
 
 /** Guarda el código de un enlace de invitación (?amigo=…) hasta que el chat lo use. */

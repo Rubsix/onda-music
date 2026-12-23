@@ -13,6 +13,19 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Panel de la cuenta y arrastrar el reproductor (video «diseño»)
+
+**Hecho:** adaptación del video `diseño.mp4` que el usuario dejó en su carpeta del PC.
+
+- **Barra superior del teléfono:** tu foto pasa a la izquierda y abre `AccountDrawer`, un panel lateral como el de Spotify. Contiene tu perfil musical; Estadísticas, Recientes, Tus avisos y Configuración; Jam, Modo fiesta, Mis dedicatorias y Laboratorio; una fila de amigos con «Invitar a amigos»; «Mensajes» con las últimas conversaciones y «Nuevo mensaje»; tutorial, ajustes del servidor, cambiar de cuenta y cerrar sesión. Se cierra tocando fuera, deslizando a la izquierda o con Atrás. Un punto verde en tu foto avisa de mensajes sin leer.
+- Arriba solo quedan los avisos: la actualización disponible y el Jam en vivo (`JamManager` recibe `idleButtonClassName`). Desde `md` hacia arriba (tableta y PC) la barra no cambia.
+- `openChat(friendId)` abre el chat directamente en la conversación con ese amigo.
+- **Gesto del reproductor:** `usePanelDragDismiss` permite arrastrar el reproductor abierto hacia abajo desde cualquier punto mientras la lista está arriba del todo. El panel sigue al dedo, el fondo se aclara, y al soltar se cierra (más de un 22 % de la altura, como mucho 160 px, o un gesto rápido) o vuelve a su sitio. No interviene en la barra de tiempo, los deslizadores ni los gestos laterales de la portada (cambiar de canción). Antes solo se cerraba deslizando la portada, de golpe. Ahora además entra deslizándose desde abajo.
+
+**Comprobado:** `src/hooks/usePanelDragDismiss.test.tsx` (seguir al dedo, cerrar, volver, no robar el gesto con la lista desplazada, en la barra de tiempo, hacia arriba o de lado). Lint sin errores, tipos limpios y `vitest` completo en verde (1390 pruebas). En Chromium, con la interfaz del APK y respuestas simuladas: barra con la foto, el panel con amigos y mensajes, cerrarlo deslizando, y abrir el chat de un amigo desde el panel.
+
+**Sin comprobar:** el arrastre del reproductor en un teléfono real (en el navegador no había canción sonando para abrirlo). La web (spotv3) no se tocó.
+
 ## 2026-12-23 · Chat entre amigos
 
 **Hecho:** chat dentro de ONDA, con un botón de burbuja en la barra superior que muestra cuántos mensajes y solicitudes están sin leer.

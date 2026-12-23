@@ -61,9 +61,10 @@ export function ChatHost({ defaultName }: { defaultName?: string | null }) {
   const isOpen = useSyncExternalStore(subscribeOpen, () => open, () => false);
   const [share, setShare] = useState<ChatShare | null>(null);
   const [pendingCode, setPendingCode] = useState("");
+  const [startWith, setStartWith] = useState<string | null>(null);
 
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = (event: Event) => { setStartWith((event as CustomEvent<string | undefined>).detail ?? null); setOpen(true); };
     const onShare = (event: Event) => { setShare((event as CustomEvent<ChatShare>).detail); setOpen(true); };
     const onAdd = (event: Event) => { takePendingFriend(); setPendingCode((event as CustomEvent<string>).detail); setOpen(true); };
     window.addEventListener("onda:open-chat", onOpen);
@@ -85,14 +86,14 @@ export function ChatHost({ defaultName }: { defaultName?: string | null }) {
     };
   }, []);
 
-  const close = useCallback(() => { setOpen(false); setShare(null); setPendingCode(""); }, []);
+  const close = useCallback(() => { setOpen(false); setShare(null); setPendingCode(""); setStartWith(null); }, []);
   if (!isOpen) return null;
-  return <ChatSheet defaultName={defaultName ?? ""} share={share} clearShare={() => setShare(null)} pendingCode={pendingCode} clearPendingCode={() => setPendingCode("")} onClose={close} />;
+  return <ChatSheet key={startWith ?? "lista"} startWith={startWith} defaultName={defaultName ?? ""} share={share} clearShare={() => setShare(null)} pendingCode={pendingCode} clearPendingCode={() => setPendingCode("")} onClose={close} />;
 }
 
 /* --------------------------------- utilidades --------------------------------- */
 
-function Avatar({ name, id, size = 40 }: { name: string; id: string; size?: number }) {
+export function Avatar({ name, id, size = 40 }: { name: string; id: string; size?: number }) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   const hue = hash % 360;
@@ -140,7 +141,8 @@ function useCurrentJam(): ChatShare | null {
 
 /* ----------------------------------- hoja ----------------------------------- */
 
-function ChatSheet({ defaultName, share, clearShare, pendingCode, clearPendingCode, onClose }: {
+function ChatSheet({ startWith, defaultName, share, clearShare, pendingCode, clearPendingCode, onClose }: {
+  startWith: string | null;
   defaultName: string;
   share: ChatShare | null;
   clearShare: () => void;
@@ -149,7 +151,7 @@ function ChatSheet({ defaultName, share, clearShare, pendingCode, clearPendingCo
   onClose: () => void;
 }) {
   const social = useSocial();
-  const [chatWith, setChatWith] = useState<string | null>(null);
+  const [chatWith, setChatWith] = useState<string | null>(startWith);
   const friend = social.inbox?.friends.find((item) => item.id === chatWith) ?? null;
 
   useAndroidBack(true, () => { if (chatWith) setChatWith(null); else onClose(); return true; }, 80);

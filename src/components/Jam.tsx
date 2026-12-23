@@ -199,7 +199,7 @@ async function jamPost<T>(payload: Record<string, unknown>): Promise<T> {
  * En Android el MediaSessionService mantiene anfitrión e invitados al suspender el WebView.
  * Se entra con código corto o con un enlace compartido de Jam.
  */
-export default function JamManager({ me }: { me: SpUser }) {
+export default function JamManager({ me, idleButtonClassName = "inline-flex" }: { me: SpUser; idleButtonClassName?: string }) {
   const player = usePlayer();
   // Enlace compartido `?jam=CODIGO`: abrir el diálogo de unirse directamente.
   const [initialJamCode] = useState(() => {
@@ -1065,7 +1065,7 @@ export default function JamManager({ me }: { me: SpUser }) {
             setModalOpen(true);
           }}
           title="Escuchar juntos en un Jam"
-          className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-extrabold text-fuchsia-200 transition-all hover:scale-105 hover:border-fuchsia-300"
+          className={`${idleButtonClassName} items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-3 py-1.5 text-xs font-extrabold text-fuchsia-200 transition-all hover:scale-105 hover:border-fuchsia-300`}
         >
           <Radio className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Jam</span>

@@ -168,6 +168,8 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `addFriendByCode` / `respondToRequest` / `removeFriend` | `social-store.ts` | Solicitudes de amistad; si los dos se agregan, quedan como amigos directamente. |
 | `sendMessage` / `readConversation` / `getInbox` | `social-store.ts` | Mensajes de texto, canción o Jam; lectura con `since` y lista con no leídos y «Visto». |
 | `getSocialKv()` | `social-kv.ts` | Redis (Upstash) del chat, o memoria en desarrollo y pruebas. |
+| `openAccountDrawer()` / `AccountDrawer` | `src/components/AccountDrawer.tsx` | Panel lateral de la cuenta en el teléfono: perfil, ajustes, Jam, fiesta, amigos y mensajes. |
+| `usePanelDragDismiss(panel, scroll, fondo, onClose)` | `src/hooks/usePanelDragDismiss.ts` | Arrastrar el reproductor hacia abajo siguiendo el dedo; `shouldDismissPanel` decide si se cierra. |
 | `useSocial()` / `shareToFriend(…)` | `social-client.ts` | Estado del chat en la app y evento para enviar una canción o un Jam a un amigo. |
 
 ## Interfaz

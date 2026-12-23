@@ -46,6 +46,7 @@ import { CardsSkeleton, Cover, PickerHost, TableSkeleton } from "@/components/ui
 import { DedicateHost } from "@/components/DedicateModal";
 import { MailHistoryButton, MailHistoryHost } from "@/components/MailHistoryModal";
 import { ChatButton, ChatHost } from "@/components/Chat";
+import { AccountDrawer, AccountDrawerButton } from "@/components/AccountDrawer";
 import { PartyModeButton, PartyModeHost } from "@/components/PartyMode";
 import { captureTasteTwinLink } from "@/components/TasteTwinPanel";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -879,16 +880,25 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
   }, []);
   const topTools = (
     <div data-tour="community-tools" className="ml-auto flex items-center gap-2">
+      {/* En el teléfono estos botones viven en el panel lateral (tu foto, a la izquierda);
+          arriba solo quedan los avisos: actualización disponible y Jam en vivo. */}
+      <span className="hidden md:contents">
       <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
         <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>
+      </span>
       <UpdateAvailableButton />
-      <PartyModeButton />
-      <ChatButton />
-      <MailHistoryButton />
-      <JamManager me={me} />
+      <span className="hidden md:contents">
+        <PartyModeButton />
+        <ChatButton />
+        <MailHistoryButton />
+      </span>
+      <JamManager me={me} idleButtonClassName="hidden md:inline-flex" />
       <CreditsHost navigate={navigate} />
-      <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
+      <span className="hidden md:contents">
+        <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
+      </span>
+      <AccountDrawer me={me} navigate={navigate} onSwitchAccount={onSwitchAccount} onStartTutorial={startGuidedTour} />
     </div>
   );
   const openWebSearch = () => {
@@ -975,7 +985,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
               <>
                 {!searchActive && (
                   <span className="flex items-center gap-3 md:hidden">
-                    <SpotifyLogo className="h-7 w-7 text-green" />
+                    <AccountDrawerButton me={me} />
                     <span className="text-[22px] font-extrabold tracking-tight">Buscar</span>
                   </span>
                 )}
@@ -1003,7 +1013,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                 {pageTitle.title}
               </p>
             ) : (
-              <SpotifyLogo className="h-7 w-7 text-green md:hidden" />
+              <span className="md:hidden"><AccountDrawerButton me={me} /></span>
             )}
             {topTools}
           </div>
