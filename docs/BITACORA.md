@@ -13,6 +13,20 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Chat entre amigos
+
+**Hecho:** chat dentro de ONDA, con un botón de burbuja en la barra superior que muestra cuántos mensajes y solicitudes están sin leer.
+
+- Perfil del chat: solo pide un nombre. El teléfono guarda una clave aleatoria y el servidor solo su huella SHA-256. No usa la sesión de Spotify.
+- Amigos: cada perfil tiene un código de 8 caracteres (`K7Q2-M9XA`). Se agrega a alguien escribiendo su código o con un enlace `https://spotv3.vercel.app/?amigo=CÓDIGO`, que abre la app en Android (`friendCodeFromAndroidUrl` en `mobile/main.tsx`). El otro acepta o rechaza. Si los dos se agregan, quedan como amigos directamente. Se puede eliminar a un amigo y cancelar una solicitud.
+- Conversación: texto, la canción que suena (con «Escuchar» y «A la cola») y la invitación al Jam (con «Unirme al Jam», que usa `onda:join-jam`). Muestra «Visto». Se consulta cada 3 s con la conversación abierta y cada 20 s la lista, solo con la app a la vista.
+- Para enviar a un amigo: «Enviar a un amigo» en el menú de cada canción y «Enviar a un amigo por el chat» en la hoja del Jam (`shareToFriend`).
+- Servidor: `POST /api/social` con `action`, control de origen y límites (240/min en general, 6 registros/h, 30 solicitudes/h, 40 mensajes/min). Los datos se guardan en el mismo Redis (Upstash) que el Jam (`social-kv.ts`): 300 mensajes por conversación, que caducan a los 120 días sin actividad.
+
+**Comprobado:** `tests/social.test.ts` recorre todo el flujo por la ruta (agregar, aceptar, conversar, Jam, canción, leídos, eliminar, claves falsas, origen y límite). Lint sin errores, tipos limpios y `vitest` completo en verde (1386 pruebas). En Chromium, dos navegadores separados se agregaron y conversaron con la API local.
+
+**Sin comprobar:** el servidor de producción. La ruta nueva solo existe en los teléfonos cuando se copia a spotv3, y eso necesita el visto bueno del usuario. No hay notificaciones push: los mensajes se ven al abrir la app.
+
 ## 2026-12-22 · Edición de audio: revisión, fallos corregidos y efectos nuevos
 
 **Fallos encontrados y corregidos:**

@@ -45,6 +45,7 @@ import { pickImage, toTrack, viewKey, type Paging, type SearchResults, type SpAr
 import { CardsSkeleton, Cover, PickerHost, TableSkeleton } from "@/components/ui";
 import { DedicateHost } from "@/components/DedicateModal";
 import { MailHistoryButton, MailHistoryHost } from "@/components/MailHistoryModal";
+import { ChatButton, ChatHost } from "@/components/Chat";
 import { PartyModeButton, PartyModeHost } from "@/components/PartyMode";
 import { captureTasteTwinLink } from "@/components/TasteTwinPanel";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -296,6 +297,7 @@ function Boot({ onSwitchAccount, startOffline }: { onSwitchAccount?: () => void;
         <PickerHost />
         <DedicateHost />
         <MailHistoryHost />
+        <ChatHost defaultName={me?.display_name} />
         <PartyModeHost />
         <Toaster />
         <KeyboardShortcuts />
@@ -882,6 +884,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       </button>
       <UpdateAvailableButton />
       <PartyModeButton />
+      <ChatButton />
       <MailHistoryButton />
       <JamManager me={me} />
       <CreditsHost navigate={navigate} />

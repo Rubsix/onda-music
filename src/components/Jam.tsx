@@ -4,6 +4,7 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { isAndroid, Onda } from "@/lib/native";
 import { App } from "@capacitor/app";
 import { Share } from "@capacitor/share";
+import { shareToFriend } from "@/lib/social-client";
 import { createPortal } from "react-dom";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
@@ -1314,6 +1315,13 @@ export default function JamManager({ me }: { me: SpUser }) {
                 >
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   {copied ? "¡Enlace copiado!" : "Copiar enlace de invitación"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setModalOpen(false); shareToFriend({ kind: "jam", jam: { code: jam.code, hostName: jam.hostName, title: null } }); }}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-green px-4 py-2.5 text-sm font-extrabold text-black transition-transform hover:scale-[1.02]"
+                >
+                  <Send className="h-4 w-4" /> Enviar a un amigo por el chat
                 </button>
                 <button
                   type="button"

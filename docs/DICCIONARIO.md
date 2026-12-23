@@ -164,6 +164,11 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `mutateStoredJam(…)` | `jam-persistence.ts` | Cambia un Jam guardado dentro de una transacción. |
 | `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición. |
 | `createMail` / `openMail` / `revokeMail` | `mail-store.ts` | Crean, abren y anulan una dedicatoria. |
+| `registerProfile` / `authenticate` | `social-store.ts` | Crean el perfil del chat (código de amigo y clave) y comprueban la clave en cada petición. |
+| `addFriendByCode` / `respondToRequest` / `removeFriend` | `social-store.ts` | Solicitudes de amistad; si los dos se agregan, quedan como amigos directamente. |
+| `sendMessage` / `readConversation` / `getInbox` | `social-store.ts` | Mensajes de texto, canción o Jam; lectura con `since` y lista con no leídos y «Visto». |
+| `getSocialKv()` | `social-kv.ts` | Redis (Upstash) del chat, o memoria en desarrollo y pruebas. |
+| `useSocial()` / `shareToFriend(…)` | `social-client.ts` | Estado del chat en la app y evento para enviar una canción o un Jam a un amigo. |
 
 ## Interfaz
 

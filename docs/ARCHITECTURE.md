@@ -95,7 +95,7 @@ Cada efecto es un `AudioProcessor` en Java: tono, 8D, reverberación, efectos cr
 | Spotify | `spotify/[...path]` |
 | Audio | `yt/resolve`, `yt/stream`, `yt/audio`, `yt/search`, `yt/radio` |
 | DJ Livi | `dj`, `dj/tts` |
-| Social | `jam`, `turn-playlist`, `wrapped-party`, `mail` y sus tres subrutas |
+| Social | `jam`, `social` (chat entre amigos), `turn-playlist`, `wrapped-party`, `mail` y sus tres subrutas |
 | Datos | `music-sync`, `lyrics`, `translate`, `recognize`, `wrapped/audio`, `lab/weather` |
 | App | `mobile/update`, `mobile/apk`, `health` |
 
@@ -115,6 +115,7 @@ Cada efecto es un `AudioProcessor` en Java: tono, 8D, reverberación, efectos cr
 | Buzón de canciones | Postgres: `song_mail`; sin base de datos, memoria |
 | Playlists por turnos | Postgres: `onda_turn_playlists` |
 | Jam | Redis (Upstash); sin Redis, memoria del proceso |
+| Chat entre amigos | Redis (Upstash), claves `onda:social:*`; en el teléfono, la clave del perfil en `localStorage` (`onda.social.v1`) |
 | Descargas Android | Archivos de la app e índice en SQLite |
 | Sin conexión en la web | Caché del service worker |
 
@@ -125,6 +126,7 @@ Las tres tablas en uso se crean con `CREATE TABLE IF NOT EXISTS` desde el códig
 - **DJ Livi:** `dj-nlu.ts` interpreta la petición con reglas, sin un modelo de lenguaje; la ruta `dj` arma la selección y `dj-tts.ts` la voz.
 - **Jam:** escucha en grupo. El anfitrión publica su estado y los invitados lo siguen; en Android continúa desde el servicio nativo.
 - **Buzón:** dedicatorias con código, fecha, pista y nota de voz.
+- **Chat:** amigos por código o enlace, mensajes, canciones e invitaciones al Jam. Perfil anónimo propio, sin la sesión de Spotify. Se consulta por intervalos, sin notificaciones push.
 - **Wrapped:** resúmenes anual y mensual calculados con el historial local.
 - **Mezclador:** transiciones por pareja de canciones, sincronizadas al pulso en Android.
 - **Laboratorio:** funciones de prueba, visibles en ONDA Test o en la web con `?lab=1`.

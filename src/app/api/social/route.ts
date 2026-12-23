@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { hasSameOrigin } from "@/lib/request-security";
+import { SocialStorageError } from "@/lib/social-kv";
+import {
+  SocialError,
+  addFriendByCode,
+  authenticate,
+  getInbox,
+  readConversation,
+  registerProfile,
+  removeFriend,
+  renameProfile,
+  respondToRequest,
+  sendMessage,
+} from "@/lib/social-store";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const noStore = { "Cache-Control": "no-store" };
+const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status, headers: noStore });
+
+/** Chat entre amigos: una sola ruta POST con `action`. La clave del perfil viaja en el cuerpo, nunca en la URL. */
+export async function POST(req: NextRequest) {
+  if (!hasSameOrigin(req)) return json({ ok: false, reason: "forbidden_origin" }, 403);
+  const general = await checkRateLimit(req, { name: "social-api", limit: 240, windowSeconds: 60 });
+  if (!general.allowed) return rateLimitResponse(general, { ok: false, reason: "rate_limited" });
+
+  let body: Record<string, unknown>;
+  try {
+    const raw = await req.text();
+    if (raw.length > 16 * 1024) return json({ ok: false, reason: "too_large" }, 413);
+    const parsed: unknown = JSON.parse(raw || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ ok: false, reason: "bad_body" }, 400);
+  }
+
+  const action = typeof body.action === "string" ? body.action : "";
+  try {
+    if (action === "register") {
+      const limit = await checkRateLimit(req, { name: "social-register", limit: 6, windowSeconds: 3600 });
+      if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
+      return json({ ok: true, ...(await registerProfile(body.name)) });
+    }
+
+    const me = await authenticate(body.id, body.token);
+    switch (action) {
+      case "inbox":
+        return json({ ok: true, inbox: await getInbox(me) });
+      case "rename":
+        return json({ ok: true, me: await renameProfile(me, body.name) });
+      case "add": {
+        const limit = await checkRateLimit(req, { name: "social-add", limit: 30, windowSeconds: 3600 });
+        if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
+        return json({ ok: true, ...(await addFriendByCode(me, body.code)) });
+      }
+      case "respond":
+        await respondToRequest(me, body.friendId, body.accept === true);
+        return json({ ok: true });
+      case "remove":
+        await removeFriend(me, body.friendId);
+        return json({ ok: true });
+      case "messages":
+        return json({ ok: true, ...(await readConversation(me, body.friendId, body.since)) });
+      case "send": {
+        const limit = await checkRateLimit(req, { name: "social-send", limit: 40, windowSeconds: 60 });
+        if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
+        return json({ ok: true, message: await sendMessage(me, body.friendId, body) });
+      }
+      default:
+        return json({ ok: false, reason: "bad_action" }, 400);
+    }
+  } catch (error) {
+    if (error instanceof SocialError) return json({ ok: false, reason: error.reason }, error.status);
+    if (error instanceof SocialStorageError) return json({ ok: false, reason: "storage_unavailable" }, 503);
+    return json({ ok: false, reason: "server_error" }, 500);
+  }
+}

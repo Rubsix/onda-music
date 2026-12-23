@@ -7,6 +7,7 @@ import MobileSettings from "@/components/MobileSettings";
 import MobileUpdatePrompt from "@/components/MobileUpdatePrompt";
 import { initializeBackend, getBackendUrl } from "@/lib/backend";
 import { jamCodeFromAndroidUrl } from "@/lib/jam-links";
+import { friendCodeFromAndroidUrl } from "@/lib/social-types";
 import { giftCodeFromAndroidUrl, partyCodeFromAndroidUrl, sharedTrackFromUrl } from "@/lib/public-web";
 import { initializeClientSession } from "@/lib/session-client";
 import { initializeConnectivity } from "@/lib/connectivity";
@@ -77,6 +78,12 @@ async function bootstrap() {
         try { sessionStorage.setItem("onda.pending.track", raw); } catch { /* noop */ }
         history.replaceState(null, "", "/");
         window.dispatchEvent(new CustomEvent("onda:open-track", { detail: raw }));
+        return;
+      }
+      const friendCode = friendCodeFromAndroidUrl(raw);
+      if (friendCode) {
+        try { sessionStorage.setItem("onda.pending.friend", friendCode); } catch { /* noop */ }
+        window.dispatchEvent(new CustomEvent("onda:add-friend", { detail: friendCode }));
         return;
       }
       const code = jamCodeFromAndroidUrl(raw);

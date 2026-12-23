@@ -32,6 +32,7 @@ import {
   Trash2,
   Users,
   Info,
+  MessageCircle,
 } from "lucide-react";
 import { usePlayer } from "@/hooks/player";
 import { canLike, useLikes } from "@/hooks/useLikes";
@@ -42,6 +43,7 @@ import { openDedicate } from "@/components/DedicateModal";
 import { isAndroid, Onda } from "@/lib/native";
 import { trackShareLink } from "@/lib/public-web";
 import { toast } from "@/lib/toast";
+import { chatTrackFrom, shareToFriend } from "@/lib/social-client";
 import { saveCoverImage, shareTrackCard } from "@/lib/share-card";
 import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline, useOfflineIndex, useOnline } from "@/lib/offline";
@@ -296,6 +298,16 @@ export default function TrackSheet({
           {(track.spotifyId || track.videoId) && (
             <button type="button" className={row} onClick={() => close(() => openDedicate(track))}>
               <Gift className={icon} /> Dedicar esta canción
+            </button>
+          )}
+
+          {(track.spotifyId || track.videoId) && (
+            <button
+              type="button"
+              className={row}
+              onClick={() => close(() => { const shared = chatTrackFrom(track); if (shared) shareToFriend({ kind: "track", track: shared }); })}
+            >
+              <MessageCircle className={icon} /> Enviar a un amigo
             </button>
           )}
 
