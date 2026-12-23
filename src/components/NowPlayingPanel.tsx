@@ -1,6 +1,6 @@
 "use client";
 
-import { usePanelDragDismiss } from "@/hooks/usePanelDragDismiss";
+import { PLAYER_DRAG_CHANNELS, usePanelDragDismiss } from "@/hooks/usePanelDragDismiss";
 import { blindPlaybackLabels, isBlindPlaybackContext } from "@/lib/playback-context";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
 import { AudioWaveform, BookmarkPlus, Check, ChevronDown, CircleHelp, Download, Gauge, GripVertical, Heart, Layers, ListMusic, Loader2, MoreVertical, Pause, Play, Radio, Repeat, Repeat1, Share2, SkipBack, SkipForward, SlidersHorizontal, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
@@ -20,7 +20,7 @@ import { useCreativeFx } from "@/lib/creative-fx";
 import { artistLine, type Track, type View } from "@/lib/types";
 import { Cover, EqBars, HeartBtn, SleepButton } from "@/components/ui";
 import MixLiveBadge from "@/components/mix/MixLiveBadge";
-import { OnlyOn } from "@/lib/channel";
+import { OnlyOn, isOn, useChannel } from "@/lib/channel";
 import TrackSheet from "@/components/TrackSheet";
 import { getLocalPlaylistById } from "@/hooks/useLocalPlaylists";
 import { EqualizerPanel } from "@/components/Equalizer";
@@ -105,9 +105,12 @@ export default function NowPlayingPanel({
   /* Gestos sobre la portada (Spotify): deslizar = otra canción, abajo = cerrar,
      doble toque = «Me gusta» con un corazón animado. */
   const [heartBurst, setHeartBurst] = useState(0);
+  // Solo ONDA Test por ahora (PLAYER_DRAG_CHANNELS); en el resto, la portada sigue cerrando al deslizar.
+  const dragToClose = isOn(useChannel(), PLAYER_DRAG_CHANNELS);
   const coverGestures = useSwipeGestures({
     onSwipeLeft: current ? () => p.next() : undefined,
     onSwipeRight: current ? () => p.previous() : undefined,
+    onSwipeDown: dragToClose ? undefined : () => onClose(),
     onDoubleTap: current && canLike(current) ? () => {
       setHeartBurst((n) => n + 1);
       if (!likedOf(current)) void toggle(current);
@@ -199,7 +202,7 @@ export default function NowPlayingPanel({
   // Arrastrar el reproductor hacia abajo desde cualquier punto, siguiendo el dedo.
   const panelRef = useRef<HTMLElement | null>(null);
   const backdropRef = useRef<HTMLButtonElement | null>(null);
-  usePanelDragDismiss(panelRef, scrollRef, backdropRef, onClose);
+  usePanelDragDismiss(panelRef, scrollRef, backdropRef, onClose, dragToClose);
   const transportRef = useRef<HTMLDivElement | null>(null);
   const [compact, setCompact] = useState(false);
   const hasCurrent = Boolean(current);
@@ -394,9 +397,9 @@ export default function NowPlayingPanel({
         type="button"
         aria-label="Cerrar"
         onClick={onClose}
-        className="fixed inset-0 z-[50] cursor-default bg-black/60 animate-[fade-in_.2s_ease-out] xl:hidden"
+        className={`fixed inset-0 z-[50] cursor-default bg-black/60 xl:hidden ${dragToClose ? "animate-[fade-in_.2s_ease-out]" : ""}`}
       />
-      <aside ref={panelRef} className="fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex text-white flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] animate-[sheet-up_.3s_cubic-bezier(.2,.8,.2,1)] will-change-transform xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:animate-none xl:rounded-lg xl:border-0 xl:shadow-none">
+      <aside ref={panelRef} className={`fixed inset-x-0 bottom-0 top-14 z-[55] isolate flex text-white flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-panel shadow-[0_-20px_60px_rgba(0,0,0,0.7)] ${dragToClose ? "animate-[sheet-up_.3s_cubic-bezier(.2,.8,.2,1)] will-change-transform" : ""} xl:relative xl:z-auto xl:w-[320px] xl:shrink-0 xl:animate-none xl:rounded-lg xl:border-0 xl:shadow-none`}>
       {animatedBackdrop && current?.image && (
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}

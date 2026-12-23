@@ -26,6 +26,8 @@ Formato de una entrada:
 
 **Sin comprobar:** el arrastre del reproductor en un teléfono real (en el navegador no había canción sonando para abrirlo). La web (spotv3) no se tocó.
 
+**Canales (decisión del usuario, 23-dic):** solo ONDA Test; si sale bien, también la app oficial; nunca la web. El panel y el arrastre se activan con `ACCOUNT_DRAWER_CHANNELS` (`AccountDrawer.tsx`) y `PLAYER_DRAG_CHANNELS` (`usePanelDragDismiss.ts`), las dos en `["android-test"]`. En la app oficial y en la web se ve la barra de siempre y la portada sigue cerrando el reproductor al deslizarla, aunque spotv3 incorpore `main`. Una prueba impide que esas listas incluyan `"web"`. Para la app oficial, añadir `"android"` a las dos.
+
 ## 2026-12-23 · Chat entre amigos
 
 **Hecho:** chat dentro de ONDA, con un botón de burbuja en la barra superior que muestra cuántos mensajes y solicitudes están sin leer.

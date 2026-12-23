@@ -95,3 +95,14 @@ describe("arrastrar el reproductor hacia abajo", () => {
     expect(canStartPanelDrag(document.createElement("input"))).toBe(false);
   });
 });
+
+describe("canales del panel de la cuenta y del arrastre", () => {
+  it("están en ONDA Test y nunca en la web", async () => {
+    const { PLAYER_DRAG_CHANNELS } = await import("@/hooks/usePanelDragDismiss");
+    const { ACCOUNT_DRAWER_CHANNELS } = await import("@/components/AccountDrawer");
+    for (const channels of [PLAYER_DRAG_CHANNELS, ACCOUNT_DRAWER_CHANNELS]) {
+      expect(channels).toContain("android-test");
+      expect(channels).not.toContain("web");
+    }
+  });
+});

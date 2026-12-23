@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
+import type { Channel } from "@/lib/channel";
+
+/** Canales con el arrastre del reproductor. Para la app oficial, añade "android" (nunca "web"). */
+export const PLAYER_DRAG_CHANNELS: readonly Channel[] = ["android-test"];
 
 /** Cuánto hay que bajar (o qué tan rápido) para que el panel se cierre al soltar. */
 export function shouldDismissPanel(dy: number, velocityPxPerMs: number, height: number): boolean {
@@ -27,10 +31,11 @@ export function usePanelDragDismiss(
   scrollRef: RefObject<HTMLElement | null>,
   backdropRef: RefObject<HTMLElement | null>,
   onClose: () => void,
+  enabled = true,
 ): void {
   useEffect(() => {
     const panel = panelRef.current;
-    if (!panel) return;
+    if (!panel || !enabled) return;
     if (window.matchMedia?.("(min-width: 1280px)")?.matches) return;
 
     let startX = 0, startY = 0, lastY = 0, lastT = 0, velocity = 0;
@@ -101,5 +106,5 @@ export function usePanelDragDismiss(
       panel.removeEventListener("touchend", onEnd);
       panel.removeEventListener("touchcancel", onEnd);
     };
-  }, [panelRef, scrollRef, backdropRef, onClose]);
+  }, [panelRef, scrollRef, backdropRef, onClose, enabled]);
 }

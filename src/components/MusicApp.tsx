@@ -46,7 +46,8 @@ import { CardsSkeleton, Cover, PickerHost, TableSkeleton } from "@/components/ui
 import { DedicateHost } from "@/components/DedicateModal";
 import { MailHistoryButton, MailHistoryHost } from "@/components/MailHistoryModal";
 import { ChatButton, ChatHost } from "@/components/Chat";
-import { AccountDrawer, AccountDrawerButton } from "@/components/AccountDrawer";
+import { ACCOUNT_DRAWER_CHANNELS, AccountDrawer, AccountDrawerButton } from "@/components/AccountDrawer";
+import { isOn, useChannel } from "@/lib/channel";
 import { PartyModeButton, PartyModeHost } from "@/components/PartyMode";
 import { captureTasteTwinLink } from "@/components/TasteTwinPanel";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -412,6 +413,9 @@ function initialStackFromUrl(): View[] {
 
 function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => void }) {
   const online = useOnline();
+  // Panel lateral de la cuenta en el teléfono: solo ONDA Test por ahora (ACCOUNT_DRAWER_CHANNELS).
+  const accountDrawer = isOn(useChannel(), ACCOUNT_DRAWER_CHANNELS);
+  const phoneHidden = accountDrawer ? "hidden md:contents" : "contents";
   const [stack, setStack] = useState<View[]>(initialStackFromUrl);
   const [index, setIndex] = useState(() => (initialStackFromUrl().length > 1 ? 1 : 0));
   const [showNp, setShowNp] = useState(false);
@@ -882,23 +886,23 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
     <div data-tour="community-tools" className="ml-auto flex items-center gap-2">
       {/* En el teléfono estos botones viven en el panel lateral (tu foto, a la izquierda);
           arriba solo quedan los avisos: actualización disponible y Jam en vivo. */}
-      <span className="hidden md:contents">
+      <span className={phoneHidden}>
       <button type="button" onClick={startGuidedTour} aria-label="Ayuda: abrir tutorial guiado" title="Abrir tutorial guiado" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/60 transition hover:border-green/40 hover:bg-green/10 hover:text-green-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
         <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
       </button>
       </span>
       <UpdateAvailableButton />
-      <span className="hidden md:contents">
+      <span className={phoneHidden}>
         <PartyModeButton />
         <ChatButton />
         <MailHistoryButton />
       </span>
-      <JamManager me={me} idleButtonClassName="hidden md:inline-flex" />
+      <JamManager me={me} idleButtonClassName={accountDrawer ? "hidden md:inline-flex" : "inline-flex"} />
       <CreditsHost navigate={navigate} />
-      <span className="hidden md:contents">
+      <span className={phoneHidden}>
         <UserMenu me={me} onSwitchAccount={onSwitchAccount} navigate={navigate} onStartTutorial={startGuidedTour} />
       </span>
-      <AccountDrawer me={me} navigate={navigate} onSwitchAccount={onSwitchAccount} onStartTutorial={startGuidedTour} />
+      {accountDrawer && <AccountDrawer me={me} navigate={navigate} onSwitchAccount={onSwitchAccount} onStartTutorial={startGuidedTour} />}
     </div>
   );
   const openWebSearch = () => {
@@ -985,7 +989,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
               <>
                 {!searchActive && (
                   <span className="flex items-center gap-3 md:hidden">
-                    <AccountDrawerButton me={me} />
+                    {accountDrawer ? <AccountDrawerButton me={me} /> : <SpotifyLogo className="h-7 w-7 text-green" />}
                     <span className="text-[22px] font-extrabold tracking-tight">Buscar</span>
                   </span>
                 )}
@@ -1013,7 +1017,9 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
                 {pageTitle.title}
               </p>
             ) : (
-              <span className="md:hidden"><AccountDrawerButton me={me} /></span>
+              accountDrawer
+                ? <span className="md:hidden"><AccountDrawerButton me={me} /></span>
+                : <SpotifyLogo className="h-7 w-7 text-green md:hidden" />
             )}
             {topTools}
           </div>

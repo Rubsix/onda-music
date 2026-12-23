@@ -31,6 +31,10 @@ import { clearClientSession } from "@/lib/session-client";
 import { openChat, unreadTotal, useSocial } from "@/lib/social-client";
 import { messagePreview } from "@/lib/social-types";
 import { pickImage, type SpUser, type View } from "@/lib/types";
+import type { Channel } from "@/lib/channel";
+
+/** Canales con el panel lateral de la cuenta. Para la app oficial, añade "android" (nunca "web"). */
+export const ACCOUNT_DRAWER_CHANNELS: readonly Channel[] = ["android-test"];
 
 /*
  * Panel lateral de la cuenta (como el de Spotify): sale desde la izquierda al
