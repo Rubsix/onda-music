@@ -14,6 +14,7 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 | D-08 | Si la web de PC se despliega desde una rama propia de spotv3 (por ejemplo `web`) que solo avance con un commit `[web]`. Sería un segundo freno, además de `OnlyOn`, para que nada de pruebas llegue al PC. Hoy spotv3 `master` incorpora todo `main`. |
 | D-10 | Decidir si se añaden notificaciones push de mensajes nuevos del chat (hoy se ven al abrir la app). El servidor ya está en spotv3 (23-dic). |
 | D-11 | Panel de la cuenta y arrastrar el reproductor (23-dic, solo ONDA Test). Si el usuario confirma que va bien, pasarlo a la app oficial: añadir `"android"` en `ACCOUNT_DRAWER_CHANNELS` y `PLAYER_DRAG_CHANNELS`. Nunca a la web. |
+| D-12 | Samsung S25: «todo se ve sobrepuesto». No se reprodujo en 320–384 px con letra al 110 %; solo se corrigió el campo de DJ Livi. Hace falta una captura del S25 (y saber si tiene «zoom de pantalla» o letra grande) para encontrar la pantalla exacta. |
 | D-09 | Mix nuevo (21-dic, solo ONDA Test). Incluye el editor de `MixEditor` (línea verde, hojas deslizables, capas dibujadas, rejilla y minimapas), los presets y efectos nuevos con reverberación, la velocidad por canción, las recomendaciones y la «Transición en directo» grande. Cuando el usuario lo pruebe, decidir si pasa a la app oficial: añadir `"android"` en `PlaylistMixPanel`, `TransitionEditor` y `NowPlayingPanel`. En el editor clásico se filtran a propósito los presets y volúmenes nuevos (`CLASSIC_PRESETS`, `CLASSIC_VOLUMES`). |
 
 ## Prioridad alta

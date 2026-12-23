@@ -31,7 +31,7 @@ import { useOfflineIndex } from "@/lib/offline";
 import { isOnline, useOnline } from "@/lib/connectivity";
 import { isAndroid } from "@/lib/native";
 import { initializeDownloads } from "@/lib/downloads";
-import { refreshWeeklyOfflinePlaylist } from "@/lib/offline-weekly";
+import { WEEKLY_OFFLINE_SETTINGS_EVENT, clearWeeklyOfflineRefresh, refreshWeeklyOfflinePlaylist } from "@/lib/offline-weekly";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { setAndroidShellBackHandler } from "@/hooks/useAndroidBack";
 import { getListeningHistory } from "@/lib/listening-history";
@@ -610,6 +610,17 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
     else window.setTimeout(preloadCommonViews, 2500);
   }, []);
   const [offlineConfirm, setOfflineConfirm] = useState<{ count: number; resolve: (ok: boolean) => void } | null>(null);
+  // «Guardar y actualizar» en Configuración vuelve a armar «Sin conexión» al momento.
+  const [offlineSettingsTick, setOfflineSettingsTick] = useState(0);
+  useEffect(() => {
+    const onSettings = (event: Event) => {
+      if (!(event as CustomEvent<{ refreshNow?: boolean }>).detail?.refreshNow) return;
+      clearWeeklyOfflineRefresh(accountScope);
+      setOfflineSettingsTick((tick) => tick + 1);
+    };
+    window.addEventListener(WEEKLY_OFFLINE_SETTINGS_EVENT, onSettings);
+    return () => window.removeEventListener(WEEKLY_OFFLINE_SETTINGS_EVENT, onSettings);
+  }, [accountScope]);
   useEffect(() => {
     // «Sin conexión» es del teléfono: en la web (PC) no se descargan 30 canciones al
     // abrir la página, porque ocupaba la conexión justo al navegar y reproducir.
@@ -624,15 +635,15 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
     }).then((result) => {
       if (!active) return;
       if (result.status === "updated") {
-        playerRef.current.flash("«Sin conexión» se actualizó con 30 canciones para esta semana.");
+        playerRef.current.flash(`«Sin conexión» se actualizó con ${result.tracks.length} canciones para esta semana.`);
       } else if (result.status === "insufficient") {
-        playerRef.current.flash(`Aún no pudimos reunir 30 canciones para «Sin conexión» (${result.available ?? 0} disponibles). Conservamos lo anterior.`);
+        playerRef.current.flash(`Aún no pudimos reunir suficientes canciones para «Sin conexión» (${result.available ?? 0} disponibles). Conservamos lo anterior.`);
       }
     }).catch(() => {
       if (active) playerRef.current.flash("No se pudo completar la actualización de «Sin conexión». Revisa la cola de descargas.");
     });
     return () => { active = false; };
-  }, [online, offlineRecommendationsReady, accountScope, dailySeedTracks, dailySeedArtists]);
+  }, [online, offlineRecommendationsReady, accountScope, dailySeedTracks, dailySeedArtists, offlineSettingsTick]);
   /* Sincroniza la navegacion con la URL (deep links) y el history del
      navegador: cada navigation es un pushState con el stack completo, y
      atras/adelante del browser restauran stack+index desde history.state. */

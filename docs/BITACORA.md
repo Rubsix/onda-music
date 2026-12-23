@@ -13,6 +13,32 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · «Sin conexión» a tu medida y revisión de pantallas estrechas (S25)
+
+**Playlist «Sin conexión»** (pedido del usuario y de otras personas):
+
+- En Configuración, el interruptor «Usar la playlist «Sin conexión»». Activado por defecto, como antes. Apagado, no se descarga nada nuevo y lo ya descargado se conserva.
+- Con la playlist activada aparecen dos barras:
+  - **Cantidad de canciones:** de 10 a 60, en pasos de 5. El tope cuida las peticiones a YouTube, porque cada canción es una descarga.
+  - **Qué escuchar:** de 0 a 100 % de canciones nuevas, en pasos de 10. A la izquierda «Lo que te gusta», a la derecha «Nuevas».
+- Al mover las barras aparece «Guardar y actualizar ahora». Guarda (`saveWeeklyOfflineSettings`) y la app vuelve a armar la playlist al momento (evento `onda:weekly-offline-settings` y `clearWeeklyOfflineRefresh`).
+- **Lo que te gusta:** tus favoritas y tu top (`seedTracks`) más los 50 «Me gusta» más recientes (`me/tracks`, una petición a Spotify). Se barajan cada semana.
+- **Lo nuevo:** recomendaciones (`fetchSmartRecommendations`) y éxitos de tus artistas, sin ninguna que ya esté entre lo que te gusta.
+- `mixWeeklyOfflineTracks` reparte las canciones según la barra y las intercala en proporción. Si un lado no alcanza, completa con el otro.
+- Cada canción lleva su insignia: «Te gusta» o «Nueva para ti».
+- Antes hacían falta exactamente 30 canciones. Ahora basta con el 80 % de lo pedido (`weeklyOfflineMinimum`); con menos, se conserva la semana anterior.
+
+**Samsung S25 «todo sobrepuesto»:** no se pudo reproducir sin el teléfono. Se revisó lo siguiente:
+
+- **Márgenes de las barras del sistema:** Capacitor 8 (`SystemBars`, `insetsHandling: "css"`) cubre los dos casos. Con WebView 140 o superior, `env()` devuelve los márgenes reales; con uno anterior, encoge la vista entera para que no quede debajo de las barras.
+- **Letra del sistema:** ya está limitada al 110 % (`MainActivity`).
+- **Pruebas en Chromium:** 320, 360 y 384 px, con la letra agrandada al 110 %, en Inicio, Buscar, Novedades, DJ Livi, Biblioteca, Offline y Configuración. Se buscaron desbordes, textos cortados y elementos que se pisan.
+- **Fallo encontrado en DJ Livi:** el campo para escribir quedaba en unos 70 px, porque el botón «Enviar» con texto ocupaba la fila. Por debajo de 420 px ahora solo se ve el icono (con `aria-label`) y el texto de ejemplo es más corto. El campo pasó a 144 px.
+- Lo de Buscar (emojis sobre las tarjetas) es parte del diseño.
+- **Falta:** una captura del S25 para dar con la pantalla exacta. Queda en D-12.
+
+**Comprobado:** 6 pruebas nuevas de la mezcla, los límites, «apagada» y la descarga mezclada. En Chromium, las barras guardan la configuración. Lint, tipos y `vitest` completo en verde (1406 pruebas). **Sin comprobar:** la descarga real en un teléfono.
+
 ## 2026-12-23 · Arrastres más fluidos
 
 El usuario notó trabada la animación de desplazamiento. Causas y cambios:

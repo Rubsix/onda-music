@@ -9,7 +9,15 @@ import { privateSessionEndsAt, setPrivateSession, usePrivateSession } from "@/li
 import { allowsExplicit, setAllowExplicit, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
 import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
 import { isAndroid } from "@/lib/native";
-import { getWeeklyOfflineAutoDownload, setWeeklyOfflineAutoDownload } from "@/lib/offline-weekly";
+import {
+  WEEKLY_OFFLINE_COUNT_STEP,
+  WEEKLY_OFFLINE_MAX_COUNT,
+  WEEKLY_OFFLINE_MIN_COUNT,
+  getWeeklyOfflineAutoDownload,
+  getWeeklyOfflineSettings,
+  saveWeeklyOfflineSettings,
+  setWeeklyOfflineAutoDownload,
+} from "@/lib/offline-weekly";
 import { setMotionPreference, useMotionPreference, type MotionPreference } from "@/lib/motion-preference";
 import { setYouTubeMode, useYouTubeMode } from "@/lib/youtube-mode";
 
@@ -24,6 +32,24 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
   const motionPreference = useMotionPreference();
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
   const [offlineAuto, setOfflineAuto] = useState(() => getWeeklyOfflineAutoDownload());
+  const [offlineSaved, setOfflineSaved] = useState(() => getWeeklyOfflineSettings());
+  const [offlineDraft, setOfflineDraft] = useState(offlineSaved);
+  const offlineChanged = offlineDraft.count !== offlineSaved.count || offlineDraft.newShare !== offlineSaved.newShare;
+  const toggleOfflinePlaylist = () => {
+    const next = saveWeeklyOfflineSettings({ enabled: !offlineSaved.enabled }, !offlineSaved.enabled);
+    setOfflineSaved(next);
+    setOfflineDraft(next);
+  };
+  const applyOfflineDraft = () => {
+    const next = saveWeeklyOfflineSettings({ count: offlineDraft.count, newShare: offlineDraft.newShare }, true);
+    setOfflineSaved(next);
+    setOfflineDraft(next);
+  };
+  const mixLabel = offlineDraft.newShare === 0
+    ? "Solo canciones que te gustan"
+    : offlineDraft.newShare === 100
+      ? "Solo canciones nuevas"
+      : `${100 - offlineDraft.newShare} % que te gustan · ${offlineDraft.newShare} % nuevas`;
   const controls = useListeningControls();
   const animatedBackdrop = useAnimatedBackdrop();
   const privateSession = usePrivateSession();
@@ -166,8 +192,75 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
       <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="offline-auto-heading">
         <h2 id="offline-auto-heading" className="text-lg font-bold">Playlist «Sin conexión»</h2>
         <p className="mt-1 text-sm leading-6 text-sub">
-          Cada semana ONDA elige 30 canciones para escuchar sin internet. Elige si se descargan solas o si prefieres confirmar antes cada descarga.
+          Cada semana ONDA elige canciones para escuchar sin internet: algunas que ya te gustan y otras nuevas para ti. Tú decides cuántas y en qué proporción.
         </p>
+        <button
+          type="button"
+          aria-pressed={offlineSaved.enabled}
+          onClick={toggleOfflinePlaylist}
+          className={`mt-4 flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+            offlineSaved.enabled ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+          }`}
+        >
+          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${offlineSaved.enabled ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+            {offlineSaved.enabled ? <Check className="h-4 w-4" strokeWidth={3} /> : <X className="h-4 w-4" />}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold">Usar la playlist «Sin conexión»</span>
+            <span className="block text-xs text-sub">{offlineSaved.enabled ? "Se renueva cada semana" : "No se descarga nada nuevo; lo ya descargado se conserva"}</span>
+          </span>
+          <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${offlineSaved.enabled ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+            {offlineSaved.enabled ? "Activada" : "Desactivada"}
+          </span>
+        </button>
+        {offlineSaved.enabled && (
+          <div className="mt-4 space-y-5 rounded-xl border border-white/10 bg-black/20 p-4">
+            <label className="block">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-bold">Cantidad de canciones</span>
+                <span className="text-sm font-extrabold tabular-nums text-green">{offlineDraft.count}</span>
+              </span>
+              <input
+                type="range"
+                min={WEEKLY_OFFLINE_MIN_COUNT}
+                max={WEEKLY_OFFLINE_MAX_COUNT}
+                step={WEEKLY_OFFLINE_COUNT_STEP}
+                value={offlineDraft.count}
+                onChange={(event) => setOfflineDraft((draft) => ({ ...draft, count: Number(event.target.value) }))}
+                aria-label="Cantidad de canciones de «Sin conexión»"
+                aria-valuetext={`${offlineDraft.count} canciones`}
+                className="onda-range mt-3 w-full"
+              />
+              <span className="mt-1 flex justify-between text-[11px] text-sub"><span>{WEEKLY_OFFLINE_MIN_COUNT}</span><span>{WEEKLY_OFFLINE_MAX_COUNT}</span></span>
+            </label>
+            <label className="block">
+              <span className="block text-sm font-bold">Qué escuchar</span>
+              <span className="mt-0.5 block text-xs font-bold text-green">{mixLabel}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={10}
+                value={offlineDraft.newShare}
+                onChange={(event) => setOfflineDraft((draft) => ({ ...draft, newShare: Number(event.target.value) }))}
+                aria-label="Proporción entre canciones que te gustan y canciones nuevas"
+                aria-valuetext={mixLabel}
+                className="onda-range mt-3 w-full"
+              />
+              <span className="mt-1 flex justify-between text-[11px] font-semibold text-sub"><span>Lo que te gusta</span><span>Nuevas</span></span>
+            </label>
+            {offlineChanged && (
+              <button
+                type="button"
+                onClick={applyOfflineDraft}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green text-sm font-extrabold text-black"
+              >
+                <DownloadCloud className="h-4 w-4" /> Guardar y actualizar ahora
+              </button>
+            )}
+          </div>
+        )}
+        {offlineSaved.enabled && (
         <button
           type="button"
           aria-pressed={offlineAuto}
@@ -187,6 +280,7 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
             {offlineAuto ? "Activado" : "Desactivado"}
           </span>
         </button>
+        )}
       </section>
 
       {isAndroid() && <AudioCacheSettings />}

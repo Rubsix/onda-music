@@ -2015,7 +2015,7 @@ export default function DjLiviView({
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe: «mi top 10», «crea una playlist de mis 100 más escuchadas y actualízala cada 10 días», «pausa»…"
+              placeholder="Escríbele a Livi: «mi top 10», «pausa»…"
               aria-label="Escríbele a Livi"
               className="h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-black/70 px-4 text-sm text-white outline-none focus:border-cyan-300"
             />
@@ -2026,10 +2026,12 @@ export default function DjLiviView({
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 text-sm font-extrabold text-black transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
+              aria-label="Enviar"
+              // En teléfonos estrechos (o con letra grande) solo el icono: el campo necesita el espacio.
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-3.5 text-sm font-extrabold text-black transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 min-[420px]:px-5"
             >
               <Send className="h-4 w-4" />
-              Enviar
+              <span className="hidden min-[420px]:inline">Enviar</span>
             </button>
           </form>
         </div>

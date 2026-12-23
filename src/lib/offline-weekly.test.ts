@@ -183,3 +183,62 @@ describe("weekly offline playlist", () => {
     expect(localStorage.getItem("onda.weeklyOffline.v1:listener")).toBe("987654");
   });
 });
+
+describe("cantidad y mezcla de «Sin conexión»", () => {
+  const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => makeTrack(`${prefix}${i}`));
+
+  it("respeta la proporción y las intercala", async () => {
+    const { mixWeeklyOfflineTracks } = await import("@/lib/offline-weekly");
+    const out = mixWeeklyOfflineTracks(many("gusta", 40), many("nueva", 40), 20, 30);
+    expect(out).toHaveLength(20);
+    expect(out.filter((t) => t.recommendBadge === "Nueva para ti")).toHaveLength(6);
+    expect(out.filter((t) => t.recommendBadge === "Te gusta")).toHaveLength(14);
+    // Intercaladas: las nuevas no quedan todas al principio ni al final.
+    const firstHalf = out.slice(0, 10).filter((t) => t.recommendBadge === "Nueva para ti").length;
+    expect(firstHalf).toBeGreaterThanOrEqual(2);
+    expect(firstHalf).toBeLessThanOrEqual(4);
+  });
+
+  it("toda a la izquierda solo lo que te gusta; toda a la derecha solo nuevas", async () => {
+    const { mixWeeklyOfflineTracks } = await import("@/lib/offline-weekly");
+    expect(mixWeeklyOfflineTracks(many("g", 30), many("n", 30), 10, 0).every((t) => t.key.startsWith("g"))).toBe(true);
+    expect(mixWeeklyOfflineTracks(many("g", 30), many("n", 30), 10, 100).every((t) => t.key.startsWith("n"))).toBe(true);
+  });
+
+  it("si un lado no alcanza, completa con el otro, y una canción que te gusta nunca cuenta como nueva", async () => {
+    const { mixWeeklyOfflineTracks } = await import("@/lib/offline-weekly");
+    const out = mixWeeklyOfflineTracks(many("g", 30), [makeTrack("g0"), makeTrack("n1")], 10, 100);
+    expect(out).toHaveLength(10);
+    expect(out.filter((t) => t.recommendBadge === "Nueva para ti").map((t) => t.key)).toEqual(["n1"]);
+  });
+
+  it("limita la configuración y la guarda", async () => {
+    const { normalizeWeeklyOfflineSettings, saveWeeklyOfflineSettings, getWeeklyOfflineSettings } = await import("@/lib/offline-weekly");
+    expect(normalizeWeeklyOfflineSettings({ count: 500, newShare: -20 })).toEqual({ enabled: true, count: 60, newShare: 0 });
+    expect(normalizeWeeklyOfflineSettings({ count: 23, newShare: 47 })).toEqual({ enabled: true, count: 25, newShare: 50 });
+    saveWeeklyOfflineSettings({ count: 40, newShare: 80 });
+    expect(getWeeklyOfflineSettings()).toEqual({ enabled: true, count: 40, newShare: 80 });
+  });
+
+  it("apagada no descarga nada", async () => {
+    const { refreshWeeklyOfflinePlaylist, saveWeeklyOfflineSettings } = await import("@/lib/offline-weekly");
+    saveWeeklyOfflineSettings({ enabled: false });
+    const result = await refreshWeeklyOfflinePlaylist({ userId: "listener", seedTracks: [], topArtists: [], online: true });
+    expect(result.status).toBe("disabled");
+    expect(mocks.queueDownloads).not.toHaveBeenCalled();
+  });
+
+  it("descarga la cantidad elegida mezclando lo que te gusta con lo nuevo", async () => {
+    const { refreshWeeklyOfflinePlaylist, saveWeeklyOfflineSettings } = await import("@/lib/offline-weekly");
+    saveWeeklyOfflineSettings({ count: 20, newShare: 50 });
+    mocks.fetchSmartRecommendations.mockResolvedValue(many("nueva", 30));
+    mocks.queueDownloads.mockResolvedValue(20);
+    const result = await refreshWeeklyOfflinePlaylist({
+      userId: "listener", seedTracks: many("gusta", 30), topArtists: [], online: true, now: 5_000, random: () => 0.5,
+    });
+    expect(result.status).toBe("updated");
+    const tracks = result.status === "updated" ? result.tracks : [];
+    expect(tracks).toHaveLength(20);
+    expect(tracks.filter((t) => t.key.startsWith("nueva"))).toHaveLength(10);
+  });
+});

@@ -8,7 +8,7 @@ import { cancelDownload, dismissDownload, getChargingOnly, getWifiOnly, queueDow
 import { getDownloadBackgroundIgnored } from "@/lib/download-background";
 import { getDownloadStorageStatus, type DownloadStorageStatus } from "@/lib/download-storage";
 import { downloadPlaylistFor, isDownloadedAlbumCollection, type DownloadPlaylistRef } from "@/lib/download-collections";
-import { WEEKLY_OFFLINE_PLAYLIST, WEEKLY_OFFLINE_TRACK_COUNT } from "@/lib/offline-weekly";
+import { WEEKLY_OFFLINE_PLAYLIST, getWeeklyOfflineSettings } from "@/lib/offline-weekly";
 import { isAndroid, Onda } from "@/lib/native";
 import { useLikes } from "@/hooks/useLikes";
 import { artistLine, type Track } from "@/lib/types";
@@ -494,7 +494,7 @@ export default function OfflineView() {
                   <span className="block truncate text-sm font-bold">{group.playlist.name}</span>
                   <span className="mt-1 block text-xs text-sub">
                     {group.playlist.id === WEEKLY_OFFLINE_PLAYLIST.id
-                      ? `${group.entries.length}/${WEEKLY_OFFLINE_TRACK_COUNT} canciones guardadas${group.pendingCount ? ` · ${group.pendingCount} en cola` : ""}`
+                      ? `${group.entries.length}/${getWeeklyOfflineSettings().count} canciones guardadas${group.pendingCount ? ` · ${group.pendingCount} en cola` : ""}`
                       : `${group.entries.length} ${group.entries.length === 1 ? "canción guardada" : "canciones guardadas"}${group.pendingCount ? ` · ${group.pendingCount} en cola` : ""}`}
                     {(() => {
                       // Espacio que ocupa esta playlist en el teléfono.
@@ -536,7 +536,7 @@ export default function OfflineView() {
           </p>
           <p className="mt-1 text-xs text-sub">
             {selectedGroup.playlist.id === WEEKLY_OFFLINE_PLAYLIST.id
-              ? `Al abrir ONDA con internet, se prepara una selección de ${WEEKLY_OFFLINE_TRACK_COUNT} canciones basada en tus gustos. Las descargas manuales se conservan.`
+              ? `Al abrir ONDA con internet, se prepara una selección de ${getWeeklyOfflineSettings().count} canciones basada en tus gustos. Las descargas manuales se conservan.`
               : `Cuando haya archivos listos, aparecerán aquí en el orden ${selectedIsAlbum ? "del álbum" : "de la playlist"}.`}
           </p>
         </div>}
