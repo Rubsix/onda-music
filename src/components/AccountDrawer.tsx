@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, type PanInfo } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import {
   BarChart3,
   Bell,
@@ -129,6 +129,9 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
     else void apiFetch("/api/auth/logout").catch(() => null);
   });
 
+  // El fondo se aclara a medida que el panel sale con el dedo.
+  const dragX = useMotionValue(0);
+  const backdropOpacity = useTransform(dragX, [-360, 0], [0, 1]);
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.x < -70 || info.velocity.x < -400) onClose();
   };
@@ -142,24 +145,30 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
         type="button"
         aria-label="Cerrar el panel"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/60"
+        className="absolute inset-0 cursor-default"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-      />
+      >
+        <motion.span aria-hidden="true" className="absolute inset-0 bg-black/60 will-change-[opacity]" style={{ opacity: backdropOpacity }} />
+      </motion.button>
       <motion.div
         ref={panelRef}
         tabIndex={-1}
-        className="absolute inset-y-0 left-0 flex w-[86%] max-w-[360px] flex-col overflow-hidden bg-[#121212] pt-[env(safe-area-inset-top)] shadow-[20px_0_60px_rgba(0,0,0,0.6)] outline-none"
-        initial={{ x: "-100%" }}
+        className="absolute inset-y-0 left-0 flex w-[86%] max-w-[360px] flex-col overflow-hidden bg-[#121212] pt-[env(safe-area-inset-top)] shadow-[20px_0_60px_rgba(0,0,0,0.6)] outline-none will-change-transform"
+        style={{ x: dragX }}
+        initial={{ x: -400 }}
         animate={{ x: 0 }}
-        exit={{ x: "-100%" }}
+        exit={{ x: -400 }}
         transition={{ type: "tween", duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
         drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: 0.9, right: 0 }}
+        // Sigue al dedo 1:1 hacia la izquierda (antes era elástico y se quedaba atrás);
+        // hacia la derecha no se mueve. Al soltar sin cerrar, vuelve a su sitio.
+        dragConstraints={{ left: -480, right: 0 }}
+        dragElastic={0}
         dragMomentum={false}
+        dragSnapToOrigin
         onDragEnd={onDragEnd}
       >
         {/* Perfil */}

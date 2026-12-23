@@ -333,7 +333,7 @@ function OfflineShell({ count, onExit }: { count: number; onExit: () => void }) 
     <div className="onda-shell flex h-dvh flex-col gap-2 overflow-hidden bg-canvas p-0 md:p-2">
       <div className="flex min-h-0 flex-1 gap-2">
         <main className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-panel md:rounded-lg">
-          <div className="sticky top-0 z-30 flex items-center gap-3 bg-panel/95 px-4 py-3 backdrop-blur-xl">
+          <div className="sticky top-0 z-30 flex items-center gap-3 bg-panel/95 px-4 py-3 md:backdrop-blur-xl">
             <SpotifyLogo className="h-7 w-7 text-green" />
             <div className="min-w-0">
               <p className="text-sm font-extrabold">ONDA sin conexión</p>
@@ -973,7 +973,7 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
           {/* Barra superior (app y web estrecha; la web de escritorio usa la barra global) */}
           {!webDesktop && (
           <div
-            className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors ${scrolled || pageTitle ? "bg-panel/95 backdrop-blur-xl" : ""}`}
+            className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 transition-colors ${scrolled || pageTitle ? "bg-panel/95 md:backdrop-blur-xl" : ""}`}
             style={pageTitle?.color && view.type !== "search" ? { backgroundColor: `color-mix(in srgb, ${pageTitle.color} 45%, #121212)` } : undefined}
           >
             <div className="hidden items-center gap-2 md:flex">

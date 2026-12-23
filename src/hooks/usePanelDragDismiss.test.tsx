@@ -65,6 +65,8 @@ describe("arrastrar el reproductor hacia abajo", () => {
     touch(content, "touchstart", 100, 100, 0);
     const move = touch(content, "touchmove", 100, 180, 100);
     expect(move.defaultPrevented).toBe(true);
+    // El panel se mueve en el siguiente cuadro de pantalla (uno por cuadro, no por evento).
+    vi.advanceTimersByTime(20);
     expect(getByTestId("panel").style.transform).toContain("80px");
     touch(content, "touchmove", 100, 400, 600);
     touch(content, "touchend", 100, 400, 600);

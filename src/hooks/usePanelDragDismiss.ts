@@ -40,16 +40,33 @@ export function usePanelDragDismiss(
 
     let startX = 0, startY = 0, lastY = 0, lastT = 0, velocity = 0;
     let tracking = false, dragging = false, closing = false;
+    // Altura medida una vez por gesto: leer offsetHeight en cada movimiento obligaba
+    // al navegador a recalcular la página entera y el arrastre iba a tirones.
+    let height = 0;
+    let frame = 0, pendingDy = 0;
 
     const setOffset = (dy: number, animate: boolean) => {
       const transition = animate ? "transform 220ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease" : "none";
-      panel.style.transition = transition;
+      if (panel.style.transition !== transition) panel.style.transition = transition;
       panel.style.transform = dy > 0 ? `translate3d(0, ${dy}px, 0)` : "";
       const backdrop = backdropRef.current;
       if (backdrop) {
-        backdrop.style.transition = transition;
-        backdrop.style.opacity = String(Math.max(0, 1 - dy / Math.max(1, panel.offsetHeight || window.innerHeight)));
+        if (backdrop.style.transition !== transition) backdrop.style.transition = transition;
+        backdrop.style.opacity = String(Math.max(0, 1 - dy / Math.max(1, height)));
       }
+    };
+    /** Un cambio por cuadro de pantalla, aunque lleguen más eventos táctiles. */
+    const scheduleOffset = (dy: number) => {
+      pendingDy = dy;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (dragging) setOffset(pendingDy, false);
+      });
+    };
+    const cancelFrame = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
     };
 
     const onStart = (event: TouchEvent) => {
@@ -72,12 +89,14 @@ export function usePanelDragDismiss(
         // Horizontal (cambiar de canción) o hacia arriba (desplazar): no es nuestro gesto.
         if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { tracking = false; return; }
         dragging = true;
+        height = panel.offsetHeight || window.innerHeight;
+        backdropRef.current?.style.setProperty("will-change", "opacity");
       }
       event.preventDefault();
       const dt = Math.max(1, event.timeStamp - lastT);
       velocity = 0.8 * ((touch.clientY - lastY) / dt) + 0.2 * velocity;
       lastY = touch.clientY; lastT = event.timeStamp;
-      setOffset(Math.max(0, dy), false);
+      scheduleOffset(Math.max(0, dy));
     };
 
     const onEnd = () => {
@@ -85,8 +104,9 @@ export function usePanelDragDismiss(
       tracking = false;
       if (!dragging) return;
       dragging = false;
+      cancelFrame();
+      backdropRef.current?.style.removeProperty("will-change");
       const dy = Math.max(0, lastY - startY);
-      const height = panel.offsetHeight || window.innerHeight;
       if (shouldDismissPanel(dy, velocity, height)) {
         closing = true;
         setOffset(height + 40, true);
@@ -101,6 +121,7 @@ export function usePanelDragDismiss(
     panel.addEventListener("touchend", onEnd);
     panel.addEventListener("touchcancel", onEnd);
     return () => {
+      cancelFrame();
       panel.removeEventListener("touchstart", onStart);
       panel.removeEventListener("touchmove", onMove);
       panel.removeEventListener("touchend", onEnd);

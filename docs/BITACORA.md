@@ -13,6 +13,16 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Arrastres más fluidos
+
+El usuario notó trabada la animación de desplazamiento. Causas y cambios:
+
+- **Arrastrar el reproductor** (`usePanelDragDismiss`): leía `panel.offsetHeight` en cada `touchmove`, lo que fuerza un recálculo de la página entera, y aplicaba un estilo por evento táctil (hay más eventos que cuadros de pantalla). Ahora mide la altura una vez por gesto, aplica un cambio por cuadro con `requestAnimationFrame` y marca el fondo con `will-change: opacity` solo mientras se arrastra.
+- **Panel de la cuenta** (`AccountDrawer`): el arrastre era elástico (`dragElastic` 0,9), así que el panel se quedaba atrás del dedo. Ahora sigue al dedo 1:1 hacia la izquierda, vuelve a su sitio con `dragSnapToOrigin` y el fondo se aclara con el arrastre (`useMotionValue` / `useTransform`). Las animaciones de entrada y salida usan píxeles (−400) para que el valor del arrastre no mezcle unidades.
+- **Barra superior al desplazarse** (`MusicApp`): en el teléfono aplicaba `backdrop-blur-xl` sobre un fondo opaco al 95 %. El desenfoque casi no se veía y se recalculaba en cada cuadro del desplazamiento. Ahora el desenfoque se aplica solo desde `md` (tableta y PC). Esto llega a todos los canales en pantallas estrechas y no cambia nada visible.
+
+**Comprobado:** en Chromium, el dedo bajó 100 px y el panel se movió 100 px, con el fondo al 72 %; para probarlo se activó un momento el canal `web` en local. La prueba del arrastre del reproductor ahora avanza un cuadro antes de mirar la posición. Lint, tipos y `vitest` completo en verde (1400 pruebas). **Sin comprobar:** la fluidez en un teléfono real.
+
 ## 2026-12-23 · Menos retraso en el Jam
 
 El usuario pidió mejorar el retraso del Jam. Las causas, leyendo el código:
