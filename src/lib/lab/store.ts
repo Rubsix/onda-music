@@ -43,12 +43,14 @@ export interface LabLive {
   runLoading: boolean;
   placeName: string | null;
   visualizerOpen: boolean;
+  /** Modo coche a pantalla completa. */
+  carModeOpen: boolean;
   guessGame: GuessGameState | null;
   genreGame: GenreGameState | null;
   pendingRestore: PendingRestore | null;
 }
 
-let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false, guessGame: null, genreGame: null, pendingRestore: null };
+let state: LabLive = { cadence: 0, runBpm: null, runLoading: false, placeName: null, visualizerOpen: false, carModeOpen: false, guessGame: null, genreGame: null, pendingRestore: null };
 const listeners = new Set<() => void>();
 
 export function getLabLive(): LabLive { return state; }

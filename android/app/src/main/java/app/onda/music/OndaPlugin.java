@@ -661,6 +661,55 @@ public final class OndaPlugin extends Plugin {
             call.resolve(new JSObject().put("items", items));
         });
     }
+    /** Clip para estados (Laboratorio): ¿esta canción ya está entera en el teléfono? */
+    @PluginMethod public void clipAvailable(PluginCall call) {
+        String key = call.getString("key", "");
+        io.execute(() -> call.resolve(new JSObject().put("available", key != null && !key.isEmpty() && ClipMaker.available(getContext(), key))));
+    }
+    /** Clip para estados: video con la tarjeta (PNG) y el audio de ese tramo; abre el menú de compartir. */
+    @PluginMethod public void makeClip(PluginCall call) {
+        String key = call.getString("key", "");
+        String base64 = call.getString("imageBase64", "");
+        if (key == null || key.isEmpty() || base64 == null || base64.isEmpty() || base64.length() > 12_000_000) { call.reject("Clip inválido."); return; }
+        byte[] png;
+        try { png = android.util.Base64.decode(base64, android.util.Base64.DEFAULT); } catch (IllegalArgumentException error) { call.reject("Imagen inválida."); return; }
+        long start = call.getLong("startMs", 0L), length = call.getLong("durationMs", 15_000L), song = call.getLong("songMs", 0L);
+        ClipMaker.make(getContext(), key, png, start, length, song, call.getString("text", ""), (error) -> {
+            if (error == null) call.resolve(); else call.reject(error);
+        });
+    }
+    /**
+     * Letras traducidas (Laboratorio): el teléfono pide la traducción al español directamente
+     * (el traductor rechaza muchas IP de servidores). Devuelve la respuesta tal cual; la
+     * interfaz la reparte por líneas. Solo viaja el texto de la letra.
+     */
+    @PluginMethod public void translateLyrics(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text == null || text.trim().isEmpty() || text.length() > 4_500) { call.reject("Letra inválida."); return; }
+        io.execute(() -> {
+            java.net.HttpURLConnection connection = null;
+            try {
+                String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q="
+                        + java.net.URLEncoder.encode(text, "UTF-8");
+                connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                connection.setConnectTimeout(8_000);
+                connection.setReadTimeout(8_000);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) ONDA");
+                if (connection.getResponseCode() != 200) throw new java.io.IOException("HTTP " + connection.getResponseCode());
+                try (java.io.InputStream input = connection.getInputStream(); java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[8192];
+                    int count, total = 0;
+                    while ((count = input.read(buffer)) != -1 && total < 1_000_000) { bytes.write(buffer, 0, count); total += count; }
+                    call.resolve(new JSObject().put("raw", bytes.toString("UTF-8")));
+                }
+            } catch (Exception error) {
+                call.reject("No se pudo traducir ahora.");
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
     /** Avisos de mensajes del chat: activa con la identidad del chat o desactiva (enabled=false). */
     @PluginMethod public void setChatAlerts(PluginCall call) {
         if (!call.getBoolean("enabled", true)) {

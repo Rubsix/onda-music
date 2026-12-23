@@ -43,6 +43,7 @@ const key = {
   sent: (id: string) => `${PREFIX}sent:${id}`,
   messages: (a: string, b: string) => `${PREFIX}msgs:${[a, b].sort().join(":")}`,
   read: (id: string) => `${PREFIX}read:${id}`,
+  shared: (a: string, b: string) => `${PREFIX}shared:${[a, b].sort().join(":")}`,
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -213,6 +214,43 @@ export async function sendMessage(me: StoredProfile, otherId: unknown, input: { 
   await kv.append(key.messages(me.id, friendId), JSON.stringify(message), MESSAGE_CAP, MESSAGE_TTL_SECONDS);
   await kv.hset(key.read(me.id), friendId, String(message.at));
   return message;
+}
+
+/* --------------------- playlist en común (Laboratorio) --------------------- */
+
+export const SHARED_PLAYLIST_CAP = 100;
+export interface SharedPlaylistItem extends ChatTrack { addedBy: string; at: number }
+
+function parseShared(raw: string | null): SharedPlaylistItem[] {
+  if (!raw) return [];
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return Array.isArray(value) ? value.filter((item): item is SharedPlaylistItem => Boolean(item) && typeof item.key === "string" && typeof item.title === "string") : [];
+  } catch { return []; }
+}
+
+/** La playlist que comparto con un amigo: los dos la ven y la editan. */
+export async function getSharedPlaylist(me: StoredProfile, otherId: unknown): Promise<SharedPlaylistItem[]> {
+  const friendId = await requireFriend(me, otherId);
+  return parseShared(await getSocialKv().get(key.shared(me.id, friendId)));
+}
+
+export async function editSharedPlaylist(me: StoredProfile, otherId: unknown, change: { add?: unknown; remove?: unknown }): Promise<SharedPlaylistItem[]> {
+  const friendId = await requireFriend(me, otherId);
+  const kv = getSocialKv();
+  const storeKey = key.shared(me.id, friendId);
+  let items = parseShared(await kv.get(storeKey));
+  if (change.add !== undefined) {
+    const track = cleanTrack(change.add);
+    if (!track) throw new SocialError("bad_track");
+    if (!items.some((item) => item.key === track.key)) {
+      if (items.length >= SHARED_PLAYLIST_CAP) throw new SocialError("playlist_full");
+      items = [...items, { ...track, addedBy: me.id, at: Date.now() }];
+    }
+  }
+  if (typeof change.remove === "string") items = items.filter((item) => item.key !== change.remove);
+  await kv.set(storeKey, JSON.stringify(items));
+  return items;
 }
 
 /** Mensajes de una conversación (los nuevos desde `since`) y la marca como leída. */

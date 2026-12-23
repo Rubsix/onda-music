@@ -163,6 +163,13 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `createJamSession` / `joinJam` / `heartbeatJam` | `jam-store.ts` | Crean un Jam, entran y publican el estado del anfitrión. |
 | `mutateStoredJam(…)` | `jam-persistence.ts` | Cambia un Jam guardado dentro de una transacción. |
 | `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición (más de 1 s de diferencia, con pausa entre saltos). |
+| `startJamDuel` / `voteJamDuel` / `finishJamDuel` | `jam-store.ts` | Duelo del Laboratorio: abre uno entre dos canciones, un voto por persona, y devuelve la ganadora (`duelWinner`). |
+| `duelCandidates` / `queueWithNext` | `lab/jam-duel.ts` | Elige las dos siguientes distintas de la cola y pone la ganadora justo después. |
+| `getSharedPlaylist` / `editSharedPlaylist` | `social-store.ts` | Playlist en común entre dos amigos del chat (hasta 100). |
+| `syncChatAlerts()` | `social-client.ts` | Le pasa a Android la identidad del chat para los avisos de mensajes, o los apaga. |
+| `ChatAlerts.pending(…)` / `ChatCheckWorker` | Android | Qué mensajes avisar y el trabajo en segundo plano que revisa el buzón. |
+| `ClipMaker.make(…)` | Android | Clip para estados: MP4 con la tarjeta y el audio del tramo (Media3 Transformer). |
+| `translateLyricLines(…)` | `lab/translate.ts` | Traduce la letra al español (en el teléfono en Android, en el servidor en la web) y la guarda. |
 | `mixWeeklyOfflineTracks(liked, fresh, count, newShare)` | `offline-weekly.ts` | Mezcla «Sin conexión»: `newShare` % de nuevas y el resto de las que te gustan, intercaladas; un lado completa al otro si no alcanza. |
 | `getWeeklyOfflineSettings` / `saveWeeklyOfflineSettings` | `offline-weekly.ts` | Activada, cantidad (10–60) y porcentaje de nuevas de «Sin conexión». Guardar con `refreshNow` la vuelve a armar al momento. |
 | `planJamCorrection(…)` | `jam-playback-sync.ts` | Qué hace el invitado con la diferencia: nada (≤ 60 ms), acelerar o frenar hasta un 4 % (`nudge`) o saltar (`seek`). Su gemelo nativo es `JamSync.plan`. |

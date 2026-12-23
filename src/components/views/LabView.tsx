@@ -28,6 +28,7 @@ import { toTrack, type SearchResults, type Track } from "@/lib/types";
 import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, Toggle, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
 import { CapsuleCard, GenreRouletteCard, PulseCard, RouletteCard, SecondChanceCard } from "@/components/lab/LabNewCards";
 import { BlendCard, ClockCard, FitListCard, GuessCard, RediscoverCard, TimeMachineCard } from "@/components/lab/LabMoreCards";
+import { CarModeCard, SharedPlaylistCard, StatusClipCard, TranslatedLyricsCard } from "@/components/lab/LabStudioCards";
 
 type LabCategory = "all" | "listen" | "play" | "phone";
 
@@ -44,11 +45,15 @@ export default function LabView() {
   const history = useStatsListeningHistory();
   const [category, setCategory] = useState<LabCategory>("all");
   const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode; isNew?: boolean }[] = [
-    { id: "genre-roulette", category: "play", node: <GenreRouletteCard />, isNew: true },
-    { id: "pulse", category: "play", node: <PulseCard history={history} />, isNew: true },
-    { id: "roulette", category: "listen", node: <RouletteCard history={history} />, isNew: true },
-    { id: "second-chance", category: "listen", node: <SecondChanceCard history={history} />, isNew: true },
-    { id: "capsule", category: "play", node: <CapsuleCard />, isNew: true },
+    { id: "car-mode", category: "phone", node: <CarModeCard />, isNew: true },
+    { id: "translated-lyrics", category: "listen", node: <TranslatedLyricsCard />, isNew: true },
+    { id: "status-clip", category: "phone", node: <StatusClipCard />, isNew: true },
+    { id: "shared-playlist", category: "listen", node: <SharedPlaylistCard />, isNew: true },
+    { id: "genre-roulette", category: "play", node: <GenreRouletteCard /> },
+    { id: "pulse", category: "play", node: <PulseCard history={history} /> },
+    { id: "roulette", category: "listen", node: <RouletteCard history={history} /> },
+    { id: "second-chance", category: "listen", node: <SecondChanceCard history={history} /> },
+    { id: "capsule", category: "play", node: <CapsuleCard /> },
     { id: "guess", category: "play", node: <GuessCard history={history} /> },
     { id: "visualizer", category: "listen", node: <VisualizerCard /> },
     { id: "rediscover", category: "listen", node: <RediscoverCard history={history} /> },
@@ -246,7 +251,13 @@ function WeatherCard() {
     let alive = true;
     apiFetch("/api/lab/weather", { signal: AbortSignal.timeout(10_000) })
       .then((response) => (response.ok ? response.json() as Promise<WeatherNow> : Promise.reject(new Error(String(response.status)))))
-      .then((data) => { if (alive) { setWeather(data); setError(false); } })
+      .then((data) => {
+        if (!alive) return;
+        // Una respuesta incompleta no debe tumbar toda la pantalla del Laboratorio.
+        if (!data?.mood?.title || !Array.isArray(data.mood.queries)) throw new Error("bad_weather");
+        setWeather(data);
+        setError(false);
+      })
       .catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [attempt]);

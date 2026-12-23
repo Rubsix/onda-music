@@ -13,6 +13,48 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-23 · Avisos de mensajes, precarga a 3 y cinco funciones del Laboratorio
+
+**Hecho:**
+
+- **Avisos de mensajes (Android, todas las versiones):** WorkManager revisa el buzón del chat cada 15 minutos (`ChatCheckWorker`) y, durante la media hora siguiente a salir de ONDA, cada 2 minutos. No usa FCM.
+  - `ChatAlerts.pending` decide qué avisar: mensajes sin leer de amigos, posteriores a activar los avisos y no avisados antes. Con ONDA a la vista no avisa (`MainActivity.isVisible`).
+  - Hay un aviso por amigo en el canal «Mensajes de amigos». Al tocarlo, `onda://chat/<id>` abre esa conversación.
+  - Guarda solo la identidad del chat (aleatoria), nunca la sesión de Spotify.
+  - Se activa solo con el perfil del chat (`syncChatAlerts`), que pide el permiso de notificaciones. Se apaga en Configuración › «Avisos de mensajes».
+- **Precarga:** de 5 canciones a 3 (las 2 siguientes y la anterior: `UPCOMING_LINKS = 2`). Atiende P-11.
+- **«Sin conexión»:** de 10 a 100 canciones. Con más de 50 lee 3 páginas de «Me gusta» y 12 éxitos por artista.
+- **Laboratorio (solo ONDA Test):**
+  - **Modo coche** (`LabCarMode`): pantalla completa con botones grandes, «me gusta» y voz («pon Karol G», limpiado por `carVoiceQuery`). La pantalla se mantiene encendida (Wake Lock).
+  - **Letras traducidas:** cada línea con su traducción al español debajo, y la que suena resaltada. En Android traduce el propio teléfono (`translateLyrics`), porque el traductor rechaza IP de servidores. En la web se usa `/api/lab/translate`. Se guardan las últimas 60.
+  - **Clip para estados** (`ClipMaker`, Media3 Transformer): video vertical MP4 de 15 o 30 s con la tarjeta de la canción, la letra de ese tramo y el audio real.
+    - Solo con canciones descargadas o completas en la caché: no pide nada a YouTube.
+    - Al terminar abre el menú de compartir.
+  - **Duelo en el Jam:** el anfitrión enfrenta las dos siguientes de la cola, todos votan durante 45 s y la ganadora pasa a ser la siguiente. Las acciones son `duelStart`, `duelVote` y `duelFinish`; empatar favorece a la primera.
+  - **Playlist en común:** una lista por pareja de amigos del chat (`sharedGet` y `sharedEdit`, hasta 100 canciones). Los dos añaden y quitan, y se refresca cada 30 s.
+  - **Widget:** ya existía (dos tamaños, con anterior, reproducir, siguiente y me gusta), así que no se hizo nada.
+- **Corrección:** el clima del Laboratorio tumbaba la pantalla entera si el servidor respondía algo incompleto. Ahora lo descarta.
+
+**Comprobado:**
+
+- Lint (0 errores), tipos y `vitest` completo: 256 archivos y 1415 pruebas.
+- Pruebas nuevas:
+  - `chat-alerts`;
+  - `lab-translate` (formato del traductor, límites, origen);
+  - `jam` (duelo);
+  - `social` (playlist en común, incluido que alguien de fuera reciba 403).
+- `ChatAlertsTest` (JUnit, 3 pruebas) pasó en local.
+- En Chromium a 390 px se vieron las tarjetas, el modo coche y la playlist en común.
+
+**Sin comprobar:**
+
+- `ChatCheckWorker`, `ClipMaker` y los métodos nuevos del plugin: los compila el CI, porque Media3 Transformer no se puede descargar aquí.
+- El traductor real: rechaza la IP de este contenedor.
+- El duelo y la playlist en común necesitan la ruta nueva en spotv3. Hasta entonces muestran «aún no está en el servidor».
+- Todo en un teléfono real.
+
+**Sigue:** el visto bueno del usuario para subir a spotv3 las rutas del duelo y la playlist en común (D-13).
+
 ## 2026-12-23 · «Sin conexión» a tu medida y revisión de pantallas estrechas (S25)
 
 **Playlist «Sin conexión»** (pedido del usuario y de otras personas):

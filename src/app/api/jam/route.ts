@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request-security";
 import {
+  finishJamDuel, startJamDuel, voteJamDuel,
   addJamRequest,
   chatJam,
   createJamSession,
@@ -54,6 +55,10 @@ export async function POST(req: NextRequest) {
       guestToken?: string;
       track?: Parameters<typeof createJamSession>[1]["track"];
       requestTrack?: unknown;
+      duelA?: unknown;
+      duelB?: unknown;
+      duelId?: string;
+      side?: unknown;
       requestId?: string;
       emoji?: string;
       text?: string;
@@ -121,6 +126,22 @@ export async function POST(req: NextRequest) {
         if (!body.code || !body.hostToken || !body.requestId) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
         const ok = await dismissJamRequest(body.code, body.hostToken, body.requestId);
         return NextResponse.json({ ok }, { status: ok ? 200 : 404 });
+      }
+      // Duelo (Laboratorio): el anfitrión elige dos canciones, todos votan y la ganadora suena.
+      case "duelStart": {
+        if (!body.code || !body.hostToken) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await startJamDuel(body.code, body.hostToken, body.duelA, body.duelB);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "bad_track" ? 400 : 404 });
+      }
+      case "duelVote": {
+        if (!body.code || !body.duelId || (!body.guestToken && !body.hostToken)) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await voteJamDuel(body.code, body.duelId, body.side, body.guestToken, body.hostToken);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "duel_closed" ? 409 : 404 });
+      }
+      case "duelFinish": {
+        if (!body.code || !body.hostToken || !body.duelId) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await finishJamDuel(body.code, body.hostToken, body.duelId);
+        return NextResponse.json(result, { status: result.ok ? 200 : 404 });
       }
       case "react": {
         if (!body.code) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });

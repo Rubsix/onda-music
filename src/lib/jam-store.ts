@@ -9,13 +9,19 @@ export interface JamRequestLite { id: string; title: string; artist: string; byN
 export interface JamReactionInfo { id: string; emoji: string; byName: string; at: number }
 /** Mensaje del chat del Jam: corto, sin enlaces activos y visible para toda la sala. */
 export interface JamMessageInfo { id: string; text: string; byName: string; at: number; host?: boolean }
+/** Duelo (Laboratorio): dos canciones, cada quien vota una; la ganadora suena después. */
+export interface JamDuelInfo { id: string; a: Track; b: Track; votesA: string[]; votesB: string[]; endsAt: number }
+export interface JamDuelSide { title: string; artist: string; image: string | null; votes: number }
+export interface JamDuelLite { id: string; a: JamDuelSide; b: JamDuelSide; endsAt: number; myVote: "a" | "b" | null }
+export const JAM_DUEL_MS = 45_000;
 export interface JamSession extends JamSnapshot {
   code: string; hostToken: string; hostName: string; createdAt: number; beatAt: number; guests: Record<string, JamGuestInfo>;
   /** Hora del servidor a la que corresponde positionMs (el anfitrión la mide al enviarla). */
   positionAt?: number;
   requests: JamRequestInfo[]; reactions: JamReactionInfo[]; messages?: JamMessageInfo[];
+  duel?: JamDuelInfo | null;
 }
-export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; positionAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[] }
+export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; positionAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[]; duel?: JamDuelLite | null }
 const HOST_TIMEOUT_MS = 60_000;
 const GUEST_TIMEOUT_MS = 30_000;
 const SESSION_MAX_AGE_MS = 6 * 3_600_000;
@@ -43,6 +49,10 @@ function pruneGuests(session: JamSession, now: number) {
     for (const request of session.requests ?? []) {
       request.votes = (request.votes ?? []).filter((voter) => voter !== token);
     }
+    if (session.duel) {
+      session.duel.votesA = session.duel.votesA.filter((voter) => voter !== token);
+      session.duel.votesB = session.duel.votesB.filter((voter) => voter !== token);
+    }
   }
 }
 function requestLites(session: JamSession, voterToken?: string): JamRequestLite[] {
@@ -61,6 +71,18 @@ function requestLites(session: JamSession, voterToken?: string): JamRequestLite[
       };
     });
 }
+export function duelLite(duel: JamDuelInfo | null | undefined, voterToken?: string): JamDuelLite | null {
+  if (!duel) return null;
+  const side = (track: Track, votes: string[]): JamDuelSide => ({ title: track.title, artist: track.artists[0]?.name ?? "", image: track.image, votes: votes.length });
+  return {
+    id: duel.id, a: side(duel.a, duel.votesA), b: side(duel.b, duel.votesB), endsAt: duel.endsAt,
+    myVote: voterToken ? (duel.votesA.includes(voterToken) ? "a" : duel.votesB.includes(voterToken) ? "b" : null) : null,
+  };
+}
+/** Ganadora del duelo: más votos; si empatan, la A (la que eligió primero el anfitrión). */
+export function duelWinner(duel: Pick<JamDuelInfo, "a" | "b" | "votesA" | "votesB">): Track {
+  return duel.votesB.length > duel.votesA.length ? duel.b : duel.a;
+}
 function publicState(session: JamSession, voterToken?: string): JamPublicState {
   const now = Date.now();
   return {
@@ -77,6 +99,7 @@ function publicState(session: JamSession, voterToken?: string): JamPublicState {
     requests: requestLites(session, voterToken),
     reactions: (session.reactions ?? []).filter((reaction) => now - reaction.at < REACTION_TTL_MS),
     messages: (session.messages ?? []).slice(-30),
+    duel: duelLite(session.duel, voterToken),
   };
 }
 function cleanTrack(raw: unknown): Track | null {
@@ -162,6 +185,7 @@ export async function heartbeatJam(
   requests?: JamRequestLite[];
   reactions?: JamReactionInfo[];
   messages?: JamMessageInfo[];
+  duel?: JamDuelLite | null;
 }> {
   return mutate<{
     ok: boolean;
@@ -170,6 +194,7 @@ export async function heartbeatJam(
     requests?: JamRequestLite[];
     reactions?: JamReactionInfo[];
     messages?: JamMessageInfo[];
+    duel?: JamDuelLite | null;
   }>(code, (session) => {
     if (!session) return { result: { ok: false, reason: "not_found" } };
     if (session.hostToken !== token) return { result: { ok: false, reason: "host_changed" } };
@@ -185,6 +210,7 @@ export async function heartbeatJam(
         requests: requestLites(session, session.hostToken),
         reactions: session.reactions,
         messages: (session.messages ?? []).slice(-30),
+        duel: duelLite(session.duel, session.hostToken),
       },
     };
   });
@@ -294,6 +320,46 @@ export async function getJamRequest(code: string, hostToken: string, requestId: 
     if (!session || session.hostToken !== hostToken) return { result: { ok: false } };
     const request = (session.requests ?? []).find((item) => item.id === requestId);
     return { result: request ? { ok: true, track: request.track } : { ok: false } };
+  });
+}
+
+/** El anfitrión abre un duelo entre dos canciones (reemplaza el anterior). */
+export async function startJamDuel(code: string, hostToken: string, rawA: unknown, rawB: unknown): Promise<{ ok: boolean; reason?: string; duel?: JamDuelLite | null }> {
+  return mutate<{ ok: boolean; reason?: string; duel?: JamDuelLite | null }>(code, (session) => {
+    if (!session || session.hostToken !== hostToken) return { result: { ok: false, reason: "forbidden" } };
+    const a = cleanTrack(rawA), b = cleanTrack(rawB);
+    if (!a || !b || a.key === b.key) return { result: { ok: false, reason: "bad_track" } };
+    session.duel = { id: randomBytes(8).toString("base64url"), a, b, votesA: [], votesB: [], endsAt: Date.now() + JAM_DUEL_MS };
+    return { result: { ok: true, duel: duelLite(session.duel, hostToken) } };
+  });
+}
+
+/** Un voto por persona (invitado o anfitrión); votar la otra canción cambia el voto. */
+export async function voteJamDuel(code: string, duelId: string, side: unknown, guestToken?: string, hostToken?: string): Promise<{ ok: boolean; reason?: string; duel?: JamDuelLite | null }> {
+  return mutate<{ ok: boolean; reason?: string; duel?: JamDuelLite | null }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    pruneGuests(session, Date.now());
+    const voter = guestToken && session.guests[guestToken] ? guestToken : hostToken && session.hostToken === hostToken ? hostToken : null;
+    if (!voter) return { result: { ok: false, reason: "unknown_guest" } };
+    const duel = session.duel;
+    if (!duel || duel.id !== duelId) return { result: { ok: false, reason: "duel_not_found" } };
+    if (Date.now() > duel.endsAt) return { result: { ok: false, reason: "duel_closed", duel: duelLite(duel, voter) } };
+    if (side !== "a" && side !== "b") return { result: { ok: false, reason: "bad_side" } };
+    duel.votesA = duel.votesA.filter((item) => item !== voter);
+    duel.votesB = duel.votesB.filter((item) => item !== voter);
+    (side === "a" ? duel.votesA : duel.votesB).push(voter);
+    return { result: { ok: true, duel: duelLite(duel, voter) } };
+  });
+}
+
+/** El anfitrión cierra el duelo: devuelve la ganadora para ponerla a sonar. */
+export async function finishJamDuel(code: string, hostToken: string, duelId: string): Promise<{ ok: boolean; reason?: string; track?: Track; votes?: [number, number] }> {
+  return mutate<{ ok: boolean; reason?: string; track?: Track; votes?: [number, number] }>(code, (session) => {
+    if (!session || session.hostToken !== hostToken) return { result: { ok: false, reason: "forbidden" } };
+    const duel = session.duel;
+    if (!duel || duel.id !== duelId) return { result: { ok: false, reason: "duel_not_found" } };
+    session.duel = null;
+    return { result: { ok: true, track: duelWinner(duel), votes: [duel.votesA.length, duel.votesB.length] } };
   });
 }
 

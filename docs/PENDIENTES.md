@@ -12,7 +12,8 @@ Trabajo por hacer en ONDA. Cada elemento conserva su código (`P-01`) para citar
 | D-06 | Si se revisa en Sonora qué pasa cuando una identidad de YouTube corta los enlaces. Está en el [diagnóstico](DIAGNOSTICO-YOUTUBE.md#hallazgo-en-sonora). |
 | D-07 | Aleatorio unificado en ONDA Test (21-dic): en Playlist y Tus me gusta los modos se eligen desde el aleatorio junto al play; en álbum, mix, descargas y DJ, con el botón único con menú. Falta decidir si pasa a la app oficial y a la web: añadir `"android"` / `"web"` en `PlaylistModeBar` y `ShuffleToggle`. |
 | D-08 | Si la web de PC se despliega desde una rama propia de spotv3 (por ejemplo `web`) que solo avance con un commit `[web]`. Sería un segundo freno, además de `OnlyOn`, para que nada de pruebas llegue al PC. Hoy spotv3 `master` incorpora todo `main`. |
-| D-10 | Decidir si se añaden notificaciones push de mensajes nuevos del chat (hoy se ven al abrir la app). El servidor ya está en spotv3 (23-dic). |
+| ~~D-10~~ | Hecho (23-dic): avisos de mensajes con WorkManager, sin FCM (cada 15 min; cada 2 min la media hora después de salir de ONDA). |
+| D-13 | Subir a spotv3 el duelo del Jam (`duelStart`/`duelVote`/`duelFinish` en `api/jam`) y la playlist en común (`sharedGet`/`sharedEdit` en `api/social`). Sin eso, esas dos funciones del Laboratorio no funcionan en el APK. |
 | D-11 | Panel de la cuenta y arrastrar el reproductor (23-dic, solo ONDA Test). Si el usuario confirma que va bien, pasarlo a la app oficial: añadir `"android"` en `ACCOUNT_DRAWER_CHANNELS` y `PLAYER_DRAG_CHANNELS`. Nunca a la web. |
 | D-12 | Samsung S25: «todo se ve sobrepuesto». No se reprodujo en 320–384 px con letra al 110 %; solo se corrigió el campo de DJ Livi. Hace falta una captura del S25 (y saber si tiene «zoom de pantalla» o letra grande) para encontrar la pantalla exacta. |
 | D-09 | Mix nuevo (21-dic, solo ONDA Test). Incluye el editor de `MixEditor` (línea verde, hojas deslizables, capas dibujadas, rejilla y minimapas), los presets y efectos nuevos con reverberación, la velocidad por canción, las recomendaciones y la «Transición en directo» grande. Cuando el usuario lo pruebe, decidir si pasa a la app oficial: añadir `"android"` en `PlaylistMixPanel`, `TransitionEditor` y `NowPlayingPanel`. En el editor clásico se filtran a propósito los presets y volúmenes nuevos (`CLASSIC_PRESETS`, `CLASSIC_VOLUMES`). |
@@ -30,7 +31,7 @@ Prueba `ANDROID`, que responde sin enlaces directos, y `TVHTML5`, que recibe «c
 ### P-11. Peticiones a YouTube que se pueden ahorrar
 
 - Las búsquedas de `NativeYoutube` van sin `visitorData`.
-- ONDA precarga las cuatro canciones siguientes y la anterior; Sonora, solo dos.
+- ~~ONDA precarga las cuatro canciones siguientes y la anterior~~: desde el 23-dic, las dos siguientes y la anterior (3 en total).
 
 Medir en un teléfono cuántas peticiones hace cada canción antes de cambiar nada. Cuando YouTube responde «bot» a la ruta rápida, el extractor completo debe seguir intentándolo, porque lo hace con una identidad nueva.
 

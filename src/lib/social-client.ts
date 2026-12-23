@@ -60,6 +60,8 @@ const REASONS: Record<string, string> = {
   unauthorized: "Tu perfil del chat ya no es válido. Créalo de nuevo.",
   bad_track: "No se pudo enviar esa canción.",
   bad_jam: "No se pudo enviar ese Jam.",
+  playlist_full: "La playlist en común ya tiene 100 canciones.",
+  bad_action: "Esta función aún no está en el servidor.",
 };
 
 export class SocialRequestError extends Error {
@@ -199,6 +201,18 @@ export function chatTrackFrom(track: Track): ChatTrack | null {
     image: track.image,
     durationMs: track.durationMs,
   };
+}
+
+/* --------------------- playlist en común (Laboratorio) --------------------- */
+
+export interface SharedPlaylistItem extends ChatTrack { addedBy: string; at: number }
+
+export async function getSharedPlaylist(friendId: string): Promise<SharedPlaylistItem[]> {
+  return (await call<{ items: SharedPlaylistItem[] }>("sharedGet", { friendId })).items ?? [];
+}
+
+export async function editSharedPlaylist(friendId: string, change: { add?: ChatTrack; remove?: string }): Promise<SharedPlaylistItem[]> {
+  return (await call<{ items: SharedPlaylistItem[] }>("sharedEdit", { friendId, ...change })).items ?? [];
 }
 
 /** Convierte la canción recibida en una pista que el reproductor sabe tocar. */

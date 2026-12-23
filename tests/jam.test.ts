@@ -210,3 +210,23 @@ describe("hora de la posición del anfitrión", () => {
     expect(cleanPositionAt(20_000, 10_000)).toBe(10_000);
   });
 });
+
+describe("duelo en el Jam (Laboratorio)", () => {
+  it("elige las dos siguientes distintas y pone la ganadora justo después", async () => {
+    const { duelCandidates, queueWithNext, duelSecondsLeft } = await import("@/lib/lab/jam-duel");
+    const t = (key: string) => ({ key, title: key, artists: [], album: null, image: null, durationMs: 1, explicit: false, spotifyId: null, uri: null });
+    const queue = [t("a"), t("b"), t("b"), t("c"), t("d")];
+    expect(duelCandidates(queue, 0)?.map((x) => x.key)).toEqual(["b", "c"]);
+    expect(duelCandidates(queue, 3)).toBeNull();
+    expect(queueWithNext(queue, 0, t("c")).map((x) => x.key)).toEqual(["a", "c", "b", "b", "d"]);
+    expect(duelSecondsLeft(10_000, 9_100)).toBe(1);
+    expect(duelSecondsLeft(10_000, 12_000)).toBe(0);
+  });
+  it("gana la más votada y, si empatan, la primera", async () => {
+    const { duelWinner, duelLite } = await import("@/lib/jam-store");
+    const t = (key: string) => ({ key, title: key, artists: [{ name: "X", id: null }], album: null, image: null, durationMs: 1, explicit: false, spotifyId: null, uri: null });
+    expect(duelWinner({ a: t("a"), b: t("b"), votesA: ["1"], votesB: ["2", "3"] }).key).toBe("b");
+    expect(duelWinner({ a: t("a"), b: t("b"), votesA: ["1"], votesB: ["2"] }).key).toBe("a");
+    expect(duelLite({ id: "d", a: t("a"), b: t("b"), votesA: ["yo"], votesB: [], endsAt: 5 }, "yo")?.myVote).toBe("a");
+  });
+});

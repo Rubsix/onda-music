@@ -139,3 +139,26 @@ describe("lectura de Redis", () => {
     expect(hashFromRedis(null)).toEqual({});
   });
 });
+
+describe("playlist en común (Laboratorio)", () => {
+  it("dos amigos la editan; alguien de fuera no la ve", async () => {
+    const ana = await register("Ana");
+    const beto = await register("Beto");
+    const eva = await register("Eva");
+    await ok({ action: "add", ...ana, code: beto.code });
+    await ok({ action: "respond", ...beto, friendId: ana.id, accept: true });
+    const song = { spotifyId: "4uLU6hMCjMI75M1A2tKUQC", title: "Canción", artist: "Artista", image: null, durationMs: 1000 };
+
+    expect((await ok({ action: "sharedGet", ...ana, friendId: beto.id })).items).toEqual([]);
+    await ok({ action: "sharedEdit", ...ana, friendId: beto.id, add: song });
+    await ok({ action: "sharedEdit", ...ana, friendId: beto.id, add: song }); // repetida: no se duplica
+    const seen = (await ok({ action: "sharedGet", ...beto, friendId: ana.id })).items;
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ key: "4uLU6hMCjMI75M1A2tKUQC", addedBy: ana.id });
+
+    const removed = await ok({ action: "sharedEdit", ...beto, friendId: ana.id, remove: "4uLU6hMCjMI75M1A2tKUQC" });
+    expect(removed.items).toEqual([]);
+    expect((await call({ action: "sharedGet", ...eva, friendId: ana.id })).status).toBe(403);
+    expect((await call({ action: "sharedEdit", ...ana, friendId: beto.id, add: { title: "sin id" } })).status).toBe(400);
+  });
+});

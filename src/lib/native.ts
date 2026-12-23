@@ -121,6 +121,12 @@ export interface OndaPlugin {
   stopJamGuest(options: { code: string; guestToken: string }): Promise<void>;
   /** Jam del invitado: velocidad de ajuste (0.96 a 1.04) y retraso manual en ms. */
   setJamTuning(options: { nudge?: number; latencyMs?: number }): Promise<void>;
+  /** Clip para estados (Laboratorio): la canción está entera en el teléfono. */
+  clipAvailable(options: { key: string }): Promise<{ available: boolean }>;
+  /** Clip para estados: video de 5–30 s con la tarjeta y el audio; abre el menú de compartir. */
+  makeClip(options: { key: string; imageBase64: string; startMs: number; durationMs: number; songMs: number; text?: string }): Promise<void>;
+  /** Letras traducidas (Laboratorio): respuesta cruda del traductor, pedida desde el teléfono. */
+  translateLyrics(options: { text: string }): Promise<{ raw: string }>;
   /** Avisos de mensajes del chat (WorkManager). Pide el permiso de notificaciones si hace falta. */
   setChatAlerts(options: { enabled: boolean; backend?: string; id?: string; token?: string }): Promise<{ granted?: boolean }>;
   control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve" | "clearQueue"; value?: number; key?: string }): Promise<void>;

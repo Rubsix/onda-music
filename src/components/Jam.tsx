@@ -28,6 +28,10 @@ import { ensureUnrestrictedBackground } from "@/lib/download-background";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, MessageCircle, Mic2, Music, Radio, Repeat2, Send, Users, X } from "lucide-react";
+import JamDuelPanel from "@/components/lab/JamDuelPanel";
+import type { JamDuelLite } from "@/lib/jam-store";
+import { duelCandidates, queueWithNext } from "@/lib/lab/jam-duel";
+import { useLabEnabled } from "@/lib/lab/flags";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
 import { useLiveLyric } from "@/lib/live-lyrics";
 import { nextTurnRequest, turnStillPending } from "@/lib/jam-turns";
@@ -257,6 +261,8 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
   const [guests, setGuests] = useState<{ name: string }[]>([]);
   const [guestCount, setGuestCount] = useState(0);
   const [requests, setRequests] = useState<JamRequestLite[]>([]);
+  const [duel, setDuel] = useState<JamDuelLite | null>(null);
+  const labOn = useLabEnabled();
   const [votingRequestId, setVotingRequestId] = useState<string | null>(null);
   const [floating, setFloating] = useState<{ key: string; emoji: string; byName: string }[]>([]);
   const [messages, setMessages] = useState<JamMessageRow[]>([]);
@@ -547,6 +553,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           requests?: JamRequestLite[];
           reactions?: JamReactionRow[];
           messages?: JamMessageRow[];
+          duel?: JamDuelLite | null;
         }>({
           action: "heartbeat",
           code: jam.code,
@@ -565,6 +572,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           setJam(null);
           setGuests([]);
           setRequests([]);
+          setDuel(null);
           setGuestCount(0);
           setGuestView(null);
           p.flash(data.reason === "host_changed" ? "El Jam cambió de anfitrión." : "El Jam terminó.");
@@ -579,6 +587,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         }
         knownGuestsRef.current = names;
         setRequests(data.requests ?? []);
+        setDuel(data.duel ?? null);
         setMessages(data.messages ?? []);
         ingestReactions(data.reactions, Date.now());
       } catch {
@@ -695,6 +704,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
             reactions?: JamReactionRow[];
             requests?: JamRequestLite[];
             messages?: JamMessageRow[];
+            duel?: JamDuelLite | null;
           };
         }>({ action: "touch", code: jam.code, guestToken: jam.token });
         if (stop) return;
@@ -738,6 +748,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           setHostOffline(false);
           setGuestCount(0);
           setRequests([]);
+          setDuel(null);
           p.flash(data.reason === "ended" ? "El Jam terminó. ¡Gracias por escuchar juntos!" : "Se perdió la conexión con el Jam.");
           return;
         }
@@ -747,6 +758,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         setGuestCount(s.guestCount ?? 0);
         setHostOffline(s.hostOnline === false);
         setRequests(s.requests ?? []);
+        setDuel(s.duel ?? null);
         setMessages(s.messages ?? []);
         if (!st) {
           setGuestView(null);
@@ -756,6 +768,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         if (data.promoted && data.hostToken) {
           setGuests([]);
           setRequests([]);
+          setDuel(null);
           setHostOffline(false);
           const promotedHostJam = { role: "host" as const, code: jam.code, token: data.hostToken, hostName: s.hostName };
           savePersistedJamGuest(null, getJamStorage());
@@ -881,6 +894,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       setHostOffline(false);
       setGuests([]);
       setRequests([]);
+      setDuel(null);
       setGuestCount(0);
     } catch (error) {
       setError(error instanceof Error && error.message !== "create_failed" ? error.message : "No pudimos iniciar el Jam. Inténtalo de nuevo.");
@@ -959,6 +973,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       setJam(null);
       setGuests([]);
       setRequests([]);
+      setDuel(null);
       setGuestCount(0);
       setGuestView(null);
       setHostOffline(false);
@@ -1033,6 +1048,48 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       toast("No pudimos descartar la petición.");
     }
   };
+
+  // Duelo (Laboratorio): las dos siguientes de la cola; la ganadora pasa a ser la siguiente.
+  const startDuel = async () => {
+    if (!jam || jam.role !== "host") return;
+    const p = playerRef.current;
+    const pair = duelCandidates(p.queue, p.queueIndex);
+    if (!pair) { toast("Necesitas al menos dos canciones en la cola."); return; }
+    try {
+      const result = await jamPost<{ ok: boolean; reason?: string; duel?: JamDuelLite | null }>({ action: "duelStart", code: jam.code, hostToken: jam.token, duelA: pair[0], duelB: pair[1] });
+      if (!result.ok) throw new Error(result.reason ?? "duel");
+      setDuel(result.duel ?? null);
+      p.flash("¡Duelo abierto! Todos tienen 45 s para votar.");
+    } catch {
+      toast("El duelo aún no está disponible en el servidor.");
+    }
+  };
+  const voteDuel = async (side: "a" | "b") => {
+    if (!jam || !duel) return;
+    try {
+      const result = await jamPost<{ ok: boolean; duel?: JamDuelLite | null }>({
+        action: "duelVote", code: jam.code, duelId: duel.id, side,
+        ...(jam.role === "guest" ? { guestToken: jam.token } : { hostToken: jam.token }),
+      });
+      if (result.duel) setDuel(result.duel);
+    } catch {
+      toast("No pudimos registrar tu voto.");
+    }
+  };
+  const finishDuel = useCallback(async (duelId: string) => {
+    if (!jam || jam.role !== "host") return;
+    try {
+      const result = await jamPost<{ ok: boolean; track?: Track; votes?: [number, number] }>({ action: "duelFinish", code: jam.code, hostToken: jam.token, duelId });
+      setDuel(null);
+      if (!result.ok || !result.track) return;
+      const p = playerRef.current;
+      p.syncQueue(queueWithNext(p.queue, p.queueIndex, result.track), p.queueIndex, p.contextId);
+      const [a, b] = result.votes ?? [0, 0];
+      p.flash(`Ganó «${result.track.title}» (${Math.max(a, b)} a ${Math.min(a, b)}): suena a continuación.`);
+    } catch {
+      setDuel(null);
+    }
+  }, [jam]);
 
   const toggleRequestVote = async (requestId: string) => {
     if (!jam || votingRequestId) return;
@@ -1385,6 +1442,10 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
                     <span className="block text-[11px] leading-snug text-sub">Cada invitado pone una canción por ronda; las peticiones entran solas a la cola.</span>
                   </span>
                 </button>
+                {labOn && (
+                  <JamDuelPanel duel={duel} host canStart={player.queue.length - player.queueIndex > 2}
+                    onStart={() => void startDuel()} onVote={(side) => void voteDuel(side)} onFinish={(id) => void finishDuel(id)} />
+                )}
                 <JamRequestsPanel
                   requests={requests}
                   busy={busy}
@@ -1484,6 +1545,10 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
                   </div>
                 )}
                 <RequestComposer code={jam.code} guestToken={jam.token} />
+                {labOn && duel && (
+                  <JamDuelPanel duel={duel} host={false} canStart={false}
+                    onStart={() => undefined} onVote={(side) => void voteDuel(side)} onFinish={() => undefined} />
+                )}
                 <JamRequestsPanel
                   requests={requests}
                   busy={busy}

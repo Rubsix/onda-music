@@ -6,7 +6,9 @@ import {
   SocialError,
   addFriendByCode,
   authenticate,
+  editSharedPlaylist,
   getInbox,
+  getSharedPlaylist,
   readConversation,
   registerProfile,
   removeFriend,
@@ -69,6 +71,14 @@ export async function POST(req: NextRequest) {
         const limit = await checkRateLimit(req, { name: "social-send", limit: 40, windowSeconds: 60 });
         if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
         return json({ ok: true, message: await sendMessage(me, body.friendId, body) });
+      }
+      // Playlist en común con un amigo (Laboratorio).
+      case "sharedGet":
+        return json({ ok: true, items: await getSharedPlaylist(me, body.friendId) });
+      case "sharedEdit": {
+        const limit = await checkRateLimit(req, { name: "social-shared", limit: 60, windowSeconds: 60 });
+        if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
+        return json({ ok: true, items: await editSharedPlaylist(me, body.friendId, { add: body.add, remove: body.remove }) });
       }
       default:
         return json({ ok: false, reason: "bad_action" }, 400);
