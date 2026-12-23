@@ -27,6 +27,8 @@ Formato de una entrada:
 
 **Desplegado:** con el visto bueno del usuario, la ruta y sus tres archivos se copiaron a spotv3 (`master`, commit «Servidor del chat entre amigos»). Allí pasaron las 1206 pruebas, `next build` y el despliegue de Vercel.
 
+**Web (PC):** con el visto bueno del usuario, la interfaz del chat también pasó a spotv3 (commit «Chat con amigos en la web»): `Chat.tsx`, `social-client.ts` y los cambios del chat en `Jam.tsx`, `MusicApp.tsx` y `TrackSheet.tsx`, sin traer otros cambios de `main`. Pasaron las 1206 pruebas, `next build` y el despliegue de Vercel.
+
 **Sin comprobar:** el chat contra el servidor real (el proxy de esta sesión bloquea spotv3.vercel.app) y en un teléfono. No hay notificaciones push: los mensajes se ven al abrir la app.
 
 ## 2026-12-22 · Edición de audio: revisión, fallos corregidos y efectos nuevos
