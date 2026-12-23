@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { apiFetch } from "@/lib/backend";
+import { apiFetch, getBackendUrl } from "@/lib/backend";
+import { isAndroid, Onda } from "@/lib/native";
 import type { Track } from "@/lib/types";
 import {
   normalizeFriendCode,
@@ -83,10 +84,50 @@ async function call<T>(action: string, body: Record<string, unknown> = {}, auth 
   if (!response.ok || !data.ok) {
     const reason = data.reason ?? (response.status === 404 ? "unavailable" : "server_error");
     // El servidor olvidó el perfil (o la clave cambió): hay que crear otro.
-    if (reason === "unauthorized" && auth) { saveIdentity(null); update({ identity: null, inbox: null }); }
+    if (reason === "unauthorized" && auth) { saveIdentity(null); update({ identity: null, inbox: null }); void syncChatAlerts(); }
     throw new SocialRequestError(reason);
   }
   return data;
+}
+
+/* ------------------------ avisos de mensajes (Android) ------------------------ */
+
+const ALERTS_KEY = "onda.chat.alerts";
+let alertsSyncedFor: string | null = null;
+
+/** Avisos del sistema cuando un amigo te escribe. Activados por defecto. */
+export function chatAlertsEnabled(): boolean {
+  try { return localStorage.getItem(ALERTS_KEY) !== "0"; } catch { return true; }
+}
+
+export async function setChatAlertsEnabled(on: boolean): Promise<boolean> {
+  try { localStorage.setItem(ALERTS_KEY, on ? "1" : "0"); } catch { /* sin almacenamiento */ }
+  alertsSyncedFor = null;
+  return syncChatAlerts();
+}
+
+/**
+ * Le pasa a Android la identidad del chat para que revise el buzón en segundo plano. Devuelve
+ * false si el usuario negó el permiso de notificaciones.
+ */
+export async function syncChatAlerts(): Promise<boolean> {
+  if (!isAndroid()) return false;
+  hydrate();
+  const identity = state.identity;
+  const wanted = chatAlertsEnabled() && identity ? `${identity.id}:${getBackendUrl()}` : "off";
+  if (alertsSyncedFor === wanted) return wanted !== "off";
+  alertsSyncedFor = wanted;
+  try {
+    if (wanted === "off" || !identity) {
+      await Onda.setChatAlerts({ enabled: false });
+      return false;
+    }
+    const result = await Onda.setChatAlerts({ enabled: true, backend: getBackendUrl(), id: identity.id, token: identity.token });
+    return result?.granted !== false;
+  } catch {
+    alertsSyncedFor = null;
+    return false;
+  }
 }
 
 /* -------------------------------- acciones -------------------------------- */
@@ -96,6 +137,7 @@ export async function createSocialProfile(name: string): Promise<void> {
   const identity: SocialIdentity = { ...data.me, token: data.token };
   saveIdentity(identity);
   update({ identity, error: null });
+  void syncChatAlerts();
   await refreshInbox();
 }
 
@@ -215,6 +257,7 @@ function subscribe(listener: () => void): () => void {
   if (listeners.size === 1 && typeof window !== "undefined") {
     hydrate();
     void refreshInbox();
+    void syncChatAlerts();
     // Solo con la app a la vista: en segundo plano no gasta batería ni datos.
     pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshInbox(); }, INBOX_POLL_MS);
     document.addEventListener("visibilitychange", onVisible);

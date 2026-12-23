@@ -56,6 +56,12 @@ export function friendCodeFromAndroidUrl(raw: string): string {
   } catch { return ""; }
 }
 
+/** onda://chat/<id> (el aviso de un mensaje nuevo) → id del amigo; vacío si no lo es. */
+export function chatFriendFromAndroidUrl(raw: string): string {
+  const match = /^onda:\/\/chat\/([A-Za-z0-9_-]{1,100})\/?$/.exec(raw.trim());
+  return match ? match[1] : "";
+}
+
 /** «K7Q2M9XA» → «K7Q2-M9XA», más fácil de dictar. */
 export function formatFriendCode(code: string): string {
   return code.length === FRIEND_CODE_LENGTH ? `${code.slice(0, 4)}-${code.slice(4)}` : code;

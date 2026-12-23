@@ -64,7 +64,11 @@ export function ChatHost({ defaultName }: { defaultName?: string | null }) {
   const [startWith, setStartWith] = useState<string | null>(null);
 
   useEffect(() => {
-    const onOpen = (event: Event) => { setStartWith((event as CustomEvent<string | undefined>).detail ?? null); setOpen(true); };
+    const onOpen = (event: Event) => {
+      try { sessionStorage.removeItem("onda.pending.chat"); } catch { /* noop */ }
+      setStartWith((event as CustomEvent<string | undefined>).detail ?? null);
+      setOpen(true);
+    };
     const onShare = (event: Event) => { setShare((event as CustomEvent<ChatShare>).detail); setOpen(true); };
     const onAdd = (event: Event) => { takePendingFriend(); setPendingCode((event as CustomEvent<string>).detail); setOpen(true); };
     window.addEventListener("onda:open-chat", onOpen);
@@ -79,6 +83,10 @@ export function ChatHost({ defaultName }: { defaultName?: string | null }) {
     }
     const pending = takePendingFriend();
     if (pending) { setPendingCode(pending); setOpen(true); }
+    // Se abrió ONDA tocando el aviso de un mensaje (antes de que esto existiera).
+    let pendingChat = "";
+    try { pendingChat = sessionStorage.getItem("onda.pending.chat") ?? ""; sessionStorage.removeItem("onda.pending.chat"); } catch { /* noop */ }
+    if (pendingChat) { setStartWith(pendingChat); setOpen(true); }
     return () => {
       window.removeEventListener("onda:open-chat", onOpen);
       window.removeEventListener("onda:share-to-friend", onShare);

@@ -7,7 +7,7 @@ import MobileSettings from "@/components/MobileSettings";
 import MobileUpdatePrompt from "@/components/MobileUpdatePrompt";
 import { initializeBackend, getBackendUrl } from "@/lib/backend";
 import { jamCodeFromAndroidUrl } from "@/lib/jam-links";
-import { friendCodeFromAndroidUrl } from "@/lib/social-types";
+import { chatFriendFromAndroidUrl, friendCodeFromAndroidUrl } from "@/lib/social-types";
 import { giftCodeFromAndroidUrl, partyCodeFromAndroidUrl, sharedTrackFromUrl } from "@/lib/public-web";
 import { initializeClientSession } from "@/lib/session-client";
 import { initializeConnectivity } from "@/lib/connectivity";
@@ -78,6 +78,13 @@ async function bootstrap() {
         try { sessionStorage.setItem("onda.pending.track", raw); } catch { /* noop */ }
         history.replaceState(null, "", "/");
         window.dispatchEvent(new CustomEvent("onda:open-track", { detail: raw }));
+        return;
+      }
+      // Aviso de un mensaje nuevo: abre esa conversación.
+      const chatFriend = chatFriendFromAndroidUrl(raw);
+      if (chatFriend) {
+        try { sessionStorage.setItem("onda.pending.chat", chatFriend); } catch { /* noop */ }
+        window.dispatchEvent(new CustomEvent("onda:open-chat", { detail: chatFriend }));
         return;
       }
       const friendCode = friendCodeFromAndroidUrl(raw);

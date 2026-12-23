@@ -1278,8 +1278,11 @@ public final class OndaPlaybackService extends MediaLibraryService {
             manager.registerDefaultNetworkCallback(networkCallback);
         } catch (RuntimeException ignored) { networkCallback = null; /* sin permiso: se queda el TTL normal */ }
     }
-    /** Cuántas de las siguientes canciones de la cola tienen su enlace preparado. */
-    static final int UPCOMING_LINKS = 4;
+    /**
+     * Cuántas de las siguientes canciones de la cola tienen su enlace preparado. Con la anterior
+     * son 3 precargas: antes eran 4 siguientes (5 en total) y acercaban el bloqueo de YouTube.
+     */
+    static final int UPCOMING_LINKS = 2;
     private void warmNext() {
         int index = player.getCurrentMediaItemIndex();
         if (index < 0) return;
@@ -1288,10 +1291,9 @@ public final class OndaPlaybackService extends MediaLibraryService {
             JSONObject prev = queue.get(index - 1);
             if (DownloadStore.completedFile(this, prev.optString("key")) == null) SongResolver.prefetch(prev, resolver.backend);
         }
-        // Las CUATRO siguientes que van a sonar de verdad (respeta repetir/aleatorio) consiguen su
-        // enlace; las dos primeras además bajan el principio del audio a disco, así el cambio no
-        // espera a la red. Son las peticiones que sí se usan, y con sus enlaces guardados (~5 h) la
-        // música sigue ~15 min aunque YouTube bloquee la red mientras tanto.
+        // Las DOS siguientes que van a sonar de verdad (respeta repetir/aleatorio) consiguen su
+        // enlace y bajan el principio del audio a disco, así el cambio no espera a la red. Con sus
+        // enlaces guardados (~5 h) la música sigue unos minutos aunque YouTube bloquee la red.
         int step = index;
         for (int ahead = 0; ahead < UPCOMING_LINKS; ahead++) {
             step = ahead == 0 ? player.getNextMediaItemIndex()

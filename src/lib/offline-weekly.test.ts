@@ -214,7 +214,7 @@ describe("cantidad y mezcla de «Sin conexión»", () => {
 
   it("limita la configuración y la guarda", async () => {
     const { normalizeWeeklyOfflineSettings, saveWeeklyOfflineSettings, getWeeklyOfflineSettings } = await import("@/lib/offline-weekly");
-    expect(normalizeWeeklyOfflineSettings({ count: 500, newShare: -20 })).toEqual({ enabled: true, count: 60, newShare: 0 });
+    expect(normalizeWeeklyOfflineSettings({ count: 500, newShare: -20 })).toEqual({ enabled: true, count: 100, newShare: 0 });
     expect(normalizeWeeklyOfflineSettings({ count: 23, newShare: 47 })).toEqual({ enabled: true, count: 25, newShare: 50 });
     saveWeeklyOfflineSettings({ count: 40, newShare: 80 });
     expect(getWeeklyOfflineSettings()).toEqual({ enabled: true, count: 40, newShare: 80 });

@@ -49,6 +49,7 @@
                 <data android:scheme="onda" android:host="gift" />
                 <data android:scheme="onda" android:host="party" />
                 <data android:scheme="onda" android:host="app" />
+                <data android:scheme="onda" android:host="chat" />
             </intent-filter>
 
             <!-- Atajos del launcher (pulsación larga del icono): Buscar / DJ Livi / Descargas -->

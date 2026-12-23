@@ -2,13 +2,14 @@
 
 import AudioCacheSettings from "@/components/AudioCacheSettings";
 import { useState } from "react";
-import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Music2, Sparkles, X } from "lucide-react";
+import { AlarmClockOff, Check, Clapperboard, DownloadCloud, MessageCircle, Music2, Sparkles, X } from "lucide-react";
 import { setAnimatedBackdrop, useAnimatedBackdrop } from "@/lib/np-backdrop";
 import { DATA_SAVER_OPTIONS, setDataSaver, useDataSaver } from "@/lib/data-saver";
 import { privateSessionEndsAt, setPrivateSession, usePrivateSession } from "@/lib/private-session";
 import { allowsExplicit, setAllowExplicit, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
 import { getAutoUpdate, setAutoUpdate } from "@/components/MobileUpdatePrompt";
 import { isAndroid } from "@/lib/native";
+import { chatAlertsEnabled, setChatAlertsEnabled } from "@/lib/social-client";
 import {
   WEEKLY_OFFLINE_COUNT_STEP,
   WEEKLY_OFFLINE_MAX_COUNT,
@@ -32,6 +33,14 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
   const motionPreference = useMotionPreference();
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
   const [offlineAuto, setOfflineAuto] = useState(() => getWeeklyOfflineAutoDownload());
+  const [chatAlerts, setChatAlerts] = useState(() => chatAlertsEnabled());
+  const [chatAlertsDenied, setChatAlertsDenied] = useState(false);
+  const toggleChatAlerts = () => {
+    const next = !chatAlerts;
+    setChatAlerts(next);
+    setChatAlertsDenied(false);
+    void setChatAlertsEnabled(next).then((granted) => { if (next && !granted) setChatAlertsDenied(true); });
+  };
   const [offlineSaved, setOfflineSaved] = useState(() => getWeeklyOfflineSettings());
   const [offlineDraft, setOfflineDraft] = useState(offlineSaved);
   const offlineChanged = offlineDraft.count !== offlineSaved.count || offlineDraft.newShare !== offlineSaved.newShare;
@@ -282,6 +291,37 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
         </button>
         )}
       </section>
+
+      {isAndroid() && (
+        <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="chat-alerts-heading">
+          <h2 id="chat-alerts-heading" className="text-lg font-bold">Avisos de mensajes</h2>
+          <p className="mt-1 text-sm leading-6 text-sub">
+            Te avisamos cuando un amigo te escribe en el chat, aunque ONDA esté cerrada. Android revisa cada 15 minutos (cada 2 durante la media hora después de usar ONDA).
+          </p>
+          <button
+            type="button"
+            aria-pressed={chatAlerts}
+            onClick={toggleChatAlerts}
+            className={`mt-4 flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+              chatAlerts ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+            }`}
+          >
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${chatAlerts ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+              {chatAlerts ? <Check className="h-4 w-4" strokeWidth={3} /> : <MessageCircle className="h-4 w-4" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-bold">Avisarme de mensajes nuevos</span>
+              <span className="block text-xs text-sub">{chatAlerts ? "Con un aviso del sistema por cada amigo" : "Solo los verás al abrir el chat"}</span>
+            </span>
+            <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${chatAlerts ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+              {chatAlerts ? "Activado" : "Desactivado"}
+            </span>
+          </button>
+          {chatAlertsDenied && (
+            <p role="status" className="mt-3 text-xs text-amber-200">Android no dio permiso para mostrar avisos. Actívalo en los ajustes del teléfono: Aplicaciones › ONDA › Notificaciones.</p>
+          )}
+        </section>
+      )}
 
       {isAndroid() && <AudioCacheSettings />}
 

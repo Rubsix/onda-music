@@ -31,9 +31,9 @@ export function setWeeklyOfflineAutoDownload(on: boolean): void {
 
 /* ------------------------- cantidad y mezcla (Configuración) ------------------------- */
 
-/** Límites de la barra de cantidad. El tope cuida las peticiones a YouTube (cada canción es una descarga). */
+/** Límites de la barra de cantidad. Cada canción es una descarga: la cola las baja de a poco. */
 export const WEEKLY_OFFLINE_MIN_COUNT = 10;
-export const WEEKLY_OFFLINE_MAX_COUNT = 60;
+export const WEEKLY_OFFLINE_MAX_COUNT = 100;
 export const WEEKLY_OFFLINE_COUNT_STEP = 5;
 const SETTINGS_KEY = "onda.weeklyOffline.settings.v1";
 export const WEEKLY_OFFLINE_SETTINGS_EVENT = "onda:weekly-offline-settings";
@@ -41,7 +41,7 @@ export const WEEKLY_OFFLINE_SETTINGS_EVENT = "onda:weekly-offline-settings";
 export interface WeeklyOfflineSettings {
   /** Si el usuario quiere la playlist. Apagada, no se descarga nada nuevo. */
   enabled: boolean;
-  /** Cuántas canciones (10 a 60). */
+  /** Cuántas canciones (10 a 100). */
   count: number;
   /** Porcentaje de canciones nuevas: 0 = solo lo que te gusta, 100 = solo nuevas. */
   newShare: number;
@@ -187,8 +187,8 @@ export function selectWeeklyOfflineTracks(
   return selected;
 }
 
-async function artistTopTracks(artists: SpArtist[]): Promise<Track[]> {
-  const selected = artists.filter((artist) => artist.id).slice(0, 6);
+async function artistTopTracks(artists: SpArtist[], limit = 6): Promise<Track[]> {
+  const selected = artists.filter((artist) => artist.id).slice(0, limit);
   const lists = await Promise.all(selected.map((artist) =>
     sp<{ tracks?: SpTrack[] }>(`artists/${encodeURIComponent(artist.id)}/top-tracks?market=from_token`)
       .then((response) => (response.tracks ?? []).map((track) => toTrack(track)))
@@ -197,12 +197,18 @@ async function artistTopTracks(artists: SpArtist[]): Promise<Track[]> {
   return lists.flat();
 }
 
-/** Tus «Me gusta» más recientes (una petición a Spotify; vacía sin cuenta). */
-async function likedTracks(): Promise<Track[]> {
-  try {
-    const page = await sp<Paging<{ track?: SpTrack | null }>>("me/tracks?limit=50&market=from_token");
-    return (page?.items ?? []).flatMap((item) => (item?.track?.name ? [toTrack(item.track)] : []));
-  } catch { return []; }
+/** Tus «Me gusta» más recientes: 50 por página de Spotify (vacía sin cuenta). */
+async function likedTracks(pages: number): Promise<Track[]> {
+  const out: Track[] = [];
+  for (let page = 0; page < pages; page++) {
+    try {
+      const result = await sp<Paging<{ track?: SpTrack | null }>>(`me/tracks?limit=50&offset=${page * 50}&market=from_token`);
+      const items = result?.items ?? [];
+      out.push(...items.flatMap((item) => (item?.track?.name ? [toTrack(item.track)] : [])));
+      if (items.length < 50) break;
+    } catch { break; }
+  }
+  return out;
 }
 
 /** Fisher–Yates: lo que te gusta cambia de semana en semana. `random` inyectable para pruebas. */
@@ -222,7 +228,8 @@ async function generateWeeklyTracks(
   random: () => number,
 ): Promise<Track[]> {
   const seeds = seedTracks.filter((track) => Boolean(track?.key && track?.title));
-  const liked = shuffle([...seeds, ...(await likedTracks())], random);
+  const big = settings.count > 50;
+  const liked = shuffle([...seeds, ...(await likedTracks(big ? 3 : 1))], random);
   const knownKeys = new Set(liked.flatMap((track) => [track.key, track.spotifyId ?? "", normTrackSignature(track)]).filter(Boolean));
   const isNew = (track: Track) => !knownKeys.has(track.key) && !knownKeys.has(track.spotifyId ?? "") && !knownKeys.has(normTrackSignature(track));
   let fresh: Track[] = [];
@@ -234,7 +241,7 @@ async function generateWeeklyTracks(
     } catch { /* lo que te gusta y los éxitos de tus artistas completan si falla una radio */ }
     const wantFresh = Math.round((settings.count * settings.newShare) / 100);
     if (fresh.length < wantFresh || fresh.length + liked.length < settings.count) {
-      fresh = [...fresh, ...(await artistTopTracks(topArtists)).filter(isNew)];
+      fresh = [...fresh, ...(await artistTopTracks(topArtists, big ? 12 : 6)).filter(isNew)];
     }
   }
   return mixWeeklyOfflineTracks(liked, fresh, settings.count, settings.newShare);

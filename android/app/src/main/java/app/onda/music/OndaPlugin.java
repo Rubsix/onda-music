@@ -661,6 +661,32 @@ public final class OndaPlugin extends Plugin {
             call.resolve(new JSObject().put("items", items));
         });
     }
+    /** Avisos de mensajes del chat: activa con la identidad del chat o desactiva (enabled=false). */
+    @PluginMethod public void setChatAlerts(PluginCall call) {
+        if (!call.getBoolean("enabled", true)) {
+            ChatCheckWorker.disable(getContext());
+            call.resolve();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") == PermissionState.PROMPT) {
+            requestPermissionForAlias("notifications", call, "chatAlertsPermission");
+            return;
+        }
+        enableChatAlerts(call);
+    }
+    @PermissionCallback private void chatAlertsPermission(PluginCall call) { enableChatAlerts(call); }
+    private void enableChatAlerts(PluginCall call) {
+        String id = call.getString("id", ""), token = call.getString("token", "");
+        try {
+            String backend = SongResolver.validateBackend(call.getString("backend", ""));
+            if (id.isEmpty() || id.length() > 100 || token.isEmpty() || token.length() > 200) throw new IllegalArgumentException("Perfil del chat inválido.");
+            ChatCheckWorker.enable(getContext(), backend, id, token);
+            boolean granted = Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED;
+            call.resolve(new JSObject().put("granted", granted));
+        } catch (Exception error) {
+            call.reject(error.getMessage() == null ? "No se pudieron activar los avisos." : error.getMessage());
+        }
+    }
     @PluginMethod public void enqueueDownload(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") == PermissionState.PROMPT) {
             requestPermissionForAlias("notifications", call, "downloadsPermission");

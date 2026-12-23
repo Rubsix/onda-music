@@ -17,6 +17,20 @@ public class MainActivity extends BridgeActivity {
     // Petición WebKit aparcada mientras el sistema muestra el diálogo del
     // micrófono: al contestar el usuario se concede o deniega al WebView.
     private PermissionRequest pendingMicRequest;
+    // Con ONDA a la vista no se avisa de mensajes del chat: ya se ven en la app.
+    private static volatile boolean visible;
+    static boolean isVisible() { return visible; }
+
+    @Override public void onResume() {
+        super.onResume();
+        visible = true;
+    }
+
+    @Override public void onPause() {
+        super.onPause();
+        visible = false;
+        ChatCheckWorker.onAppHidden(getApplicationContext());
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OndaPlugin.class);

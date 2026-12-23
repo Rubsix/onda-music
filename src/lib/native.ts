@@ -121,6 +121,8 @@ export interface OndaPlugin {
   stopJamGuest(options: { code: string; guestToken: string }): Promise<void>;
   /** Jam del invitado: velocidad de ajuste (0.96 a 1.04) y retraso manual en ms. */
   setJamTuning(options: { nudge?: number; latencyMs?: number }): Promise<void>;
+  /** Avisos de mensajes del chat (WorkManager). Pide el permiso de notificaciones si hace falta. */
+  setChatAlerts(options: { enabled: boolean; backend?: string; id?: string; token?: string }): Promise<{ granted?: boolean }>;
   control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve" | "clearQueue"; value?: number; key?: string }): Promise<void>;
   getRadio(options: { track: Track; backend: string }): Promise<{ tracks: Track[] }>;
   /** Videos similares al video dado (mix RD de YouTube, cliente WEB), para la sección Videos. */

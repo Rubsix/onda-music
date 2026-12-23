@@ -17,8 +17,9 @@ public class AudioHeadPrefetchTest {
         assertEquals(0, AudioHeadPrefetch.bytesFor(false, false, false));
     }
 
-    @Test public void fourUpcomingSongsKeepALinkReady() {
-        assertEquals(4, OndaPlaybackService.UPCOMING_LINKS);
+    @Test public void twoUpcomingSongsKeepALinkReady() {
+        // Con la anterior son 3 precargas por canción (decisión del usuario, 23-dic).
+        assertEquals(2, OndaPlaybackService.UPCOMING_LINKS);
     }
 
     @Test public void savedLinksNeedTenMinutesLeft() {
