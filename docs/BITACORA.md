@@ -34,7 +34,7 @@ Formato de una entrada:
 
 **Falta:**
 
-- Subir a spotv3 el servidor de los modos (`queueMode`, `queueAdd`, `queueRemove`, `takeOps`). Necesita el permiso del usuario; hasta entonces los invitados solo pueden pedir canciones.
+- ~~Subir a spotv3 el servidor de los modos.~~ Hecho con el permiso del usuario: spotv3 71068fd, Vercel en verde, 15 pruebas del Jam pasan allí.
 - Probarlo en dos teléfonos.
 
 ## 2026-12-24 · Playlist fusión (Laboratorio)
