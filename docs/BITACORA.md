@@ -30,7 +30,14 @@ Formato de una entrada:
 - `vitest` completo: 1419 pruebas. Lint y tipos en verde.
 - En Chromium, con un amigo simulado, salió una afinidad del 42 % y el orden esperado.
 
-**Sigue:** convertir la fusión en un tipo de playlist que se crea como cualquier otra, con varios amigos y actualizándose sola (pedido del usuario).
+**Después, el mismo día:** la fusión pasó a ser un tipo de playlist, a pedido del usuario.
+
+- Se crea desde el botón «Fusión» de la Biblioteca (con el Laboratorio activo) o desde su tarjeta. Se pueden elegir hasta 10 amigos.
+- `buildGroupFusion` ordena: primero lo que les gusta a más personas, luego los artistas que comparten al menos dos, y después se turnan.
+- Queda guardada como playlist local con `autoRefresh.source = "fusion"` y la lista de amigos, y `refreshDuePlaylists` la vuelve a mezclar cada día (`generateFusionTracks`). Funciona con cualquier sesión, porque usa el chat y no Spotify.
+- Los amigos que aún no comparten sus gustos quedan fuera, y un aviso lo dice.
+- El servidor ya está en spotv3 (451aa4f, Vercel en verde).
+- Comprobado: `vitest` completo, 1420 pruebas. En Chromium, la fusión de tres personas se guarda como «Fusión: tú, Mapu y Leo», con 60 canciones como límite y renovación diaria.
 
 ## 2026-12-24 · Letras traducidas más fiables
 

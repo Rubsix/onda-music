@@ -750,7 +750,9 @@ export default function PlaylistView({
     : localData?.autoRefresh?.intervalDays
       ? localData.autoRefresh.source === "spotify-top-tracks"
         ? "Top personal · renovación desde ONDA"
-        : "Selección de DJ Livi · renovación desde ONDA"
+        : localData.autoRefresh.source === "fusion"
+          ? "Playlist fusión · se renueva con los gustos de todos"
+          : "Selección de DJ Livi · renovación desde ONDA"
       : isLocal
         ? localData?.collaborative
           ? "Playlist colaborativa · Spotify"
@@ -938,7 +940,9 @@ export default function PlaylistView({
                 )}
                 {localData?.autoRefresh?.intervalDays != null && (
                   <span className="mt-2 block text-xs text-sub">
-                    DJ Livi la actualiza cada {localData.autoRefresh.intervalDays} {localData.autoRefresh.intervalDays === 1 ? "día" : "días"} al abrir ONDA en este navegador.
+                    {localData.autoRefresh.source === "fusion"
+                      ? `Se actualiza cada ${localData.autoRefresh.intervalDays === 1 ? "día" : `${localData.autoRefresh.intervalDays} días`} con tus gustos y los de ${(localData.autoRefresh.friends ?? []).map((friend) => friend.name).join(", ")}, al abrir ONDA.`
+                      : `DJ Livi la actualiza cada ${localData.autoRefresh.intervalDays} ${localData.autoRefresh.intervalDays === 1 ? "día" : "días"} al abrir ONDA en este navegador.`}
                   </span>
                 )}
                 {localData?.autoRefresh?.lastError && (

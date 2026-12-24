@@ -8,8 +8,6 @@ export const TASTE_TRACKS = 50;
 export const TASTE_ARTISTS = 20;
 
 export interface TasteSample { tracks: ChatTrack[]; artists: string[]; updatedAt: number }
-export interface FusionTrack extends ChatTrack { from: "both" | "me" | "friend" }
-export interface FusionResult { tracks: FusionTrack[]; shared: number; sharedArtists: string[]; affinity: number }
 
 const norm = (value: string) => value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 const identity = (track: ChatTrack) => `${norm(track.title)}|${norm(track.artist.split(",")[0] ?? "")}`;
@@ -48,36 +46,62 @@ export function tasteAffinity(mine: TasteSample, theirs: TasteSample): number {
   return Math.round(Math.min(1, tracks * 0.5 + artists * 0.5) * 100);
 }
 
+/* ------------------------------ fusión en grupo ------------------------------ */
+
+export interface FusionPerson { id: string; name: string; sample: TasteSample }
+export interface GroupFusionTrack extends ChatTrack { by: string[] }
+export interface GroupFusionResult { tracks: GroupFusionTrack[]; shared: number; sharedArtists: string[]; affinity: number }
+
 /**
- * Lista fusión: primero lo que les gusta a los dos; luego canciones de artistas que ambos
- * escuchan; luego se turnan una y una. Sin repetir.
+ * Fusión de 2 o más personas: primero lo que les gusta a varias (más votos, antes); luego
+ * canciones de artistas que escuchan al menos dos, turnándose; y después una de cada
+ * persona por turno. `by` dice a quién le gusta cada canción.
  */
-export function buildFusion(mine: TasteSample, theirs: TasteSample, limit = 60): FusionResult {
-  const theirIds = new Set(theirs.tracks.map(identity));
-  const myArtists = new Set([...mine.artists.map(norm), ...mine.tracks.map(firstArtist)]);
-  const theirArtists = new Set([...theirs.artists.map(norm), ...theirs.tracks.map(firstArtist)]);
-  const sharedArtistKeys = new Set([...myArtists].filter((artist) => artist && theirArtists.has(artist)));
+export function buildGroupFusion(people: readonly FusionPerson[], limit = 60): GroupFusionResult {
+  const owners = new Map<string, Set<string>>();
+  for (const person of people) for (const track of person.sample.tracks) {
+    const id = identity(track);
+    if (!owners.has(id)) owners.set(id, new Set());
+    owners.get(id)!.add(person.name);
+  }
+  const artistOwners = new Map<string, Set<string>>();
+  for (const person of people) {
+    for (const artist of [...person.sample.artists.map(norm), ...person.sample.tracks.map(firstArtist)]) {
+      if (!artist) continue;
+      if (!artistOwners.has(artist)) artistOwners.set(artist, new Set());
+      artistOwners.get(artist)!.add(person.id);
+    }
+  }
+  const sharedArtistKeys = new Set([...artistOwners].filter(([, set]) => set.size >= 2).map(([artist]) => artist));
   const seen = new Set<string>();
-  const out: FusionTrack[] = [];
-  const push = (track: ChatTrack, from: FusionTrack["from"]) => {
+  const out: GroupFusionTrack[] = [];
+  const push = (track: ChatTrack) => {
     const id = identity(track);
     if (seen.has(id) || seen.has(track.key) || out.length >= limit) return;
     seen.add(id);
     seen.add(track.key);
-    out.push({ ...track, from });
+    out.push({ ...track, by: [...(owners.get(id) ?? [])] });
   };
-  for (const track of mine.tracks) if (theirIds.has(identity(track))) push(track, "both");
+  const all = people.flatMap((person) => person.sample.tracks);
+  all.filter((track) => (owners.get(identity(track))?.size ?? 0) >= 2)
+    .sort((a, b) => (owners.get(identity(b))?.size ?? 0) - (owners.get(identity(a))?.size ?? 0))
+    .forEach(push);
   const shared = out.length;
-  const bySharedArtist = (list: ChatTrack[], from: "me" | "friend") => list.filter((track) => sharedArtistKeys.has(firstArtist(track))).forEach((track) => push(track, from));
-  bySharedArtist(mine.tracks, "me");
-  bySharedArtist(theirs.tracks, "friend");
-  const longest = Math.max(mine.tracks.length, theirs.tracks.length);
-  for (let i = 0; i < longest && out.length < limit; i++) {
-    if (mine.tracks[i]) push(mine.tracks[i], "me");
-    if (theirs.tracks[i]) push(theirs.tracks[i], "friend");
+  const turns = (pick: (track: ChatTrack) => boolean) => {
+    const lists = people.map((person) => person.sample.tracks.filter(pick));
+    const longest = Math.max(0, ...lists.map((list) => list.length));
+    for (let i = 0; i < longest && out.length < limit; i++) for (const list of lists) if (list[i]) push(list[i]);
+  };
+  turns((track) => sharedArtistKeys.has(firstArtist(track)));
+  turns(() => true);
+  const names = new Map<string, string>();
+  for (const person of people) for (const name of [...person.sample.artists, ...person.sample.tracks.map((track) => (track.artist.split(",")[0] ?? "").trim())]) {
+    if (name && sharedArtistKeys.has(norm(name)) && !names.has(norm(name))) names.set(norm(name), name);
   }
-  const sharedArtists = [...mine.artists, ...mine.tracks.map((track) => (track.artist.split(",")[0] ?? "").trim())]
-    .filter((name, index, list) => name && sharedArtistKeys.has(norm(name)) && list.findIndex((other) => norm(other) === norm(name)) === index)
+  const sharedArtists = [...names.values()]
+    .sort((a, b) => (artistOwners.get(norm(b))?.size ?? 0) - (artistOwners.get(norm(a))?.size ?? 0))
     .slice(0, 8);
-  return { tracks: out, shared, sharedArtists, affinity: tasteAffinity(mine, theirs) };
+  let total = 0, pairs = 0;
+  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) { total += tasteAffinity(people[i].sample, people[j].sample); pairs++; }
+  return { tracks: out, shared, sharedArtists, affinity: pairs ? Math.round(total / pairs) : 0 };
 }

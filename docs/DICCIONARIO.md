@@ -166,7 +166,8 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `startJamDuel` / `voteJamDuel` / `finishJamDuel` | `jam-store.ts` | Duelo del Laboratorio: abre uno entre dos canciones, un voto por persona, y devuelve la ganadora (`duelWinner`). |
 | `duelCandidates` / `queueWithNext` | `lab/jam-duel.ts` | Elige las dos siguientes distintas de la cola y pone la ganadora justo después. |
 | `publishTaste` / `getFusion` | `social-store.ts` | Muestra de gustos que comparto con mis amigos, y la mía junto a la de un amigo. |
-| `buildFusion` / `tasteAffinity` | `lab/fusion.ts` | Playlist fusión entre dos personas y su porcentaje de afinidad. |
+| `buildGroupFusion` / `tasteAffinity` | `lab/fusion.ts` | Mezcla de gustos de 2 o más personas y el porcentaje de afinidad. |
+| `generateFusionTracks` | `lab/fusion-playlist.ts` | Arma la playlist fusión con los gustos actuales de los amigos; la usa también la renovación diaria. |
 | `getSharedPlaylist` / `editSharedPlaylist` | `social-store.ts` | Playlist en común entre dos amigos del chat (hasta 100). |
 | `syncChatAlerts()` | `social-client.ts` | Le pasa a Android la identidad del chat para los avisos de mensajes, o los apaga. |
 | `ChatAlerts.pending(…)` / `ChatCheckWorker` | Android | Qué mensajes avisar y el trabajo en segundo plano que revisa el buzón. |

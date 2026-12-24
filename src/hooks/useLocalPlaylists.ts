@@ -272,7 +272,9 @@ async function refreshDuePlaylists(): Promise<void> {
     for (const snapshot of due) {
       const session = getClientSession();
       if (snapshot.ownerUserId && snapshot.ownerUserId !== session?.userId) continue;
-      if (session?.mode === "profile" || session?.mode === "guest") {
+      // La fusión usa el chat, no la cuenta de Spotify: se renueva con cualquier sesión.
+      const isFusion = snapshot.autoRefresh?.source === "fusion";
+      if (!isFusion && (session?.mode === "profile" || session?.mode === "guest")) {
         const current = playlistsMap.get(snapshot.id);
         if (current?.autoRefresh) {
           current.autoRefresh = {
@@ -295,6 +297,9 @@ async function refreshDuePlaylists(): Promise<void> {
             `me/top/tracks?limit=${refreshSnapshot.trackLimit}&aggregate=1`,
           );
           tracks = (result.items ?? []).map((track) => toTrack(track)).slice(0, refreshSnapshot.trackLimit);
+        } else if (refreshSnapshot.source === "fusion" && refreshSnapshot.friends?.length) {
+          const { generateFusionTracks } = await import("@/lib/lab/fusion-playlist");
+          tracks = (await generateFusionTracks(refreshSnapshot.friends, refreshSnapshot.trackLimit)).tracks;
         } else if (refreshSnapshot.source === "dj-request" && refreshSnapshot.prompt) {
           const response = await apiFetch("/api/dj", {
             method: "POST",
@@ -334,6 +339,7 @@ async function refreshDuePlaylists(): Promise<void> {
           Date.now(),
           refresh.source,
           refresh.prompt,
+          refresh.friends,
         );
         current.spotifySync = remoteId ? "synced" : "local-only";
         current.spotifySyncError = undefined;
@@ -683,7 +689,7 @@ export function useLocalPlaylists() {
     id: string,
     intervalDays: number | null,
     trackLimit?: number,
-    options?: { source?: PlaylistAutoRefresh["source"]; prompt?: string },
+    options?: { source?: PlaylistAutoRefresh["source"]; prompt?: string; friends?: { id: string; name: string }[] },
   ): PlaylistAutoRefresh => {
     hydrate();
     const pl = playlistsMap.get(id);
@@ -693,10 +699,12 @@ export function useLocalPlaylists() {
     if (limit < 1) throw new Error("La playlist no tiene un criterio de actualización guardado.");
     const source = options?.source ?? previous?.source ?? "spotify-top-tracks";
     const prompt = options?.prompt ?? previous?.prompt;
+    const friends = options?.friends ?? previous?.friends;
     if (source === "dj-request" && !prompt) {
       throw new Error("No quedó guardada la petición musical que debe repetirse.");
     }
-    pl.autoRefresh = createPlaylistAutoRefresh(intervalDays, limit, Date.now(), source, prompt);
+    if (source === "fusion" && !friends?.length) throw new Error("La fusión no tiene amigos guardados.");
+    pl.autoRefresh = createPlaylistAutoRefresh(intervalDays, limit, Date.now(), source, prompt, friends);
     playlistsMap.set(id, { ...pl });
     persist();
     emit();

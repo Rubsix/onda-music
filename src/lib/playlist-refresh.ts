@@ -1,5 +1,7 @@
 export interface PlaylistAutoRefresh {
-  source: "spotify-top-tracks" | "dj-request";
+  source: "spotify-top-tracks" | "dj-request" | "fusion";
+  /** Playlist fusión (Laboratorio): amigos del chat cuyos gustos se combinan. */
+  friends?: { id: string; name: string }[];
   /** Saved DJ query used again when a DJ-request playlist is refreshed. */
   prompt?: string;
   /** Null means the playlist can be refreshed but has no recurrence enabled. */
@@ -24,12 +26,14 @@ export function createPlaylistAutoRefresh(
   now = Date.now(),
   source: PlaylistAutoRefresh["source"] = "spotify-top-tracks",
   prompt?: string,
+  friends?: { id: string; name: string }[],
 ): PlaylistAutoRefresh {
   const interval = intervalDays === null ? null : normalizeRefreshIntervalDays(intervalDays);
   const lastRefreshedAt = new Date(now).toISOString();
   return {
     source,
     ...(source === "dj-request" && prompt ? { prompt } : {}),
+    ...(source === "fusion" && friends?.length ? { friends: friends.slice(0, 10).map((friend) => ({ id: friend.id, name: friend.name })) } : {}),
     intervalDays: interval,
     trackLimit: Number.isFinite(trackLimit) ? Math.max(1, Math.min(100, Math.floor(trackLimit))) : 1,
     lastRefreshedAt,

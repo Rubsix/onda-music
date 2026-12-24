@@ -1,7 +1,9 @@
 "use client";
 
-import { AudioWaveform, ChevronDown, ChevronRight, Folder, FolderPlus, Heart, Link2, MoreVertical, Pin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { AudioWaveform, ChevronDown, Combine, ChevronRight, Folder, FolderPlus, Heart, Link2, MoreVertical, Pin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import AiPlaylistSheet from "@/components/AiPlaylistSheet";
+import FusionPlaylistSheet from "@/components/FusionPlaylistSheet";
+import { useLabEnabled } from "@/lib/lab/flags";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import {
   MAX_PINS,
@@ -97,6 +99,8 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
   const noResults = q.length > 0 && filteredLocalPlaylists.length === 0 && filteredSpotifyPlaylists.length === 0 && filteredAlbums.length === 0;
 
   const [aiOpen, setAiOpen] = useState(false);
+  const [fusionOpen, setFusionOpen] = useState(false);
+  const labOn = useLabEnabled();
   const handleCreate = async () => {
     const num = (localPlaylists.length || 0) + (playlists?.length || 0) + 1;
     const id = await createPlaylist(`Mi Playlist n.º ${num}`);
@@ -150,6 +154,17 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
           <Sparkles className="h-4 w-4" />
           Con IA
         </button>
+        {labOn && (
+          <button
+            type="button"
+            onClick={() => setFusionOpen(true)}
+            aria-label="Playlist fusión con amigos"
+            className="flex items-center gap-1.5 rounded-full border border-violet-300/40 bg-violet-400/10 px-3 py-1 text-xs font-bold text-violet-200 hover:bg-violet-400/20"
+          >
+            <Combine className="h-4 w-4" />
+            Fusión
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void handleCreate()}
@@ -162,6 +177,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
         </div>
       </div>
       {aiOpen && <AiPlaylistSheet onClose={() => setAiOpen(false)} onCreated={(id) => navigate({ type: "playlist", id })} />}
+      {fusionOpen && <FusionPlaylistSheet onClose={() => setFusionOpen(false)} onCreated={(id) => { setFusionOpen(false); navigate({ type: "playlist", id }); }} />}
       {cs?.mode === "profile" && (
         <p role="note" className="mx-3 mb-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100/80">
           Estás conectado solo al perfil público. Para ver playlists privadas, cambia a la conexión completa de Spotify.
