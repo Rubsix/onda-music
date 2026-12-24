@@ -13,6 +13,46 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Funciones del Laboratorio a la app oficial
+
+**Pedido del usuario:**
+
+- Llevar a la oficial 24 funciones del Laboratorio, cada una en su sitio cuando lo tenga.
+- Corregir el clip, permitir elegir qué parte de la letra compartir, ampliar los años de la máquina del tiempo y añadir más gestos.
+
+**Hecho:**
+
+- **Reparto por canal** (`lab/flags.ts`):
+  - `useLabAccess()` devuelve "lab" en ONDA Test (Laboratorio completo), "extras" en la oficial (`EXTRAS_CHANNELS = ["android"]`) y "none" en la web.
+  - `GRADUATED_LAB_CARDS` lista lo que pasó a la oficial, y `useLabFeature(id)` dice si una función está en este canal.
+  - En la oficial, la sección se llama «Extras» y muestra solo lo que pasó y no tiene otro sitio (`PLACED_LAB_CARDS`).
+  - Siguen solo en ONDA Test: el visualizador, audífonos y carro, y el duelo del Jam.
+- **Cada función en su sitio:**
+  - La fusión, en la Biblioteca.
+  - La playlist en común, en la conversación con cada amigo: botón de lista y `SharedPlaylistPanel`.
+  - Las letras traducidas, en Configuración (`lyrics-below.ts`): la traducción va debajo de cada línea, en la vista previa y en la letra a pantalla completa.
+  - El clip para estados, en el menú de la canción que suena (`StatusClipSheet`, se abre desde `LabRuntime`).
+  - El modo coche, en el menú de la cuenta (menú del avatar y panel de ONDA Test).
+- **Android:**
+  - Los permisos de la alarma y de la ubicación, y `LabAlarmReceiver`, pasaron al manifiesto principal. La prueba `flags.test.ts` ahora exige la nueva regla.
+- **Clip:**
+  - **Causa del fallo:** `PluginCall.getLong()` de Capacitor solo acepta `Long`, y los números de JavaScript llegan como `Integer`. Por eso `startMs` siempre valía 0.
+  - **Arreglo:** el lector nuevo `PluginArgs.toLong` acepta cualquier número. Se usa en `makeClip`, en `ackNotificationAction` y en `positionMs` de `setQueue`, aunque la interfaz hoy no manda este último.
+- **Compartir letra:** `LyricShareSheet` permite elegir hasta 4 líneas y comparte la imagen o, en Android, un video con ese tramo (`clipSpanForLines`).
+- **Máquina del tiempo:** ahora va de 1950 a hoy, con las décadas de los 50s, 60s y 2020s, y botones de −1 y +1 año.
+- **Gestos** (`GestureRules`):
+  - Agitar tres veces para volver a la canción anterior.
+  - Pasar la mano dos veces sobre el sensor de proximidad para pausar o seguir. Si el sensor queda tapado más de 0,9 s, como en el bolsillo, no cuenta.
+
+**Comprobado:**
+
+- Pruebas Java locales: `PluginArgsTest` (2) y `GestureRulesTest` (2).
+- `vitest` completo: 1427 pruebas. Lint y tipos en verde.
+- En Chromium: el Laboratorio muestra las marcas «En la oficial» y el interruptor de Configuración guarda la preferencia.
+- `LabMotion`, el plugin y `ClipMaker` solo se compilan en CI.
+
+**Falta:** probar en el teléfono el clip, los gestos nuevos y la oficial con «Extras».
+
 ## 2026-12-24 · Jam: barra sobre el reproductor y modos de la cola
 
 **Hecho:**

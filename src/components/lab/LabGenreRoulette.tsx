@@ -200,7 +200,7 @@ function GenreRoulette({ game }: { game: GenreGameState }) {
     <div className="fixed inset-0 z-[300] flex flex-col overflow-y-auto bg-[#0b0b12] text-white" role="dialog" aria-modal="true" aria-label="Ruleta de géneros">
       <div className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),16px)]">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-sub">Laboratorio</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-sub">Ruleta de géneros</p>
           <h2 className="text-xl font-extrabold">Ruleta de géneros</h2>
         </div>
         {phase === "intro" ? (

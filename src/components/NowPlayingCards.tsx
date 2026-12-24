@@ -73,7 +73,10 @@ export function LyricsPreviewCard({
   onToggleLang,
   transProgress,
   onShare,
+  below,
 }: {
+  /** Traducción bajo cada línea (opción «Letras traducidas» de Configuración). */
+  below?: readonly (string | null)[] | null;
   lines: readonly LyricLine[];
   activeLineIdx: number;
   synced: boolean;
@@ -124,6 +127,7 @@ export function LyricsPreviewCard({
               }`}
             >
               {line.words || "♪"}
+              {below?.[idx] && <span className="mt-0.5 block text-sm font-semibold leading-snug text-white/55">{below[idx]}</span>}
             </button>
           );
         })}

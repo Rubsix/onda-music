@@ -27,6 +27,7 @@ import {
   MicVocal,
   Radio,
   Share2,
+  Clapperboard,
   Image as ImageIcon,
   Timer,
   Trash2,
@@ -45,6 +46,8 @@ import { trackShareLink } from "@/lib/public-web";
 import { toast } from "@/lib/toast";
 import { chatTrackFrom, shareToFriend } from "@/lib/social-client";
 import { saveCoverImage, shareTrackCard } from "@/lib/share-card";
+import { useLabFeature } from "@/lib/lab/flags";
+import { setLabLive } from "@/lib/lab/store";
 import { queueDownloads } from "@/lib/downloads";
 import { removeTrackOffline, useOfflineIndex, useOnline } from "@/lib/offline";
 import { SNOOZE_DAYS, isHiddenIn, isSnoozed, setHiddenIn, snoozeTrack, unsnoozeTrack, useListeningControls } from "@/lib/listening-controls";
@@ -90,6 +93,7 @@ export default function TrackSheet({
   onOpenArtist?: (id: string) => void;
 }) {
   const p = usePlayer();
+  const clipFeature = useLabFeature("status-clip") && isAndroid();
   const { likedOf, toggle } = useLikes([track]);
   const online = useOnline();
   const offlineEntry = useOfflineIndex().find((entry) => entry.key === track.key);
@@ -179,6 +183,11 @@ export default function TrackSheet({
           <button type="button" className={row} onClick={() => close(() => void shareTrackCard(track))}>
             <ImageIcon className={icon} /> Compartir tarjeta
           </button>
+          {clipFeature && p.current?.key === track.key && (
+            <button type="button" className={row} onClick={() => close(() => setLabLive({ clipOpen: true }))}>
+              <Clapperboard className={icon} /> Clip para estados
+            </button>
+          )}
           {track.image && (
             <button type="button" className={row} onClick={() => close(() => void saveCoverImage(track))}>
               <Download className={icon} /> Guardar portada

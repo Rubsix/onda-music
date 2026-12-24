@@ -1,7 +1,9 @@
 "use client";
 
+import { useLabFeature } from "@/lib/lab/flags";
+import { SharedPlaylistPanel } from "@/components/lab/LabStudioCards";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Check, Copy, Headphones, ListPlus, MessageCircle, Music, Play, Send, Share2, UserMinus, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Headphones, ListMusic, ListPlus, MessageCircle, Music, Play, Send, Share2, UserMinus, UserPlus, X } from "lucide-react";
 import { Share } from "@capacitor/share";
 import { usePlayerControls } from "@/hooks/player-context";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
@@ -434,6 +436,8 @@ function Conversation({ friend, myId, share, clearShare, onBack, onJoinJam }: {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const sharedOn = useLabFeature("shared-playlist");
+  const [sharedOpen, setSharedOpen] = useState(false);
   const lastAtRef = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -501,10 +505,23 @@ function Conversation({ friend, myId, share, clearShare, onBack, onJoinJam }: {
           </div>
         )}
       >
+        {sharedOn && (
+          <button type="button" onClick={() => setSharedOpen((open) => !open)} aria-pressed={sharedOpen} aria-label={`Playlist en común con ${friend.name}`} title="Playlist en común"
+            className={`grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 ${sharedOpen ? "text-green" : "text-sub hover:text-white"}`}>
+            <ListMusic className="h-4.5 w-4.5" />
+          </button>
+        )}
         <button type="button" onClick={() => setConfirmRemove(true)} aria-label={`Eliminar a ${friend.name} de tus amigos`} title="Eliminar amigo" className="grid h-10 w-10 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white">
           <UserMinus className="h-4.5 w-4.5" />
         </button>
       </Header>
+
+      {sharedOn && sharedOpen && (
+        <div className="max-h-[55%] shrink-0 overflow-y-auto border-b border-white/10 bg-teal-500/[0.06] px-4 py-3">
+          <p className="mb-2 text-sm font-extrabold text-white">Playlist en común con {friend.name}</p>
+          <SharedPlaylistPanel friend={friend} myId={myId} />
+        </div>
+      )}
 
       {confirmRemove && (
         <div className="flex items-center gap-2 border-b border-white/10 bg-red-500/10 px-4 py-2.5 text-sm">

@@ -15,6 +15,7 @@ import {
   LogOut,
   PartyPopper,
   Plus,
+  Car,
   Radio,
   Server,
   Settings2,
@@ -26,7 +27,8 @@ import { openMailHistory } from "@/components/MailHistoryModal";
 import { openPartyMode } from "@/components/PartyMode";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch } from "@/lib/backend";
-import { useLabEnabled } from "@/lib/lab/flags";
+import { useLabEnabled, useLabFeature } from "@/lib/lab/flags";
+import { setLabLive } from "@/lib/lab/store";
 import { isAndroid } from "@/lib/native";
 import { clearClientSession } from "@/lib/session-client";
 import { openChat, unreadTotal, useSocial } from "@/lib/social-client";
@@ -111,6 +113,7 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
 }) {
   const social = useSocial();
   const labEnabled = useLabEnabled();
+  const carMode = useLabFeature("car-mode");
   const panelRef = useRef<HTMLDivElement | null>(null);
   const guest = me.id === "guest";
   const friends = social.inbox?.friends ?? [];
@@ -190,6 +193,7 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
           <button type="button" className={item} onClick={then(() => window.dispatchEvent(new CustomEvent("onda:open-jam")))}><Radio className={icon} /> Jam: escuchar juntos</button>
           <button type="button" className={item} onClick={then(openPartyMode)}><PartyPopper className={icon} /> Modo fiesta</button>
           <button type="button" className={item} onClick={then(openMailHistory)}><Gift className={icon} /> Mis dedicatorias</button>
+          {carMode && <button type="button" className={item} onClick={then(() => setLabLive({ carModeOpen: true }))}><Car className={icon} /> Modo coche</button>}
           {labEnabled && <button type="button" className={item} onClick={go({ type: "lab" })}><FlaskConical className={icon} /> Laboratorio</button>}
 
           {/* Amigos, como la fila de actividad de Spotify */}

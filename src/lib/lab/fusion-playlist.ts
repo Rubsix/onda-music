@@ -76,7 +76,7 @@ export async function generateFusionTracks(friends: readonly FusionFriend[], lim
   }
   if (!people.length) {
     throw new Error(missing.length === 1
-      ? `${missing[0]} aún no comparte sus gustos. Pídele que active «Compartir mis gustos» en el Laboratorio.`
+      ? `${missing[0]} aún no comparte sus gustos. Pídele que active «Compartir mis gustos» al crear una fusión.`
       : "Ninguno de esos amigos comparte sus gustos todavía.");
   }
   mine ??= { ...(await localTasteSample()), updatedAt: Date.now() };

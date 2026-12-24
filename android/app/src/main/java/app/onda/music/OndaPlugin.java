@@ -178,11 +178,19 @@ public final class OndaPlugin extends Plugin {
         org.json.JSONArray actions = NotificationActionStore.list(getContext());
         if (actions.length() > 0) notifyListeners("notificationActionsChanged", new JSObject().put("actions", actions));
     }
+    /**
+     * Número entero de la llamada. call.getLong() solo acepta Long, y un número de
+     * JavaScript como 75000 llega como Integer (o Double): devolvía el valor por defecto
+     * y el clip salía siempre desde el segundo 0.
+     */
+    static long longArg(PluginCall call, String name, long fallback) {
+        return PluginArgs.toLong(call.getData().opt(name), fallback);
+    }
     @PluginMethod public void getPendingNotificationActions(PluginCall call) {
         call.resolve(new JSObject().put("actions", NotificationActionStore.list(getContext())));
     }
     @PluginMethod public void ackNotificationAction(PluginCall call) {
-        long id = call.getLong("id", 0L);
+        long id = longArg(call, "id", 0L);
         io.execute(() -> {
             try { NotificationActionStore.acknowledge(getContext(), id); call.resolve(); }
             catch (Exception error) { call.reject("No se pudo confirmar la acción de notificación."); }
@@ -272,7 +280,7 @@ public final class OndaPlugin extends Plugin {
     }
     @PluginMethod public void setQueue(PluginCall call) {
         service(call, current -> {
-            current.setQueue(call.getArray("tracks", new JSArray()), call.getInt("index", 0), call.getLong("positionMs", 0L), call.getBoolean("play", true), call.getString("backend", ""), call.getString("contextId"));
+            current.setQueue(call.getArray("tracks", new JSArray()), call.getInt("index", 0), longArg(call, "positionMs", 0L), call.getBoolean("play", true), call.getString("backend", ""), call.getString("contextId"));
             call.resolve();
         });
     }
@@ -563,10 +571,12 @@ public final class OndaPlugin extends Plugin {
     }
     @PluginMethod public void labMotion(PluginCall call) {
         LabMotion motion = LabMotion.get(getContext());
-        if (call.hasOption("shake") || call.hasOption("flip") || call.hasOption("running")) {
-            motion.configure(call.getBoolean("shake", motion.shake()), call.getBoolean("flip", motion.flip()), call.getBoolean("running", motion.running()));
+        if (call.hasOption("shake") || call.hasOption("flip") || call.hasOption("running") || call.hasOption("shakeBack") || call.hasOption("wave")) {
+            motion.configure(call.getBoolean("shake", motion.shake()), call.getBoolean("flip", motion.flip()), call.getBoolean("running", motion.running()),
+                    call.getBoolean("shakeBack", motion.shakeBack()), call.getBoolean("wave", motion.wave()));
         }
-        call.resolve(new JSObject().put("shake", motion.shake()).put("flip", motion.flip()).put("running", motion.running()));
+        call.resolve(new JSObject().put("shake", motion.shake()).put("flip", motion.flip()).put("running", motion.running())
+                .put("shakeBack", motion.shakeBack()).put("wave", motion.wave()).put("hasProximity", motion.hasProximity()));
     }
     @PluginMethod public void labAlarm(PluginCall call) {
         String action = call.getString("action", "get");
@@ -673,7 +683,7 @@ public final class OndaPlugin extends Plugin {
         if (key == null || key.isEmpty() || base64 == null || base64.isEmpty() || base64.length() > 12_000_000) { call.reject("Clip inválido."); return; }
         byte[] png;
         try { png = android.util.Base64.decode(base64, android.util.Base64.DEFAULT); } catch (IllegalArgumentException error) { call.reject("Imagen inválida."); return; }
-        long start = call.getLong("startMs", 0L), length = call.getLong("durationMs", 15_000L), song = call.getLong("songMs", 0L);
+        long start = longArg(call, "startMs", 0L), length = longArg(call, "durationMs", 15_000L), song = longArg(call, "songMs", 0L);
         ClipMaker.make(getContext(), key, png, start, length, song, call.getString("text", ""), (error) -> {
             if (error == null) call.resolve(); else call.reject(error);
         });

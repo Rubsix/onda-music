@@ -16,7 +16,8 @@ import java.util.ArrayDeque;
 
 /**
  * Laboratorio · gestos y ritmo con el acelerómetro (sin permisos especiales):
- *  - agitar el teléfono → siguiente canción;
+ *  - agitar el teléfono dos veces → siguiente canción; tres veces → la anterior;
+ *  - pasar la mano dos veces sobre la pantalla (sensor de proximidad) → pausa o sigue;
  *  - boca abajo sobre la mesa → pausa; al voltearlo (hasta 30 min) → sigue;
  *  - modo correr: cuenta pasos por minuto y los avisa a la app.
  * Solo escucha el sensor mientras el servicio de música existe y hay algo activado.
@@ -33,12 +34,16 @@ final class LabMotion implements SensorEventListener {
 
     private final SensorManager sensors;
     private final Sensor accelerometer;
+    private final Sensor proximity;
+    private boolean proximityRegistered;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean registered;
 
     // Agitar.
-    private long firstSpikeAt, lastShakeAt;
+    private final GestureRules.ShakeBurst burst = new GestureRules.ShakeBurst();
+    private long lastShakeAt;
+    private final GestureRules.WaveDetector waveDetector = new GestureRules.WaveDetector();
     // Boca abajo.
     private long faceDownSince, flipPausedAt;
     // Pasos.
@@ -51,6 +56,7 @@ final class LabMotion implements SensorEventListener {
         Context app = context.getApplicationContext();
         sensors = (SensorManager) app.getSystemService(Context.SENSOR_SERVICE);
         accelerometer = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        proximity = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_PROXIMITY);
         prefs = app.getSharedPreferences("onda-lab", Context.MODE_PRIVATE);
     }
 
@@ -59,8 +65,9 @@ final class LabMotion implements SensorEventListener {
         return instance;
     }
 
-    void configure(boolean shake, boolean flip, boolean running) {
-        prefs.edit().putBoolean("shake", shake).putBoolean("flip", flip).putBoolean("running", running).apply();
+    void configure(boolean shake, boolean flip, boolean running, boolean shakeBack, boolean wave) {
+        prefs.edit().putBoolean("shake", shake).putBoolean("flip", flip).putBoolean("running", running)
+                .putBoolean("shakeBack", shakeBack).putBoolean("wave", wave).apply();
         if (!running) steps.clear();
         refresh();
     }
@@ -68,41 +75,64 @@ final class LabMotion implements SensorEventListener {
     boolean shake() { return prefs.getBoolean("shake", false); }
     boolean flip() { return prefs.getBoolean("flip", false); }
     boolean running() { return prefs.getBoolean("running", false); }
+    boolean shakeBack() { return prefs.getBoolean("shakeBack", false); }
+    boolean wave() { return prefs.getBoolean("wave", false); }
+    boolean hasProximity() { return proximity != null; }
 
     /** Registra o suelta el sensor según los ajustes y si hay servicio de música. */
     void refresh() {
         main.post(() -> {
-            boolean want = accelerometer != null && OndaPlaybackService.instance != null && (shake() || flip() || running());
+            boolean service = OndaPlaybackService.instance != null;
+            boolean want = accelerometer != null && service && (shake() || shakeBack() || flip() || running());
             if (want && !registered) registered = sensors.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME, main);
-            else if (!want && registered) { sensors.unregisterListener(this); registered = false; }
+            else if (!want && registered) { sensors.unregisterListener(this, accelerometer); registered = false; }
+            boolean wantProximity = proximity != null && service && wave();
+            if (wantProximity && !proximityRegistered) proximityRegistered = sensors.registerListener(this, proximity, SensorManager.SENSOR_DELAY_NORMAL, main);
+            else if (!wantProximity && proximityRegistered) { sensors.unregisterListener(this, proximity); proximityRegistered = false; }
         });
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 
     @Override public void onSensorChanged(SensorEvent event) {
-        float x = event.values[0], y = event.values[1], z = event.values[2];
         long now = SystemClock.elapsedRealtime();
+        if (event.sensor.getType() == Sensor.TYPE_PROXIMITY) {
+            boolean near = event.values[0] < Math.min(3f, event.sensor.getMaximumRange());
+            if (waveDetector.proximity(near, now)) toggleByWave();
+            return;
+        }
+        float x = event.values[0], y = event.values[1], z = event.values[2];
         float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
         boolean running = running();
         if (flip()) detectFlip(x, y, z, now);
         // Al correr el teléfono se sacude a cada paso: no confundirlo con «agitar».
-        if (shake() && !running) detectShake(magnitude, now);
+        if ((shake() || shakeBack()) && !running) detectShake(magnitude, now);
         if (running) detectStep(magnitude, now);
     }
 
     private void detectShake(float magnitude, long now) {
-        if (magnitude / SensorManager.GRAVITY_EARTH < 2.7f) return;
         if (now - lastShakeAt < 1_500) return;
-        if (firstSpikeAt == 0 || now - firstSpikeAt > 700) { firstSpikeAt = now; return; }
-        if (now - firstSpikeAt < 120) return; // el mismo golpe
-        firstSpikeAt = 0;
+        if (magnitude / SensorManager.GRAVITY_EARTH >= 2.7f) burst.spike(now);
+        int hits = burst.settle(now);
+        if (hits < 2) return;
         lastShakeAt = now;
         OndaPlaybackService service = OndaPlaybackService.instance;
-        if (service != null && service.labHasQueue()) {
+        if (service == null || !service.labHasQueue()) return;
+        if (hits >= 3 && shakeBack()) {
+            service.control("previous", 0);
+            emit("shakeBack");
+        } else if (shake()) {
             service.control("next", 0);
             emit("shake");
         }
+    }
+
+    private void toggleByWave() {
+        OndaPlaybackService service = OndaPlaybackService.instance;
+        if (service == null || !service.labHasQueue() || faceDownSince != 0) return;
+        boolean playing = service.labIsPlaying();
+        service.control(playing ? "pause" : "play", 0);
+        emit(playing ? "wavePause" : "waveResume");
     }
 
     private void detectFlip(float x, float y, float z, long now) {

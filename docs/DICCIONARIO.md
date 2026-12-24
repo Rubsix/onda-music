@@ -165,6 +165,11 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `shouldHardSyncJamPosition(…)` | `jam-playback-sync.ts` | Decide si el invitado debe saltar para igualar la posición (más de 1 s de diferencia, con pausa entre saltos). |
 | `startJamDuel` / `voteJamDuel` / `finishJamDuel` | `jam-store.ts` | Duelo del Laboratorio: abre uno entre dos canciones, un voto por persona, y devuelve la ganadora (`duelWinner`). |
 | `duelCandidates` / `queueWithNext` | `lab/jam-duel.ts` | Elige las dos siguientes distintas de la cola y pone la ganadora justo después. |
+| `useLabAccess` / `useLabFeature` | `lab/flags.ts` | Qué ve cada canal: el Laboratorio completo en ONDA Test, «Extras» en la oficial y nada en la web. |
+| `useLyricsBelow` | `lyrics-below.ts` | Traducción debajo de cada línea de la letra, si está activa en Configuración. |
+| `makeStatusClip` / `clipSpanForLines` | `status-clip.ts` | Crea el video del clip, y calcula el tramo de audio de las líneas elegidas. |
+| `PluginArgs.toLong` | `PluginArgs.java` | Lee números de JavaScript en el plugin (`getLong` de Capacitor no acepta Integer). |
+| `GestureRules` | `GestureRules.java` | Reglas de los gestos: golpes de una sacudida y pasadas de la mano. |
 | `setJamQueueMode` / `addJamQueueTrack` / `removeJamQueueTrack` | `jam-store.ts` | Modos de la cola del Jam y cambios de los invitados, que el anfitrión aplica en su latido. |
 | `applyJamQueueOps` | `jam-queue-modes.ts` | Aplica a la cola del anfitrión lo añadido o quitado por los invitados. |
 | `setJamQueueBridge` | `jam-queue-bridge.ts` | Desvía «Añadir a la cola» y «Quitar» del invitado hacia el Jam. |

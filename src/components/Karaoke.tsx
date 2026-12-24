@@ -94,7 +94,10 @@ export function KaraokeOverlay({
   lang,
   onToggleLang,
   transProgress,
+  below,
 }: {
+  /** Traducción bajo cada línea (opción «Letras traducidas» de Configuración). */
+  below?: readonly (string | null)[] | null;
   lines: { startMs: number; words: string }[];
   activeLineIdx: number;
   synced: boolean;
@@ -224,6 +227,7 @@ export function KaraokeOverlay({
                 {isActive && lineRatio !== null && line.words
                   ? <KaraokeWords words={line.words} ratio={lineRatio} />
                   : line.words || "♪"}
+                {below?.[idx] && <span className="mt-1 block text-base font-semibold leading-snug tracking-normal text-white/60 md:text-2xl">{below[idx]}</span>}
               </button>
             );
           })}

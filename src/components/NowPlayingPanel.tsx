@@ -33,7 +33,8 @@ import { msToTime } from "@/lib/format";
 import { useOfflineIndex } from "@/lib/offline";
 import { toast } from "@/lib/toast";
 import { translateLyricsLines } from "@/lib/lyrics-translate";
-import { lyricExcerpt, shareTrackCard } from "@/lib/share-card";
+import { useLyricsBelow } from "@/lib/lyrics-below";
+import LyricShareSheet from "@/components/LyricShareSheet";
 import { useAnimatedBackdrop } from "@/lib/np-backdrop";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { saveMoment } from "@/lib/saved-moments";
@@ -247,6 +248,11 @@ export default function NowPlayingPanel({
   const momentNote = showMomentForm ? momentForm.note : "";
 
   const lines = useMemo(() => lyrics?.lines ?? [], [lyrics]);
+  // «Letras traducidas» (Configuración): la traducción debajo de la letra original.
+  const lyricsBelow = useLyricsBelow(trackKey, lines);
+  // Compartir letra: abre la hoja para elegir qué líneas (desde la que suena).
+  const [lyricShareFrom, setLyricShareFrom] = useState<number | null>(null);
+  const below = lyricsLang === "orig" ? lyricsBelow : null;
   const displayLines = useMemo(() => {
     if (lyricsLang !== "es" || !trans || trans.trackKey !== trackKey) return lines;
     return lines.map((l, i) => (trans.lines[i] ? { ...l, words: trans.lines[i] as string } : l));
@@ -942,8 +948,12 @@ export default function NowPlayingPanel({
               lang={lyricsLang}
               onToggleLang={() => void toggleLyricsLang()}
               transProgress={transProgress}
-              onShare={(from) => void shareTrackCard(current, lyricExcerpt(displayLines, from))}
+              below={below}
+              onShare={(from) => setLyricShareFrom(from)}
             />
+          )}
+          {lyricShareFrom !== null && (
+            <LyricShareSheet track={current} lines={displayLines} synced={lyrics?.synced ?? false} from={lyricShareFrom} onClose={() => setLyricShareFrom(null)} />
           )}
           {showKaraoke && lines.length > 0 && (
             <KaraokeOverlay
@@ -958,6 +968,7 @@ export default function NowPlayingPanel({
               lang={lyricsLang}
               onToggleLang={() => void toggleLyricsLang()}
               transProgress={transProgress}
+              below={below}
             />
           )}
 

@@ -177,7 +177,10 @@ describe("máquina del tiempo", () => {
     expect(isYearRange("1998")).toBe(true);
     expect(isYearRange("1990-1999")).toBe(true);
     expect(isYearRange("1999-1990")).toBe(false);
-    expect(isYearRange("1950")).toBe(false);
+    // Desde 1950 (antes desde 1960).
+    expect(isYearRange("1950")).toBe(true);
+    expect(isYearRange("1949")).toBe(false);
+    expect(rangeLabel("1950-1959")).toBe("los 50s");
     expect(isYearRange("year:1998")).toBe(false);
     expect(timeMachineQueries("1998")[0]).toBe("year:1998");
     expect(timeMachineQueries("malo")).toEqual([]);

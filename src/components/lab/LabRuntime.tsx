@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePlayer } from "@/hooks/player";
-import { useLabEnabled } from "@/lib/lab/flags";
+import { useLabAccess } from "@/lib/lab/flags";
 import { loadCapsules, readyCapsules } from "@/lib/lab/capsule";
 import { loadFocus, saveFocus, tickFocus } from "@/lib/lab/focus";
 import { currentPosition, loadPlaces, placeAt, placesEnabled, recordPlay, savePlaces } from "@/lib/lab/places";
@@ -14,6 +14,7 @@ import LabVisualizer from "@/components/lab/LabVisualizer";
 import LabGuessGame from "@/components/lab/LabGuessGame";
 import LabGenreRoulette from "@/components/lab/LabGenreRoulette";
 import LabCarMode from "@/components/lab/LabCarMode";
+import { StatusClipSheet } from "@/components/lab/LabStudioCards";
 
 /**
  * Motor invisible del Laboratorio (solo ONDA Test): pasa los bloques de enfoque,
@@ -21,8 +22,9 @@ import LabCarMode from "@/components/lab/LabCarMode";
  * y avisa de los gestos. Vive en MusicApp junto a LiviAnnouncer.
  */
 export default function LabRuntime() {
-  const enabled = useLabEnabled();
-  if (!enabled) return null;
+  // También en la app oficial, para las funciones que ya pasaron a «Extras».
+  const access = useLabAccess();
+  if (access === "none") return null;
   return <LabEngine />;
 }
 
@@ -38,7 +40,7 @@ function LabEngine() {
       const ready = readyCapsules(loadCapsules());
       if (!ready.length) return;
       sessionStorage.setItem("onda.lab.capsuleNotice", "1");
-      const timer = window.setTimeout(() => live.current.flash(ready.length === 1 ? "🎁 Tienes una cápsula del tiempo lista para abrir en el Laboratorio." : `🎁 Tienes ${ready.length} cápsulas del tiempo listas en el Laboratorio.`), 4_000);
+      const timer = window.setTimeout(() => live.current.flash(ready.length === 1 ? "🎁 Tienes una cápsula del tiempo lista para abrir." : `🎁 Tienes ${ready.length} cápsulas del tiempo listas para abrir.`), 4_000);
       return () => window.clearTimeout(timer);
     } catch { /* sin almacenamiento */ }
   }, []);
@@ -135,6 +137,9 @@ function LabEngine() {
       Onda.addListener("labGesture", ({ name }) => {
         const messages: Record<string, string> = {
           shake: "Agitaste: siguiente canción",
+          shakeBack: "Agitaste tres veces: canción anterior",
+          wavePause: "Pasaste la mano: en pausa",
+          waveResume: "Pasaste la mano: seguimos",
           flipPause: "Boca abajo: en pausa",
           flipResume: "Volteado: seguimos",
         };
@@ -144,5 +149,12 @@ function LabEngine() {
     return () => { handles.forEach((handle) => void handle.then((h) => h.remove())); };
   }, []);
 
-  return <><LabVisualizer /><LabGuessGame /><LabGenreRoulette /><LabCarMode /></>;
+  return <><LabVisualizer /><LabGuessGame /><LabGenreRoulette /><LabCarMode /><LabClipSheet /></>;
+}
+
+/** Clip para estados abierto desde el menú de la canción que suena. */
+function LabClipSheet() {
+  const { clipOpen } = useLabLive();
+  if (!clipOpen || typeof document === "undefined") return null;
+  return <StatusClipSheet onClose={() => setLabLive({ clipOpen: false })} />;
 }

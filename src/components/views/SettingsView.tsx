@@ -2,7 +2,9 @@
 
 import AudioCacheSettings from "@/components/AudioCacheSettings";
 import { useState } from "react";
-import { AlarmClockOff, Check, Clapperboard, DownloadCloud, MessageCircle, Music2, Sparkles, X } from "lucide-react";
+import { AlarmClockOff, Check, Clapperboard, DownloadCloud, Languages, MessageCircle, Music2, Sparkles, X } from "lucide-react";
+import { setTranslatedLyricsOn, useTranslatedLyricsOn } from "@/lib/lyrics-below";
+import { useLabFeature } from "@/lib/lab/flags";
 import { setAnimatedBackdrop, useAnimatedBackdrop } from "@/lib/np-backdrop";
 import { DATA_SAVER_OPTIONS, setDataSaver, useDataSaver } from "@/lib/data-saver";
 import { privateSessionEndsAt, setPrivateSession, usePrivateSession } from "@/lib/private-session";
@@ -29,6 +31,8 @@ const MOTION_OPTIONS: { value: MotionPreference; label: string }[] = [
 ];
 
 export default function SettingsView({ onStartTutorial }: { onStartTutorial?: () => void }) {
+  const translatedLyricsAvailable = useLabFeature("translated-lyrics");
+  const lyricsBelowOn = useTranslatedLyricsOn();
   const youtubeMode = useYouTubeMode();
   const motionPreference = useMotionPreference();
   const [autoUpdate, setAutoUpdateState] = useState(() => getAutoUpdate());
@@ -291,6 +295,34 @@ export default function SettingsView({ onStartTutorial }: { onStartTutorial?: ()
         </button>
         )}
       </section>
+
+      {translatedLyricsAvailable && (
+        <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="lyrics-below-heading">
+          <h2 id="lyrics-below-heading" className="text-lg font-bold">Letras traducidas</h2>
+          <p className="mt-1 text-sm leading-6 text-sub">
+            Debajo de cada línea de la letra verás su traducción al español. Las canciones que ya están en español se quedan igual.
+          </p>
+          <button
+            type="button"
+            aria-pressed={lyricsBelowOn}
+            onClick={() => setTranslatedLyricsOn(!lyricsBelowOn)}
+            className={`mt-4 flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green ${
+              lyricsBelowOn ? "border-green/50 bg-green/10 hover:bg-green/15" : "border-white/10 bg-black/20 hover:bg-white/[0.06]"
+            }`}
+          >
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${lyricsBelowOn ? "bg-green text-black" : "bg-white/10 text-sub"}`}>
+              {lyricsBelowOn ? <Check className="h-4 w-4" strokeWidth={3} /> : <Languages className="h-4 w-4" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-bold">Traducir las letras al español</span>
+              <span className="block text-xs text-sub">{lyricsBelowOn ? "En la letra del reproductor y a pantalla completa" : "Solo la letra original"}</span>
+            </span>
+            <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${lyricsBelowOn ? "bg-green/15 text-green" : "bg-white/10 text-sub"}`}>
+              {lyricsBelowOn ? "Activado" : "Desactivado"}
+            </span>
+          </button>
+        </section>
+      )}
 
       {isAndroid() && (
         <section className="mt-4 rounded-2xl border border-white/10 bg-card p-5 md:p-6" aria-labelledby="chat-alerts-heading">

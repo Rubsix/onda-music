@@ -10,8 +10,9 @@ import { toast } from "@/lib/toast";
 import { useWeeklyPlaylists } from "@/hooks/useWeeklyPlaylists";
 import PullToRefresh from "@/components/PullToRefresh";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useLabEnabled } from "@/lib/lab/flags";
-import { ArrowLeft, BarChart3, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Download, FlaskConical, Gift, Home, Library, LogOut, Play, Search, Settings, Settings2, Sparkles, X } from "lucide-react";
+import { useLabAccess, useLabFeature } from "@/lib/lab/flags";
+import { setLabLive } from "@/lib/lab/store";
+import { ArrowLeft, BarChart3, Bell, Car, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Download, FlaskConical, Gift, Home, Library, LogOut, Play, Search, Settings, Settings2, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { SWRConfig } from "swr";
 import { PlayerProvider, usePlayer } from "@/hooks/player";
@@ -1227,7 +1228,9 @@ function UserMenu({
   onStartTutorial?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const labEnabled = useLabEnabled();
+  const labAccess = useLabAccess();
+  const labEnabled = labAccess !== "none";
+  const carMode = useLabFeature("car-mode");
   const avatar = pickImage(me.images, "sm");
 
   const handleLogout = () => {
@@ -1327,6 +1330,19 @@ function UserMenu({
             <Settings2 className="h-4 w-4" />
             Configuraciones
           </button>
+          {carMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setLabLive({ carModeOpen: true });
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-sm hover:bg-white/10"
+            >
+              <Car className="h-4 w-4 text-sky-300" />
+              Modo coche
+            </button>
+          )}
           {labEnabled && (
             <button
               type="button"
@@ -1337,7 +1353,7 @@ function UserMenu({
               className="flex w-full items-center gap-2 rounded px-3 py-2.5 text-left text-sm hover:bg-white/10"
             >
               <FlaskConical className="h-4 w-4 text-green" />
-              Laboratorio
+              {labAccess === "extras" ? "Extras" : "Laboratorio"}
             </button>
           )}
           <button

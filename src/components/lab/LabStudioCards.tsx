@@ -1,5 +1,6 @@
 "use client";
 
+import { requestLyricTranslation } from "@/lib/lyrics-below";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Car, Clapperboard, Languages, Play, UsersRound, X } from "lucide-react";
 import { usePlayerClock, usePlayerControls } from "@/hooks/player";
@@ -8,7 +9,9 @@ import { useLyrics } from "@/lib/lyrics";
 import { activeLyricLine, translateLyricLines } from "@/lib/lab/translate";
 import { setLabLive } from "@/lib/lab/store";
 import { isAndroid, Onda } from "@/lib/native";
-import { renderShareCard } from "@/lib/share-card";
+import { clipAvailable, makeStatusClip } from "@/lib/status-clip";
+import { createPortal } from "react-dom";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { Cover } from "@/components/ui";
 import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, formatLength } from "@/components/lab/LabUi";
 import { chatTrackFrom, editSharedPlaylist, getSharedPlaylist, openChat, trackFromChat, useSocial, type SharedPlaylistItem } from "@/lib/social-client";
@@ -41,20 +44,8 @@ export function TranslatedLyricsCard() {
     if (!current || !lines.length) return;
     setState("busy");
     setErrorText("");
-    const result = await translateLyricLines(current.key, lines.map((line) => line.words), {
-      android: isAndroid(),
-      native: (list) => Onda.translateLyrics({ lines: list }),
-      server: async (clean) => {
-        const response = await apiFetch("/api/lab/translate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ lines: clean }),
-          signal: AbortSignal.timeout(12_000),
-        });
-        const body = await response.json().catch(() => null) as { ok?: boolean; lines?: string[]; source?: string } | null;
-        return body?.ok && Array.isArray(body.lines) ? { lines: body.lines, source: body.source ?? "" } : null;
-      },
-    }).catch((error: unknown) => {
+    const result = await requestLyricTranslation(current.key, lines.map((line) => line.words)
+    ).catch((error: unknown) => {
       setErrorText(error instanceof Error && error.message ? error.message : "");
       return null;
     });
@@ -114,15 +105,26 @@ function TranslatedLines({ lines, translated, synced }: { lines: { startMs: numb
 
 const CLIP_LENGTHS = [{ id: 15, label: "15 s" }, { id: 30, label: "30 s" }];
 
-function canvasBase64(canvas: HTMLCanvasElement): string {
-  return canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
-}
-
 export function StatusClipCard() {
   if (!isAndroid()) {
-    return <AndroidOnly icon={<Clapperboard className="h-6 w-6" />} title="Clip para estados" text="Crea un video con el audio de la canción: solo en ONDA Test para Android." />;
+    return <AndroidOnly icon={<Clapperboard className="h-6 w-6" />} title="Clip para estados" text="Crea un video con el audio de la canción: solo en la app de Android." />;
   }
   return <StatusClip />;
+}
+
+/** El mismo clip, como hoja: se abre desde el menú de la canción que suena. */
+export function StatusClipSheet({ onClose }: { onClose: () => void }) {
+  useAndroidBack(true, () => { onClose(); return true; }, 30);
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex flex-col bg-canvas text-text" role="dialog" aria-label="Clip para estados">
+      <header className="flex items-center gap-3 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 hover:bg-white/10"><X className="h-6 w-6" /></button>
+        <p className="text-lg font-extrabold">Clip para estados</p>
+      </header>
+      <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 pb-6"><StatusClip /></div>
+    </div>,
+    document.body,
+  );
 }
 
 function StatusClip() {
@@ -142,7 +144,7 @@ function StatusClip() {
     setStartMs(Math.min(Math.max(0, Math.round(player.getPositionMs() / 1000) * 1000), Math.max(0, current.durationMs - 15_000)));
     setAvailable(null);
     let alive = true;
-    Onda.clipAvailable({ key: current.key }).then((result) => { if (alive) setAvailable(result.available); }).catch(() => { if (alive) setAvailable(false); });
+    void clipAvailable(current.key).then((result) => { if (alive) setAvailable(result); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.key]);
@@ -157,15 +159,7 @@ function StatusClip() {
     if (!current) return;
     setBusy(true);
     try {
-      const canvas = await renderShareCard(current, excerpt);
-      await Onda.makeClip({
-        key: current.key,
-        imageBase64: canvasBase64(canvas),
-        startMs: Math.min(startMs, maxStart),
-        durationMs: length * 1000,
-        songMs: durationMs,
-        text: `${current.title} · ${current.artists[0]?.name ?? ""} — en ONDA`,
-      });
+      await makeStatusClip(current, excerpt, Math.min(startMs, maxStart), length * 1000);
     } catch (error) {
       player.flash(error instanceof Error && error.message ? error.message : "No se pudo crear el clip.");
     } finally {
@@ -201,35 +195,56 @@ function StatusClip() {
 /* ------------------------------ playlist en común ------------------------------ */
 
 export function SharedPlaylistCard() {
-  const player = usePlayerControls();
   const { identity, inbox } = useSocial();
   const friends = inbox?.friends ?? [];
   const [friendId, setFriendId] = useState("");
+  const selected = friends.find((friend) => friend.id === friendId) ?? friends[0] ?? null;
+  return (
+    <Card icon={<UsersRound className="h-6 w-6" />} tone="bg-teal-500/15 text-teal-300" title="Playlist en común"
+      description="Una lista que compartes con un amigo del chat: los dos añaden canciones y la ven al momento. También la abres desde la conversación con cada amigo.">
+      {!identity ? (
+        <Primary onClick={() => openChat()}>Crear mi perfil del chat</Primary>
+      ) : !friends.length || !selected ? (
+        <>
+          <p className="mb-3 text-sm text-sub">Agrega a un amigo en el chat para empezar una lista juntos.</p>
+          <Primary onClick={() => openChat()}>Abrir el chat</Primary>
+        </>
+      ) : (
+        <div className="space-y-3">
+          {friends.length > 1 && (
+            <PlaylistSelect label="Amigo" value={selected.id} onChange={setFriendId} options={friends.map((friend) => ({ id: friend.id, name: `Con ${friend.name}` }))} />
+          )}
+          <SharedPlaylistPanel key={selected.id} friend={selected} myId={identity.id} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** La playlist en común con un amigo: en su tarjeta y dentro de la conversación del chat. */
+export function SharedPlaylistPanel({ friend, myId }: { friend: { id: string; name: string }; myId: string }) {
+  const player = usePlayerControls();
   const [items, setItems] = useState<SharedPlaylistItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const selected = friends.find((friend) => friend.id === friendId) ?? friends[0] ?? null;
 
   useEffect(() => {
-    if (!selected) return;
     let alive = true;
     const load = () => {
       if (document.visibilityState !== "visible") return;
-      getSharedPlaylist(selected.id)
+      getSharedPlaylist(friend.id)
         .then((list) => { if (alive) { setItems(list); setError(null); } })
         .catch((reason: unknown) => { if (alive) setError(reason instanceof Error ? reason.message : "No se pudo cargar."); });
     };
-    setItems(null);
     load();
     // El amigo también la edita: se refresca cada 30 s mientras la miras.
     const timer = window.setInterval(load, 30_000);
     return () => { alive = false; window.clearInterval(timer); };
-  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [friend.id]);
 
   const edit = async (change: { add?: ChatTrack; remove?: string }) => {
-    if (!selected) return;
     setBusy(true);
-    try { setItems(await editSharedPlaylist(selected.id, change)); setError(null); }
+    try { setItems(await editSharedPlaylist(friend.id, change)); setError(null); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo guardar."); }
     finally { setBusy(false); }
   };
@@ -240,52 +255,37 @@ export function SharedPlaylistCard() {
   };
   const playAll = (start = 0) => {
     if (!items?.length) return;
-    player.play(items.map(trackFromChat), start, `lab:shared:${selected?.id ?? ""}`);
+    player.play(items.map(trackFromChat), start, `lab:shared:${friend.id}`);
   };
 
   return (
-    <Card icon={<UsersRound className="h-6 w-6" />} tone="bg-teal-500/15 text-teal-300" title="Playlist en común"
-      description="Una lista que compartes con un amigo del chat: los dos añaden canciones y la ven al momento.">
-      {!identity ? (
-        <Primary onClick={() => openChat()}>Crear mi perfil del chat</Primary>
-      ) : !friends.length ? (
-        <>
-          <p className="mb-3 text-sm text-sub">Agrega a un amigo en el chat para empezar una lista juntos.</p>
-          <Primary onClick={() => openChat()}>Abrir el chat</Primary>
-        </>
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <Primary onClick={addCurrent} busy={busy} disabled={!player.current}>Añadir lo que suena</Primary>
+        <Secondary onClick={() => playAll()} disabled={!items?.length}><Play className="h-4 w-4" /> Reproducir ({items?.length ?? 0})</Secondary>
+      </div>
+      {error && <p role="status" className="text-xs text-amber-200">{error}</p>}
+      {items === null && !error ? (
+        <p className="text-sm text-sub">Cargando…</p>
+      ) : items && items.length === 0 ? (
+        <p className="text-sm text-sub">Aún está vacía. Añade la primera canción para {friend.name}.</p>
       ) : (
-        <div className="space-y-3">
-          {friends.length > 1 && (
-            <PlaylistSelect label="Amigo" value={selected?.id ?? ""} onChange={setFriendId} options={friends.map((friend) => ({ id: friend.id, name: `Con ${friend.name}` }))} />
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Primary onClick={addCurrent} busy={busy} disabled={!player.current}>Añadir lo que suena</Primary>
-            <Secondary onClick={() => playAll()} disabled={!items?.length}><Play className="h-4 w-4" /> Reproducir ({items?.length ?? 0})</Secondary>
-          </div>
-          {error && <p role="status" className="text-xs text-amber-200">{error}</p>}
-          {items === null && !error ? (
-            <p className="text-sm text-sub">Cargando…</p>
-          ) : items && items.length === 0 ? (
-            <p className="text-sm text-sub">Aún está vacía. Añade la primera canción para {selected?.name}.</p>
-          ) : (
-            <ul className="max-h-72 space-y-1 overflow-y-auto">
-              {(items ?? []).map((item, index) => (
-                <li key={item.key} className="flex min-w-0 items-center gap-2 rounded-lg p-1.5 hover:bg-white/[0.05]">
-                  <button type="button" onClick={() => playAll(index)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                    <Cover src={item.image} alt="" rounded="rounded" className="h-9 w-9 shrink-0" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold">{item.title}</span>
-                      <span className="block truncate text-xs text-sub">{item.artist} · {item.addedBy === identity.id ? "la añadiste tú" : `la añadió ${selected?.name}`}</span>
-                    </span>
-                  </button>
-                  <button type="button" onClick={() => void edit({ remove: item.key })} disabled={busy} aria-label={`Quitar «${item.title}»`}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <ul className="max-h-72 space-y-1 overflow-y-auto">
+          {(items ?? []).map((item, index) => (
+            <li key={item.key} className="flex min-w-0 items-center gap-2 rounded-lg p-1.5 hover:bg-white/[0.05]">
+              <button type="button" onClick={() => playAll(index)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                <Cover src={item.image} alt="" rounded="rounded" className="h-9 w-9 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold">{item.title}</span>
+                  <span className="block truncate text-xs text-sub">{item.artist} · {item.addedBy === myId ? "la añadiste tú" : `la añadió ${friend.name}`}</span>
+                </span>
+              </button>
+              <button type="button" onClick={() => void edit({ remove: item.key })} disabled={busy} aria-label={`Quitar «${item.title}»`}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sub hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+            </li>
+          ))}
+        </ul>
       )}
-    </Card>
+    </div>
   );
 }

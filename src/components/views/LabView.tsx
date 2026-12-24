@@ -6,6 +6,7 @@ import {
   Smartphone, Sparkles, Square, Trash2, Trophy, Waves,
 } from "lucide-react";
 import { usePlayerControls } from "@/hooks/player";
+import { GRADUATED_LAB_CARDS, PLACED_LAB_CARDS, useLabAccess } from "@/lib/lab/flags";
 import { apiFetch, getBackendUrl } from "@/lib/backend";
 import { AMBIENT_KINDS, ambientStatus, setAmbientVolume, startAmbient, stopAmbient, type AmbientKind } from "@/lib/lab/ambient";
 import { FOCUS_QUERIES, formatRemaining, loadFocus, saveFocus, startFocus, stopFocus, type FocusState } from "@/lib/lab/focus";
@@ -43,6 +44,8 @@ const CATEGORIES: { id: LabCategory; label: string }[] = [
 /** Laboratorio: funciones experimentales que solo aparecen en ONDA Test. */
 export default function LabView() {
   const android = isAndroid();
+  const access = useLabAccess();
+  const extras = access === "extras";
   const history = useStatsListeningHistory();
   const [category, setCategory] = useState<LabCategory>("all");
   const cards: { id: string; category: Exclude<LabCategory, "all">; node: ReactNode; isNew?: boolean }[] = [
@@ -73,22 +76,36 @@ export default function LabView() {
     { id: "alarm", category: "phone", node: android ? <AlarmCard /> : <AndroidOnly icon={<AlarmClock className="h-6 w-6" />} title="Despertador con DJ Livi" text="Necesita las alarmas del teléfono: solo en ONDA Test para Android." /> },
     { id: "devices", category: "phone", node: android ? <DevicesCard /> : <AndroidOnly icon={<Car className="h-6 w-6" />} title="Audífonos y carro" text="Detecta lo que conectas al teléfono: solo en ONDA Test para Android." /> },
   ];
-  const visible = cards.filter((card) => category === "all" || card.category === category);
+  // En la app oficial («Extras») solo se ven las que pasaron a ella y no tienen otro sitio.
+  const offered = extras ? cards.filter((card) => GRADUATED_LAB_CARDS.has(card.id) && !PLACED_LAB_CARDS.has(card.id)) : cards;
+  const visible = offered.filter((card) => category === "all" || card.category === category);
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-10 pt-5 md:px-8 md:pt-8">
-      <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-green">
-        <FlaskConical className="h-4 w-4" /> Solo en ONDA Test
-      </p>
-      <h1 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Laboratorio</h1>
-      <p className="mb-5 max-w-2xl text-sm leading-6 text-sub">
-        {cards.length} funciones nuevas en prueba. Si algo falla o no te convence, se ajusta antes de pasarlo a la app oficial.
-      </p>
+      {extras ? (
+        <>
+          <h1 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Extras</h1>
+          <p className="mb-5 max-w-2xl text-sm leading-6 text-sub">
+            Modos, juegos y listas especiales para escuchar a tu manera.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-green">
+            <FlaskConical className="h-4 w-4" /> Solo en ONDA Test
+          </p>
+          <h1 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Laboratorio</h1>
+          <p className="mb-5 max-w-2xl text-sm leading-6 text-sub">
+            {cards.length} funciones en prueba; {GRADUATED_LAB_CARDS.size} ya están también en la app oficial. Si algo falla o no te convence, se ajusta antes.
+          </p>
+        </>
+      )}
       <div className="mb-5"><Chips label="Categorías" value={category} onChange={setCategory} options={CATEGORIES} /></div>
       {/* grid-cols-1 = minmax(0, 1fr): la columna nunca crece más que la pantalla. */}
       <div className="grid grid-cols-1 gap-4">
         {visible.map((card) => (
           <div key={card.id} className="relative min-w-0">
-            {card.isNew && <span className="pointer-events-none absolute -top-2 right-4 z-[1] rounded-full shadow bg-green px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-black">Nuevo</span>}
+            {!extras && GRADUATED_LAB_CARDS.has(card.id) && <span className="pointer-events-none absolute -top-2 left-4 z-[1] rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow backdrop-blur">En la oficial</span>}
+            {card.isNew && !extras && <span className="pointer-events-none absolute -top-2 right-4 z-[1] rounded-full shadow bg-green px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-black">Nuevo</span>}
             {card.node}
           </div>
         ))}
@@ -460,8 +477,14 @@ function RunCard() {
 /* --------------------------------- 2 · gestos (Android) --------------------------------- */
 
 function GesturesCard() {
-  const [state, setState] = useState({ shake: false, flip: false });
-  useEffect(() => { void Onda.labMotion({}).then((value) => setState({ shake: value.shake, flip: value.flip })).catch(() => undefined); }, []);
+  const [state, setState] = useState({ shake: false, flip: false, shakeBack: false, wave: false });
+  const [hasProximity, setHasProximity] = useState(true);
+  useEffect(() => {
+    void Onda.labMotion({}).then((value) => {
+      setState({ shake: value.shake, flip: value.flip, shakeBack: Boolean(value.shakeBack), wave: Boolean(value.wave) });
+      setHasProximity(value.hasProximity !== false);
+    }).catch(() => undefined);
+  }, []);
   const set = async (patch: Partial<typeof state>) => {
     const next = { ...state, ...patch };
     setState(next);
@@ -471,7 +494,9 @@ function GesturesCard() {
     <Card icon={<Smartphone className="h-6 w-6" />} tone="bg-cyan-500/15 text-cyan-300" title="Gestos"
       description="Controla la música sin mirar el teléfono. Funcionan con la pantalla apagada mientras suena algo.">
       <Toggle checked={state.shake} onChange={(shake) => void set({ shake })} label="Agitar dos veces → siguiente canción" />
+      <Toggle checked={state.shakeBack} onChange={(shakeBack) => void set({ shakeBack })} label="Agitar tres veces → canción anterior" />
       <Toggle checked={state.flip} onChange={(flip) => void set({ flip })} label="Boca abajo → pausa (al voltearlo, sigue)" />
+      {hasProximity && <Toggle checked={state.wave} onChange={(wave) => void set({ wave })} label="Pasar la mano dos veces sobre la pantalla → pausa o sigue" />}
     </Card>
   );
 }

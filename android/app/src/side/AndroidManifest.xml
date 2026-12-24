@@ -1,22 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo ONDA Test (buildType «side»): permisos y receptores del Laboratorio.
-     La app oficial no los incluye hasta que las funciones se aprueben. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Despertador: alarma exacta (Android 13+ la concede a apps de alarma) y reprogramar al reiniciar. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Recuerdos por lugar: ubicación (puedes elegir «aproximada»), solo si lo activas. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-feature android:name="android.hardware.location" android:required="false" />
-
-    <application>
-        <receiver android:name=".LabAlarmReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-    </application>
-</manifest>
+<!-- Solo ONDA Test (buildType «side»). Los permisos del despertador y de los recuerdos por
+     lugar pasaron al manifiesto principal cuando esas funciones llegaron a la app oficial. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

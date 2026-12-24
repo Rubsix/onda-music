@@ -216,14 +216,18 @@ export function TimeMachineCard() {
   const year = /^\d{4}$/.test(range) ? Number(range) : Number(range.slice(0, 4)) + 5;
   return (
     <Card icon={<CalendarClock className="h-6 w-6" />} tone="bg-amber-500/15 text-amber-300" title="Máquina del tiempo"
-      description="Elige un año o una década y suenan los éxitos de entonces.">
+      description="Elige un año, desde 1950 hasta hoy, o una década, y suenan los éxitos de entonces.">
       <div className="space-y-3">
         <Chips label="Décadas" value={range} onChange={setRange} options={DECADES.map((item) => ({ id: item.id, label: item.label }))} />
-        <label className="flex min-w-0 items-center gap-3 text-sm text-sub">
-          <span className="w-12 shrink-0 text-lg font-extrabold tabular-nums text-white">{/^\d{4}$/.test(range) ? range : "—"}</span>
+        <div className="flex min-w-0 items-center gap-2 text-sm text-sub">
+          <button type="button" onClick={() => setRange(String(Math.max(FIRST_YEAR, Math.min(thisYear, year) - 1)))} aria-label="Un año antes"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-lg font-extrabold text-white hover:bg-white/15">−</button>
+          <span className="w-12 shrink-0 text-center text-lg font-extrabold tabular-nums text-white">{/^\d{4}$/.test(range) ? range : "—"}</span>
+          <button type="button" onClick={() => setRange(String(Math.min(thisYear, Math.max(FIRST_YEAR, year) + 1)))} aria-label="Un año después"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-lg font-extrabold text-white hover:bg-white/15">+</button>
           <input type="range" min={FIRST_YEAR} max={thisYear} value={Math.min(thisYear, year)} aria-label="Año"
             onChange={(event) => setRange(event.target.value)} className="min-w-0 flex-1 accent-[#1ed760]" />
-        </label>
+        </div>
         <Primary onClick={() => void run("time", timeMachineQueries(range), `lab:time:${range}`, 50)} busy={busy === "time"}>
           <Play className="h-4 w-4 fill-current" /> Viajar a {rangeLabel(range)}
         </Primary>

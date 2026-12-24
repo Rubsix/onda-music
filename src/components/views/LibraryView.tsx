@@ -3,7 +3,7 @@
 import { AudioWaveform, ChevronDown, Combine, ChevronRight, Folder, FolderPlus, Heart, Link2, MoreVertical, Pin, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import AiPlaylistSheet from "@/components/AiPlaylistSheet";
 import FusionPlaylistSheet from "@/components/FusionPlaylistSheet";
-import { useLabEnabled } from "@/lib/lab/flags";
+import { useLabFeature } from "@/lib/lab/flags";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import {
   MAX_PINS,
@@ -100,7 +100,7 @@ export default function LibraryView({ navigate }: { navigate: (v: View) => void 
 
   const [aiOpen, setAiOpen] = useState(false);
   const [fusionOpen, setFusionOpen] = useState(false);
-  const labOn = useLabEnabled();
+  const labOn = useLabFeature("fusion");
   const handleCreate = async () => {
     const num = (localPlaylists.length || 0) + (playlists?.length || 0) + 1;
     const id = await createPlaylist(`Mi Playlist n.º ${num}`);

@@ -45,6 +45,8 @@ export interface LabLive {
   visualizerOpen: boolean;
   /** Modo coche a pantalla completa. */
   carModeOpen: boolean;
+  /** Clip para estados abierto como hoja (desde el menú de la canción que suena). */
+  clipOpen?: boolean;
   guessGame: GuessGameState | null;
   genreGame: GenreGameState | null;
   pendingRestore: PendingRestore | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLabEnabled } from "@/lib/lab/flags";
+import { useLabAccess } from "@/lib/lab/flags";
 import { AudioWaveform, Bell, Check, FlaskConical, ChevronDown, ChevronLeft, ChevronRight, Download, Folder, FolderInput, Heart, History, Home, Library, Pencil, Pin, PinOff, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
 import AiPlaylistSheet from "@/components/AiPlaylistSheet";
 import { arrangeLibrary, createFolder, deleteFolder, folderOf, moveToFolder, renameFolder, togglePin, useLibraryOrganization, type LibraryFolder } from "@/lib/library-organization";
@@ -190,7 +190,9 @@ function LocalPlaylistMenu({ pl, title, libId, folderId, x, y, onClose }: { pl?:
 }
 
 export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
-  const labEnabled = useLabEnabled();
+  const labAccess = useLabAccess();
+  const labEnabled = labAccess !== "none";
+  const labLabel = labAccess === "extras" ? "Extras" : "Laboratorio";
   // En la web de escritorio el logo, Inicio y Buscar viven en la barra superior global.
   const webDesktop = useWebDesktop();
   const offlineCount = useOfflineIndex().length;
@@ -665,8 +667,8 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
           <button
             type="button"
             onClick={() => onNavigate({ type: "lab" })}
-            title={collapsed ? "Laboratorio" : undefined}
-            aria-label="Laboratorio"
+            title={collapsed ? labLabel : undefined}
+            aria-label={labLabel}
             className={`mt-1 flex w-full items-center rounded-md py-2.5 text-[15px] font-bold transition-colors ${
               collapsed ? "justify-center px-0" : "gap-4 px-3"
             } ${view.type === "lab" ? "text-white" : "text-sub hover:text-white"}`}
@@ -674,7 +676,7 @@ export default function Sidebar({ view, onNavigate }: { view: View; onNavigate: 
             <span className="grid h-6 w-6 shrink-0 place-items-center">
               <FlaskConical className="h-6 w-6" strokeWidth={view.type === "lab" ? 2.6 : 2} />
             </span>
-            {!collapsed && <span>Laboratorio</span>}
+            {!collapsed && <span>{labLabel}</span>}
           </button>
         )}
 
