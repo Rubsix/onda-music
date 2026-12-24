@@ -53,7 +53,9 @@ Formato de una entrada:
 - El duelo y la playlist en común necesitan la ruta nueva en spotv3. Hasta entonces muestran «aún no está en el servidor».
 - Todo en un teléfono real.
 
-**Sigue:** el visto bueno del usuario para subir a spotv3 las rutas del duelo y la playlist en común (D-13).
+**Publicado:** ONDA Test 1.1.222.
+
+**spotv3 (24-dic, con permiso del usuario):** en `fc2ff54` se subieron el duelo (`jam-store.ts`, `api/jam`) y la playlist en común (`social-store.ts`, `api/social`), con sus pruebas: 23 en verde, y tipos sin errores. Vercel desplegó bien. No se subió `/api/lab/translate`, porque el APK traduce desde el teléfono.
 
 ## 2026-12-23 · «Sin conexión» a tu medida y revisión de pantallas estrechas (S25)
 
