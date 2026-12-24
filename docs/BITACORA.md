@@ -27,7 +27,10 @@ Formato de una entrada:
 - El panel de la cuenta muestra «Extras» en la oficial (`useLabAccess`).
 - La web no cambia.
 
-**Comprobado:** `vitest` completo (1430 pruebas), lint y tipos en verde.
+**Comprobado:**
+
+- `vitest` completo (1430 pruebas), lint y tipos en verde.
+- Se publicó como **ONDA Android 1.1.240** (`a02d45e`), con las mismas notas que la 1.1.238.
 
 ## 2026-12-24 · App oficial 1.1.238
 
