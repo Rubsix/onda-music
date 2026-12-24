@@ -109,7 +109,7 @@ function JamLyricStrip({ onClose }: { onClose: () => void }) {
   const lyric = useLiveLyric(player.current, position, player.durationMs);
   if (!player.current) return null;
   return createPortal(
-    <div role="status" aria-live="polite" className="jam-lyric-strip pointer-events-auto fixed bottom-[calc(8.4rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[55] w-[min(94vw,34rem)] -translate-x-1/2 rounded-3xl border border-white/10 bg-black/80 px-5 py-3 text-center shadow-2xl backdrop-blur-xl md:bottom-36">
+    <div role="status" aria-live="polite" className="jam-lyric-strip pointer-events-auto fixed bottom-[calc(12.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[55] w-[min(94vw,34rem)] -translate-x-1/2 rounded-3xl border border-white/10 bg-black/80 px-5 py-3 text-center shadow-2xl backdrop-blur-xl md:bottom-[calc(13.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-36">
       <button type="button" onClick={onClose} aria-label="Ocultar letra del Jam" className="tap absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
       {lyric.status === "ready" ? (
         <>
@@ -147,7 +147,7 @@ function JamChatPanel({ messages, myName, onSend, onClose }: {
     if (ok) setDraft("");
   };
   return createPortal(
-    <section role="dialog" aria-label="Chat del Jam" className="jam-chat fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] flex w-[min(94vw,24rem)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101214]/95 shadow-2xl backdrop-blur-xl md:bottom-36">
+    <section role="dialog" aria-label="Chat del Jam" className="jam-chat fixed bottom-[calc(12.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] flex w-[min(94vw,24rem)] -translate-x-1/2 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101214]/95 shadow-2xl backdrop-blur-xl md:bottom-[calc(13.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-36">
       <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <MessageCircle className="h-4 w-4 text-cyan-300" />
         <h2 className="flex-1 text-sm font-extrabold">Chat del Jam</h2>
@@ -1200,7 +1200,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
 
       {/* Barra del anfitrión */}
       {jam?.role === "host" && (
-        <div className="fixed bottom-20 left-1/2 z-50 flex max-w-[96vw] -translate-x-1/2 items-center gap-1.5 rounded-full border border-red-400/40 bg-black/90 py-2 pl-3 pr-2 shadow-2xl backdrop-blur-xl sm:gap-2 sm:pl-4 md:bottom-24">
+        <div className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[96vw] -translate-x-1/2 items-center gap-1.5 rounded-full border border-red-400/40 bg-black/90 py-2 pl-3 pr-2 shadow-2xl backdrop-blur-xl sm:gap-2 sm:pl-4 md:bottom-[calc(9.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-24">
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-400" />
           <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs font-bold text-white">
             Jam <span className="font-black tracking-widest text-red-300">{jam.code}</span>
@@ -1265,7 +1265,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
 
       {/* Barra del invitado */}
       {jam?.role === "guest" && (
-        <div className="fixed bottom-20 left-1/2 z-50 flex max-w-[96vw] -translate-x-1/2 items-center gap-1.5 rounded-full border border-cyan-400/40 bg-black/90 py-2 pl-3 pr-2 shadow-2xl backdrop-blur-xl sm:gap-2 sm:pl-4 md:bottom-24">
+        <div className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[96vw] -translate-x-1/2 items-center gap-1.5 rounded-full border border-cyan-400/40 bg-black/90 py-2 pl-3 pr-2 shadow-2xl backdrop-blur-xl sm:gap-2 sm:pl-4 md:bottom-[calc(9.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-24">
           <Radio className="h-4 w-4 shrink-0 animate-pulse text-cyan-300" />
           <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs font-bold text-white">
             <span className="truncate">Jam de <span className="text-cyan-300">{jam.hostName}</span></span>
