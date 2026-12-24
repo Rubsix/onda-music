@@ -2021,7 +2021,7 @@ export function PlaylistModeBar({
   /* Por ahora solo en ONDA Test. Para llevarlo a la app oficial o a la web,
      añade "android" o "web" a la lista. */
   return (
-    <OnlyOn channels={["android-test"]} fallback={<PlaylistModeChips {...props} />}>
+    <OnlyOn channels={["android-test", "android"]} fallback={<PlaylistModeChips {...props} />}>
       {besidePlay ? <ModeSourceOnly {...props} /> : <PlaylistModeMenu {...props} />}
     </OnlyOn>
   );

@@ -58,7 +58,7 @@ const CLASSIC_VOLUMES = VOLUME_OPTIONS.filter((option) => !["cutFadeIn1Bar", "cu
 
 /** En ONDA Test se abre el editor nuevo del Mix; en la app oficial y en la web, el clásico. */
 export default function TransitionEditor(props: TransitionEditorProps) {
-  const v2 = useChannel() === "android-test";
+  const v2 = useChannel() !== "web";
   return v2 ? <MixEditor {...props} /> : <ClassicEditor {...props} />;
 }
 

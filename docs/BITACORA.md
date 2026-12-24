@@ -13,6 +13,22 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Panel de la cuenta, arrastrar el reproductor, Mix nuevo y aleatorio en la oficial
+
+**Pedido del usuario:**
+
+- Llevar a la oficial lo que faltaba de ONDA Test: el panel de la cuenta, arrastrar el reproductor, el Mix nuevo y el aleatorio unificado.
+- Que salga en una sola actualización y con las mismas notas que la 1.1.238.
+
+**Hecho:**
+
+- Se añadió `"android"` a `ACCOUNT_DRAWER_CHANNELS`, a `PLAYER_DRAG_CHANNELS` y a los `OnlyOn` de `CollectionControls`, `ui.tsx` y `NowPlayingPanel`.
+- `PlaylistMixPanel` y `TransitionEditor` ahora usan `channel !== "web"`.
+- El panel de la cuenta muestra «Extras» en la oficial (`useLabAccess`).
+- La web no cambia.
+
+**Comprobado:** `vitest` completo (1430 pruebas), lint y tipos en verde.
+
 ## 2026-12-24 · App oficial 1.1.238
 
 **Pedido del usuario:** después de probar ONDA Test 1.1.236, publicar la versión oficial.

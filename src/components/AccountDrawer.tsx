@@ -27,7 +27,7 @@ import { openMailHistory } from "@/components/MailHistoryModal";
 import { openPartyMode } from "@/components/PartyMode";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { apiFetch } from "@/lib/backend";
-import { useLabEnabled, useLabFeature } from "@/lib/lab/flags";
+import { useLabAccess, useLabFeature } from "@/lib/lab/flags";
 import { setLabLive } from "@/lib/lab/store";
 import { isAndroid } from "@/lib/native";
 import { clearClientSession } from "@/lib/session-client";
@@ -37,7 +37,7 @@ import { pickImage, type SpUser, type View } from "@/lib/types";
 import type { Channel } from "@/lib/channel";
 
 /** Canales con el panel lateral de la cuenta. Para la app oficial, añade "android" (nunca "web"). */
-export const ACCOUNT_DRAWER_CHANNELS: readonly Channel[] = ["android-test"];
+export const ACCOUNT_DRAWER_CHANNELS: readonly Channel[] = ["android-test", "android"];
 
 /*
  * Panel lateral de la cuenta (como el de Spotify): sale desde la izquierda al
@@ -112,7 +112,7 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
   onClose: () => void;
 }) {
   const social = useSocial();
-  const labEnabled = useLabEnabled();
+  const labAccess = useLabAccess();
   const carMode = useLabFeature("car-mode");
   const panelRef = useRef<HTMLDivElement | null>(null);
   const guest = me.id === "guest";
@@ -194,7 +194,7 @@ function DrawerBody({ me, navigate, onSwitchAccount, onStartTutorial, onClose }:
           <button type="button" className={item} onClick={then(openPartyMode)}><PartyPopper className={icon} /> Modo fiesta</button>
           <button type="button" className={item} onClick={then(openMailHistory)}><Gift className={icon} /> Mis dedicatorias</button>
           {carMode && <button type="button" className={item} onClick={then(() => setLabLive({ carModeOpen: true }))}><Car className={icon} /> Modo coche</button>}
-          {labEnabled && <button type="button" className={item} onClick={go({ type: "lab" })}><FlaskConical className={icon} /> Laboratorio</button>}
+          {labAccess !== "none" && <button type="button" className={item} onClick={go({ type: "lab" })}><FlaskConical className={icon} /> {labAccess === "extras" ? "Extras" : "Laboratorio"}</button>}
 
           {/* Amigos, como la fila de actividad de Spotify */}
           <div className="mx-3 my-2 h-px bg-white/10" />

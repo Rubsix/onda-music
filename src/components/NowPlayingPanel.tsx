@@ -496,7 +496,7 @@ export default function NowPlayingPanel({
             <div className="relative mx-auto w-[min(78vw,340px)] xl:w-full">
               <Cover src={current.image} alt={current.title} className="aspect-square w-full shadow-[0_20px_50px_rgba(0,0,0,0.6)]" rounded="rounded-lg" size={640} />
               {p.mixIncoming && (
-                <OnlyOn channels={["android-test"]}>
+                <OnlyOn channels={["android-test", "android"]}>
                   <MixLiveBadge from={current} to={p.mixIncoming} />
                 </OnlyOn>
               )}

@@ -67,7 +67,7 @@ export default function PlaylistMixPanel({ playlistId, tracks, onPlayRow, recomm
   const [trying, setTrying] = useState<Track | null>(null);
   const pair = editing !== null && tracks[editing] && tracks[editing + 1] ? [tracks[editing]!, tracks[editing + 1]!] as const : null;
   // BPM, tonalidad y sugerencias: de momento solo en ONDA Test.
-  const v2 = useChannel() === "android-test";
+  const v2 = useChannel() !== "web";
   const [reads, setReads] = useState(0);
   const badges = useMixAnalyses(v2 ? tracks : [], reads);
   const close = () => { setEditing(null); setTrying(null); setReads((n) => n + 1); };

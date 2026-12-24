@@ -4,7 +4,7 @@ import { useEffect, type RefObject } from "react";
 import type { Channel } from "@/lib/channel";
 
 /** Canales con el arrastre del reproductor. Para la app oficial, añade "android" (nunca "web"). */
-export const PLAYER_DRAG_CHANNELS: readonly Channel[] = ["android-test"];
+export const PLAYER_DRAG_CHANNELS: readonly Channel[] = ["android-test", "android"];
 
 /** Cuánto hay que bajar (o qué tan rápido) para que el panel se cierre al soltar. */
 export function shouldDismissPanel(dy: number, velocityPxPerMs: number, height: number): boolean {

@@ -300,7 +300,7 @@ interface ShuffleProps {
  */
 export function ShuffleToggle(props: ShuffleProps) {
   return (
-    <OnlyOn channels={["android-test"]} fallback={<ClassicShuffleToggle {...props} />}>
+    <OnlyOn channels={["android-test", "android"]} fallback={<ClassicShuffleToggle {...props} />}>
       <ShuffleModeButton {...props} />
     </OnlyOn>
   );
