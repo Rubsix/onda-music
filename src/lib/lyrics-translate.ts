@@ -1,6 +1,8 @@
 "use client";
 
 import { apiFetch } from "@/lib/backend";
+import { requestLyricTranslation } from "@/lib/lyrics-below";
+import { isAndroid } from "@/lib/native";
 
 /**
  * Traducción de letras por líneas (batches), con caché local por canción.
@@ -103,6 +105,27 @@ export async function translateLyricsLines(
   });
 
   if (todo > 0) onProgress(Math.min(1, done / todo));
+
+  // En Android traduce el propio teléfono: Google rechaza las IP de servidores, así que
+  // /api/translate (desde spotv3) casi siempre falla. Si el teléfono tampoco puede, sigue
+  // con el servidor.
+  // Mismas líneas que la traducción de Configuración, para compartir su caché.
+  if (isAndroid() && jobs.length) {
+    const filled = lines.map((line, idx) => ({ idx, words: (line.words ?? "").trim() })).filter((line) => line.words);
+    const translated = await requestLyricTranslation(trackKey, filled.map((line) => line.words)).catch(() => null);
+    if (translated && !signal.aborted) {
+      filled.forEach((line, i) => {
+        const text = translated.lines[i]?.trim();
+        if (!text || line.words === "♪") return;
+        out[line.idx] = text;
+        onLine?.(line.idx, text);
+      });
+      onProgress(1);
+      cache[trackKey] = { at: Date.now(), lines: out, source };
+      writeCache(cache);
+      return out;
+    }
+  }
 
   // Batches de índice contiguo: un request traduce hasta BATCH líneas.
   const batches: { idx: number }[][] = [];

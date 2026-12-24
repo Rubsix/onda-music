@@ -56,6 +56,12 @@ Formato de una entrada:
 - Se añadió `jam-duel` a `GRADUATED_LAB_CARDS`, y `Jam.tsx` usa ahora `useLabFeature("jam-duel")`.
 - El servidor ya estaba en spotv3.
 
+**Arreglo posterior (1.1.232, pedido del usuario):**
+
+- **Fallo:** el botón «Español» de la letra no traducía en Android.
+- **Causa:** `translateLyricsLines` llamaba a `/api/translate` en spotv3, y Google rechaza las IP de servidores.
+- **Arreglo:** en Android usa ahora `requestLyricTranslation`, que traduce en el teléfono con las mismas líneas y la misma caché que la opción de Configuración. Si el teléfono no puede traducir, sigue probando con el servidor.
+
 **Falta:** probar en el teléfono el clip, los gestos nuevos y la oficial con «Extras». La oficial se publica cuando el usuario lo confirme.
 
 ## 2026-12-24 · Jam: barra sobre el reproductor y modos de la cola
