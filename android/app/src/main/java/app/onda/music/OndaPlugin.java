@@ -679,36 +679,63 @@ public final class OndaPlugin extends Plugin {
         });
     }
     /**
-     * Letras traducidas (Laboratorio): el teléfono pide la traducción al español directamente
-     * (el traductor rechaza muchas IP de servidores). Devuelve la respuesta tal cual; la
-     * interfaz la reparte por líneas. Solo viaja el texto de la letra.
+     * Letras traducidas (Laboratorio): el teléfono traduce al español (el traductor rechaza
+     * muchas IP de servidores). Va por partes y línea a línea (LyricsTranslation). Solo
+     * viaja el texto de la letra.
      */
     @PluginMethod public void translateLyrics(PluginCall call) {
-        String text = call.getString("text", "");
-        if (text == null || text.trim().isEmpty() || text.length() > 4_500) { call.reject("Letra inválida."); return; }
+        JSArray raw = call.getArray("lines", new JSArray());
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < raw.length() && i < 400; i++) {
+            String line = raw.optString(i, "").replaceAll("[\\r\\n\\t]+", " ").trim();
+            lines.add(line.length() > 300 ? line.substring(0, 300) : line);
+        }
+        if (lines.isEmpty()) { call.reject("Letra inválida."); return; }
         io.execute(() -> {
-            java.net.HttpURLConnection connection = null;
+            java.util.List<String> out = new java.util.ArrayList<>();
+            String source = "";
             try {
-                String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q="
-                        + java.net.URLEncoder.encode(text, "UTF-8");
-                connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                connection.setConnectTimeout(8_000);
-                connection.setReadTimeout(8_000);
-                connection.setInstanceFollowRedirects(false);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) ONDA");
-                if (connection.getResponseCode() != 200) throw new java.io.IOException("HTTP " + connection.getResponseCode());
-                try (java.io.InputStream input = connection.getInputStream(); java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
-                    byte[] buffer = new byte[8192];
-                    int count, total = 0;
-                    while ((count = input.read(buffer)) != -1 && total < 1_000_000) { bytes.write(buffer, 0, count); total += count; }
-                    call.resolve(new JSObject().put("raw", bytes.toString("UTF-8")));
+                for (java.util.List<String> part : LyricsTranslation.chunks(lines, LyricsTranslation.MAX_QUERY_CHARS)) {
+                    LyricsTranslation.Result result;
+                    try {
+                        result = LyricsTranslation.parsePerLine(translateGet(LyricsTranslation.perLineUrl(part)), part.size());
+                    } catch (Exception perLine) {
+                        result = LyricsTranslation.parseJoined(translateGet(LyricsTranslation.joinedUrl(part)), part.size());
+                    }
+                    out.addAll(result.lines);
+                    if (source.isEmpty()) source = result.source;
                 }
+                JSArray translated = new JSArray();
+                for (String line : out) translated.put(line);
+                call.resolve(new JSObject().put("lines", translated).put("source", source));
+            } catch (TranslateBlocked blocked) {
+                call.reject("Google no deja traducir desde esta red ahora. Prueba con datos móviles o más tarde.", "blocked");
             } catch (Exception error) {
-                call.reject("No se pudo traducir ahora.");
-            } finally {
-                if (connection != null) connection.disconnect();
+                call.reject("No se pudo traducir ahora. Revisa la conexión e inténtalo otra vez.", "failed");
             }
         });
+    }
+    private static final class TranslateBlocked extends java.io.IOException { private static final long serialVersionUID = 1L; }
+    /** GET al traductor; 302/403/429 significan que pidió captcha (red marcada). */
+    private static String translateGet(String url) throws java.io.IOException {
+        java.net.HttpURLConnection connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        try {
+            connection.setConnectTimeout(8_000);
+            connection.setReadTimeout(8_000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+            int status = connection.getResponseCode();
+            if (status == 302 || status == 403 || status == 429) throw new TranslateBlocked();
+            if (status != 200) throw new java.io.IOException("HTTP " + status);
+            try (java.io.InputStream input = connection.getInputStream(); java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count, total = 0;
+                while ((count = input.read(buffer)) != -1 && total < 1_000_000) { bytes.write(buffer, 0, count); total += count; }
+                return bytes.toString("UTF-8");
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
     /** Avisos de mensajes del chat: activa con la identidad del chat o desactiva (enabled=false). */
     @PluginMethod public void setChatAlerts(PluginCall call) {

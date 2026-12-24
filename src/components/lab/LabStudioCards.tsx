@@ -33,15 +33,17 @@ export function TranslatedLyricsCard() {
   const lines = useMemo(() => (lyrics?.lines ?? []).filter((line) => line.words.trim()), [lyrics]);
   const [translation, setTranslation] = useState<{ key: string; lines: string[]; source: string } | null>(null);
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [errorText, setErrorText] = useState("");
   const key = current?.key ?? "";
   const ready = translation?.key === key && translation.lines.length === lines.length ? translation : null;
 
   const translate = async () => {
     if (!current || !lines.length) return;
     setState("busy");
+    setErrorText("");
     const result = await translateLyricLines(current.key, lines.map((line) => line.words), {
       android: isAndroid(),
-      native: (text) => Onda.translateLyrics({ text }),
+      native: (list) => Onda.translateLyrics({ lines: list }),
       server: async (clean) => {
         const response = await apiFetch("/api/lab/translate", {
           method: "POST",
@@ -52,6 +54,9 @@ export function TranslatedLyricsCard() {
         const body = await response.json().catch(() => null) as { ok?: boolean; lines?: string[]; source?: string } | null;
         return body?.ok && Array.isArray(body.lines) ? { lines: body.lines, source: body.source ?? "" } : null;
       },
+    }).catch((error: unknown) => {
+      setErrorText(error instanceof Error && error.message ? error.message : "");
+      return null;
     });
     if (!result) { setState("error"); return; }
     setTranslation({ key: current.key, ...result });
@@ -74,7 +79,7 @@ export function TranslatedLyricsCard() {
       ) : (
         <>
           <Primary onClick={() => void translate()} busy={state === "busy"}>Traducir «{current.title}»</Primary>
-          {state === "error" && <p role="status" className="mt-2 text-xs text-amber-200">No se pudo traducir ahora. Revisa la conexión e inténtalo otra vez.</p>}
+          {state === "error" && <p role="status" className="mt-2 text-xs text-amber-200">{errorText || "No se pudo traducir ahora. Revisa la conexión e inténtalo otra vez."}</p>}
         </>
       )}
     </Card>

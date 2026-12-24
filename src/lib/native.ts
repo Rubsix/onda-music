@@ -125,8 +125,8 @@ export interface OndaPlugin {
   clipAvailable(options: { key: string }): Promise<{ available: boolean }>;
   /** Clip para estados: video de 5–30 s con la tarjeta y el audio; abre el menú de compartir. */
   makeClip(options: { key: string; imageBase64: string; startMs: number; durationMs: number; songMs: number; text?: string }): Promise<void>;
-  /** Letras traducidas (Laboratorio): respuesta cruda del traductor, pedida desde el teléfono. */
-  translateLyrics(options: { text: string }): Promise<{ raw: string }>;
+  /** Letras traducidas (Laboratorio): el teléfono traduce línea a línea al español. */
+  translateLyrics(options: { lines: string[] }): Promise<{ lines: string[]; source: string }>;
   /** Avisos de mensajes del chat (WorkManager). Pide el permiso de notificaciones si hace falta. */
   setChatAlerts(options: { enabled: boolean; backend?: string; id?: string; token?: string }): Promise<{ granted?: boolean }>;
   control(options: { action: "play" | "pause" | "next" | "previous" | "seek" | "volume" | "repeat" | "shuffle" | "setLiked" | "sleep" | "crossfade" | "retry" | "autoplay" | "crossfadeCurve" | "clearQueue"; value?: number; key?: string }): Promise<void>;

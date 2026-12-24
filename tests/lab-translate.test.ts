@@ -6,7 +6,9 @@ describe("letras traducidas", () => {
   it("une los segmentos y los reparte por línea", () => {
     const data = [[["Hola, mundo\n", "Hello, world\n"], ["Te quiero", "I love you"]], null, "en"];
     expect(parseGoogleTranslation(data, 2)).toEqual({ lines: ["Hola, mundo", "Te quiero"], source: "en" });
-    expect(parseGoogleTranslation(data, 3)).toBeNull();
+    // Si el traductor junta líneas, cada traducción sigue en la línea de su original.
+    const merged = [[["Te quiero, nena ", "I love you\nbaby\n"], ["Adiós", "Goodbye"]], null, "en"];
+    expect(parseGoogleTranslation(merged, 3)?.lines).toEqual(["Te quiero, nena", "", "Adiós"]);
     expect(parseGoogleTranslation({}, 1)).toBeNull();
   });
   it("limita lo que se manda a traducir", () => {

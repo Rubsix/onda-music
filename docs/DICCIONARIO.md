@@ -169,6 +169,7 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `syncChatAlerts()` | `social-client.ts` | Le pasa a Android la identidad del chat para los avisos de mensajes, o los apaga. |
 | `ChatAlerts.pending(…)` / `ChatCheckWorker` | Android | Qué mensajes avisar y el trabajo en segundo plano que revisa el buzón. |
 | `ClipMaker.make(…)` | Android | Clip para estados: MP4 con la tarjeta y el audio del tramo (Media3 Transformer). |
+| `LyricsTranslation.chunks` / `parsePerLine` / `parseJoined` | Android | Parte la letra para el traductor y coloca cada traducción en su línea. |
 | `translateLyricLines(…)` | `lab/translate.ts` | Traduce la letra al español (en el teléfono en Android, en el servidor en la web) y la guarda. |
 | `mixWeeklyOfflineTracks(liked, fresh, count, newShare)` | `offline-weekly.ts` | Mezcla «Sin conexión»: `newShare` % de nuevas y el resto de las que te gustan, intercaladas; un lado completa al otro si no alcanza. |
 | `getWeeklyOfflineSettings` / `saveWeeklyOfflineSettings` | `offline-weekly.ts` | Activada, cantidad (10–60) y porcentaje de nuevas de «Sin conexión». Guardar con `refreshNow` la vuelve a armar al momento. |

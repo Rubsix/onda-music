@@ -13,6 +13,28 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Letras traducidas más fiables
+
+**Problema:** el usuario reportó que la traducción fallaba. Al revisar el código salieron cuatro causas posibles:
+
+1. Toda la letra iba en una sola dirección GET de más de 10 000 caracteres, que el traductor rechaza.
+2. Si el traductor juntaba dos líneas, el número de líneas no cuadraba y se descartaba todo.
+3. Las letras de más de 4500 caracteres o 150 líneas se rechazaban.
+4. El plan B (`/api/lab/translate`) no está en spotv3.
+
+**Hecho:**
+
+- `LyricsTranslation.java` (clase pura) parte la letra en trozos de unos 1800 caracteres. Primero usa el traductor por líneas (`clients5…/translate_a/t`, una consulta por línea), así cada traducción cae en su línea. Si ese falla, usa el de texto corrido y realinea con los saltos del original (`parseJoined`).
+- `translateLyrics` en Android devuelve las líneas ya traducidas, sin tope de largo. Si Google pide captcha (302, 403 o 429), la pantalla dice «Google no deja traducir desde esta red ahora».
+- En la web, `parseGoogleTranslation` también realinea en vez de exigir el mismo número de líneas.
+
+**Comprobado:**
+
+- `LyricsTranslationTest`: 4 pruebas en local con JUnit.
+- `vitest` completo: 1415 pruebas. Lint y tipos en verde.
+
+**Sin comprobar:** el traductor real, porque rechaza la IP de este contenedor. Tampoco se probó en el teléfono.
+
 ## 2026-12-24 · Biblioteca que no abría secciones y clip desde el principio
 
 **Hecho:**
