@@ -13,6 +13,17 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Biblioteca que no abría secciones y clip desde el principio
+
+**Hecho:**
+
+- **Biblioteca (teléfono):** desde la pestaña Biblioteca, las opciones del menú de la cuenta (Recientes, Estadísticas de reproducción, Tus avisos…) no se abrían. La biblioteca se pinta encima de la vista (`mobileLib`) y solo se cerraba al navegar desde dentro de ella. Ahora `navigate` la cierra siempre, venga de donde venga.
+- **Clip para estados:** salía con el principio de la canción y no con el tramo elegido. Ahora `ClipMaker.cutToWav` decodifica la canción y guarda solo ese tramo en un WAV antes de montar el video. Primero intenta saltar cerca del inicio; si el archivo no lo permite, decodifica desde el principio y descarta lo anterior. Ya no depende del recorte del Transformer.
+
+**Comprobado:** tipos, lint y `vitest` completo (1415 pruebas).
+
+**Sin comprobar:** `cutToWav` en un teléfono; lo compila el CI.
+
 ## 2026-12-23 · Avisos de mensajes, precarga a 3 y cinco funciones del Laboratorio
 
 **Hecho:**

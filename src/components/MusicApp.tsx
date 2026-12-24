@@ -654,7 +654,12 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
       /* iframes sin permisos de history: la app sigue navegando en memoria */
     }
   };
+  // Biblioteca del teléfono: se pinta encima de la vista actual mientras está abierta.
+  const [mobileLib, setMobileLib] = useState(false);
   const navigate = (v: View) => {
+    // Ir a cualquier pantalla (desde el menú de la cuenta, la barra superior, un aviso…)
+    // cierra la biblioteca; si no, la vista nueva quedaba tapada por ella.
+    setMobileLib(false);
     const newStack = [...stack.slice(0, index + 1), v];
     const newIndex = index + 1;
     setStack(newStack);
@@ -774,7 +779,6 @@ function Shell({ me, onSwitchAccount }: { me: SpUser; onSwitchAccount?: () => vo
     { type: "library" as const, label: "Biblioteca", Icon: Library },
     { type: "offline" as const, label: "Offline", Icon: Download },
   ];
-  const [mobileLib, setMobileLib] = useState(false);
   const offlineCount = useOfflineIndex().length;
   const unreadNotifications = useUnreadArtistNotificationCount();
 

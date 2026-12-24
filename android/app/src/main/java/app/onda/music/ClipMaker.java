@@ -76,7 +76,11 @@ final class ClipMaker {
                 try (FileOutputStream out = new FileOutputStream(image)) { out.write(png); }
                 File output = new File(dir, "onda-clip-" + System.currentTimeMillis() + ".mp4");
                 long[] span = window(startMs, durationMs, songMs);
-                new Handler(Looper.getMainLooper()).post(() -> export(app, image, audio, output, span, title, callback));
+                // El tramo se recorta aquí y no con el recorte del Transformer: con el audio
+                // guardado (a menudo sin índice para saltar) el video salía desde el principio.
+                File piece = new File(dir, "piece-" + System.currentTimeMillis() + ".wav");
+                cutToWav(audio, span[0] * 1000L, span[1] * 1000L, piece);
+                new Handler(Looper.getMainLooper()).post(() -> export(app, image, piece, output, span, title, callback));
             } catch (Exception error) {
                 busy = false;
                 callback.done(error.getMessage() == null ? "No se pudo crear el clip." : error.getMessage());
@@ -108,6 +112,100 @@ final class ClipMaker {
         return copy;
     }
 
+    /**
+     * Decodifica la canción y guarda en WAV (PCM 16 bits) solo lo que va de startUs a endUs.
+     * Intenta saltar cerca del inicio; si el archivo no lo permite, decodifica desde el
+     * principio y descarta lo anterior, así el tramo siempre es el elegido.
+     */
+    static void cutToWav(File source, long startUs, long endUs, File target) throws IOException {
+        android.media.MediaExtractor extractor = new android.media.MediaExtractor();
+        android.media.MediaCodec codec = null;
+        try (java.io.RandomAccessFile out = new java.io.RandomAccessFile(target, "rw")) {
+            extractor.setDataSource(source.getAbsolutePath());
+            int track = -1;
+            android.media.MediaFormat format = null;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                android.media.MediaFormat candidate = extractor.getTrackFormat(i);
+                String mime = candidate.getString(android.media.MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) { track = i; format = candidate; break; }
+            }
+            if (track < 0) throw new IOException("El archivo no tiene audio.");
+            extractor.selectTrack(track);
+            extractor.seekTo(Math.max(0, startUs - 2_000_000L), android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            codec = android.media.MediaCodec.createDecoderByType(format.getString(android.media.MediaFormat.KEY_MIME));
+            codec.configure(format, null, null, 0);
+            codec.start();
+            int sampleRate = format.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE);
+            int channels = format.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT);
+            out.setLength(0);
+            out.write(new byte[44]); // cabecera, se escribe al final
+            long written = 0;
+            boolean inputDone = false, outputDone = false;
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            long deadline = android.os.SystemClock.elapsedRealtime() + 60_000L;
+            while (!outputDone) {
+                if (android.os.SystemClock.elapsedRealtime() > deadline) throw new IOException("Se tardó demasiado en recortar.");
+                if (!inputDone) {
+                    int in = codec.dequeueInputBuffer(10_000);
+                    if (in >= 0) {
+                        java.nio.ByteBuffer buffer = codec.getInputBuffer(in);
+                        int size = buffer == null ? -1 : extractor.readSampleData(buffer, 0);
+                        long time = extractor.getSampleTime();
+                        if (size < 0 || time > endUs) {
+                            codec.queueInputBuffer(in, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            inputDone = true;
+                        } else {
+                            codec.queueInputBuffer(in, 0, size, time, 0);
+                            extractor.advance();
+                        }
+                    }
+                }
+                int index = codec.dequeueOutputBuffer(info, 10_000);
+                if (index == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    android.media.MediaFormat actual = codec.getOutputFormat();
+                    sampleRate = actual.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE);
+                    channels = actual.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT);
+                } else if (index >= 0) {
+                    if (info.size > 0 && info.presentationTimeUs >= startUs && info.presentationTimeUs < endUs) {
+                        java.nio.ByteBuffer pcm = codec.getOutputBuffer(index);
+                        if (pcm != null) {
+                            byte[] chunk = new byte[info.size];
+                            pcm.position(info.offset);
+                            pcm.get(chunk, 0, info.size);
+                            out.write(chunk);
+                            written += info.size;
+                        }
+                    }
+                    codec.releaseOutputBuffer(index, false);
+                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 || info.presentationTimeUs >= endUs) outputDone = true;
+                }
+            }
+            if (written == 0) throw new IOException("No se pudo leer ese tramo de la canción.");
+            out.seek(0);
+            out.write(wavHeader(written, sampleRate, channels));
+        } catch (IOException error) {
+            target.delete();
+            throw error;
+        } catch (RuntimeException error) {
+            target.delete();
+            throw new IOException("Este teléfono no pudo leer la canción.", error);
+        } finally {
+            if (codec != null) { try { codec.stop(); } catch (RuntimeException ignored) { } codec.release(); }
+            extractor.release();
+        }
+    }
+
+    /** Cabecera RIFF/WAVE de 44 bytes para PCM de 16 bits. */
+    static byte[] wavHeader(long dataBytes, int sampleRate, int channels) {
+        java.nio.ByteBuffer header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int byteRate = sampleRate * channels * 2;
+        header.put(new byte[] { 'R', 'I', 'F', 'F' }).putInt((int) (36 + dataBytes)).put(new byte[] { 'W', 'A', 'V', 'E' });
+        header.put(new byte[] { 'f', 'm', 't', ' ' }).putInt(16).putShort((short) 1).putShort((short) channels)
+                .putInt(sampleRate).putInt(byteRate).putShort((short) (channels * 2)).putShort((short) 16);
+        header.put(new byte[] { 'd', 'a', 't', 'a' }).putInt((int) dataBytes);
+        return header.array();
+    }
+
     private static void export(Context context, File image, File audio, File output, long[] span, String title, Callback callback) {
         try {
             long lengthMs = span[1] - span[0];
@@ -116,11 +214,7 @@ final class ClipMaker {
                     .setFrameRate(30)
                     .build();
             EditedMediaItem sound = new EditedMediaItem.Builder(
-                    new MediaItem.Builder()
-                            .setUri(Uri.fromFile(audio))
-                            .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-                                    .setStartPositionMs(span[0]).setEndPositionMs(span[1]).build())
-                            .build())
+                    MediaItem.fromUri(Uri.fromFile(audio)))
                     .setRemoveVideo(true)
                     .build();
             Composition composition = new Composition.Builder(
@@ -133,6 +227,7 @@ final class ClipMaker {
                         @Override public void onCompleted(Composition done, ExportResult result) {
                             busy = false;
                             image.delete();
+                            audio.delete();
                             try {
                                 share(context, output, title);
                                 callback.done(null);
@@ -144,6 +239,7 @@ final class ClipMaker {
                         @Override public void onError(Composition done, ExportResult result, ExportException error) {
                             busy = false;
                             image.delete();
+                            audio.delete();
                             output.delete();
                             callback.done("Este teléfono no pudo crear el video.");
                         }
