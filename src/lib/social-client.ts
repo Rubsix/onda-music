@@ -61,6 +61,7 @@ const REASONS: Record<string, string> = {
   bad_track: "No se pudo enviar esa canción.",
   bad_jam: "No se pudo enviar ese Jam.",
   playlist_full: "La playlist en común ya tiene 100 canciones.",
+  empty_taste: "Aún no hay canciones tuyas para compartir: escucha algo o dale me gusta a unas cuantas.",
   bad_action: "Esta función aún no está en el servidor.",
 };
 
@@ -213,6 +214,23 @@ export async function getSharedPlaylist(friendId: string): Promise<SharedPlaylis
 
 export async function editSharedPlaylist(friendId: string, change: { add?: ChatTrack; remove?: string }): Promise<SharedPlaylistItem[]> {
   return (await call<{ items: SharedPlaylistItem[] }>("sharedEdit", { friendId, ...change })).items ?? [];
+}
+
+/* ---------------------- playlist fusión (Laboratorio) ---------------------- */
+
+export interface TasteSampleDto { tracks: ChatTrack[]; artists: string[]; updatedAt: number }
+
+export async function publishTasteSample(tracks: ChatTrack[], artists: string[]): Promise<number> {
+  return (await call<{ updatedAt: number }>("tastePublish", { tracks, artists })).updatedAt;
+}
+
+export async function clearTasteSample(): Promise<void> {
+  await call("tasteClear");
+}
+
+export async function fetchFusion(friendId: string): Promise<{ mine: TasteSampleDto | null; theirs: TasteSampleDto | null }> {
+  const data = await call<{ mine: TasteSampleDto | null; theirs: TasteSampleDto | null }>("fusion", { friendId });
+  return { mine: data.mine ?? null, theirs: data.theirs ?? null };
 }
 
 /** Convierte la canción recibida en una pista que el reproductor sabe tocar. */

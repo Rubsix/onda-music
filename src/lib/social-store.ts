@@ -44,6 +44,7 @@ const key = {
   messages: (a: string, b: string) => `${PREFIX}msgs:${[a, b].sort().join(":")}`,
   read: (id: string) => `${PREFIX}read:${id}`,
   shared: (a: string, b: string) => `${PREFIX}shared:${[a, b].sort().join(":")}`,
+  taste: (id: string) => `${PREFIX}taste:${id}`,
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -251,6 +252,46 @@ export async function editSharedPlaylist(me: StoredProfile, otherId: unknown, ch
   if (typeof change.remove === "string") items = items.filter((item) => item.key !== change.remove);
   await kv.set(storeKey, JSON.stringify(items));
   return items;
+}
+
+/* ---------------------- playlist fusión (Laboratorio) ---------------------- */
+
+export const TASTE_TRACK_CAP = 50;
+export const TASTE_ARTIST_CAP = 20;
+export interface StoredTaste { tracks: ChatTrack[]; artists: string[]; updatedAt: number }
+
+function parseTaste(raw: string | null): StoredTaste | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as StoredTaste;
+    return value && Array.isArray(value.tracks) && Array.isArray(value.artists) ? value : null;
+  } catch { return null; }
+}
+
+/** Publica (o reemplaza) la muestra de gustos que verán mis amigos. Solo si el usuario la activa. */
+export async function publishTaste(me: StoredProfile, input: { tracks?: unknown; artists?: unknown }): Promise<StoredTaste> {
+  const tracks = (Array.isArray(input.tracks) ? input.tracks : []).slice(0, TASTE_TRACK_CAP * 2).map(cleanTrack).filter((track): track is ChatTrack => track !== null);
+  const unique = tracks.filter((track, index) => tracks.findIndex((other) => other.key === track.key) === index).slice(0, TASTE_TRACK_CAP);
+  if (!unique.length) throw new SocialError("empty_taste");
+  const artists = (Array.isArray(input.artists) ? input.artists : [])
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => cleanChatText(name, 100).replace(/\n/g, " "))
+    .filter(Boolean)
+    .slice(0, TASTE_ARTIST_CAP);
+  const taste: StoredTaste = { tracks: unique, artists, updatedAt: Date.now() };
+  await getSocialKv().set(key.taste(me.id), JSON.stringify(taste));
+  return taste;
+}
+
+export async function clearTaste(me: StoredProfile): Promise<void> {
+  await getSocialKv().del(key.taste(me.id));
+}
+
+/** Mi muestra y la de un amigo (null si alguno no la comparte). */
+export async function getFusion(me: StoredProfile, otherId: unknown): Promise<{ mine: StoredTaste | null; theirs: StoredTaste | null }> {
+  const friendId = await requireFriend(me, otherId);
+  const [mine, theirs] = await getSocialKv().mget([key.taste(me.id), key.taste(friendId)]);
+  return { mine: parseTaste(mine), theirs: parseTaste(theirs) };
 }
 
 /** Mensajes de una conversación (los nuevos desde `since`) y la marca como leída. */

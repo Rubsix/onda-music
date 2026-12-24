@@ -6,9 +6,12 @@ import {
   SocialError,
   addFriendByCode,
   authenticate,
+  clearTaste,
   editSharedPlaylist,
+  getFusion,
   getInbox,
   getSharedPlaylist,
+  publishTaste,
   readConversation,
   registerProfile,
   removeFriend,
@@ -32,7 +35,8 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > 16 * 1024) return json({ ok: false, reason: "too_large" }, 413);
+    // 32 KB: cabe la muestra de gustos de la fusión (50 canciones con portada).
+    if (raw.length > 32 * 1024) return json({ ok: false, reason: "too_large" }, 413);
     const parsed: unknown = JSON.parse(raw || "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
     body = parsed as Record<string, unknown>;
@@ -80,6 +84,18 @@ export async function POST(req: NextRequest) {
         if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
         return json({ ok: true, items: await editSharedPlaylist(me, body.friendId, { add: body.add, remove: body.remove }) });
       }
+      // Playlist fusión (Laboratorio): cada uno comparte una muestra de sus gustos con sus amigos.
+      case "tastePublish": {
+        const limit = await checkRateLimit(req, { name: "social-taste", limit: 20, windowSeconds: 3600 });
+        if (!limit.allowed) return rateLimitResponse(limit, { ok: false, reason: "rate_limited" });
+        const taste = await publishTaste(me, { tracks: body.tracks, artists: body.artists });
+        return json({ ok: true, updatedAt: taste.updatedAt, count: taste.tracks.length });
+      }
+      case "tasteClear":
+        await clearTaste(me);
+        return json({ ok: true });
+      case "fusion":
+        return json({ ok: true, ...(await getFusion(me, body.friendId)) });
       default:
         return json({ ok: false, reason: "bad_action" }, 400);
     }

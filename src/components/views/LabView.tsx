@@ -28,6 +28,7 @@ import { toTrack, type SearchResults, type Track } from "@/lib/types";
 import { AndroidOnly, Card, Chips, PlaylistSelect, Primary, Secondary, Toggle, usePlayMood, usePlaylistOptions } from "@/components/lab/LabUi";
 import { CapsuleCard, GenreRouletteCard, PulseCard, RouletteCard, SecondChanceCard } from "@/components/lab/LabNewCards";
 import { BlendCard, ClockCard, FitListCard, GuessCard, RediscoverCard, TimeMachineCard } from "@/components/lab/LabMoreCards";
+import { FusionCard } from "@/components/lab/LabFusionCard";
 import { CarModeCard, SharedPlaylistCard, StatusClipCard, TranslatedLyricsCard } from "@/components/lab/LabStudioCards";
 
 type LabCategory = "all" | "listen" | "play" | "phone";
@@ -48,6 +49,7 @@ export default function LabView() {
     { id: "car-mode", category: "phone", node: <CarModeCard />, isNew: true },
     { id: "translated-lyrics", category: "listen", node: <TranslatedLyricsCard />, isNew: true },
     { id: "status-clip", category: "phone", node: <StatusClipCard />, isNew: true },
+    { id: "fusion", category: "listen", node: <FusionCard />, isNew: true },
     { id: "shared-playlist", category: "listen", node: <SharedPlaylistCard />, isNew: true },
     { id: "genre-roulette", category: "play", node: <GenreRouletteCard /> },
     { id: "pulse", category: "play", node: <PulseCard history={history} /> },

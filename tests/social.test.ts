@@ -162,3 +162,31 @@ describe("playlist en común (Laboratorio)", () => {
     expect((await call({ action: "sharedEdit", ...ana, friendId: beto.id, add: { title: "sin id" } })).status).toBe(400);
   });
 });
+
+describe("playlist fusión (Laboratorio)", () => {
+  it("solo un amigo ve tu muestra de gustos y apagarla la borra", async () => {
+    const ana = await register("Ana");
+    const beto = await register("Beto");
+    const eva = await register("Eva");
+    await ok({ action: "add", ...ana, code: beto.code });
+    await ok({ action: "respond", ...beto, friendId: ana.id, accept: true });
+    const song = (id: string) => ({ spotifyId: id, title: `Canción ${id}`, artist: "Artista", image: "https://i.scdn.co/image/abc", durationMs: 1000 });
+
+    expect((await call({ action: "tastePublish", ...ana, tracks: [{ title: "sin id" }] })).status).toBe(400);
+    await ok({ action: "tastePublish", ...ana, tracks: [song("4uLU6hMCjMI75M1A2tKUQC"), song("4uLU6hMCjMI75M1A2tKUQC"), song("7qiZfU4dY1lWllzX7mPBI3")], artists: ["Artista", 5] });
+    const fusion = await ok({ action: "fusion", ...beto, friendId: ana.id });
+    expect(fusion.mine).toBeNull();
+    expect(fusion.theirs.tracks).toHaveLength(2);
+    expect(fusion.theirs.artists).toEqual(["Artista"]);
+    expect((await call({ action: "fusion", ...eva, friendId: ana.id })).status).toBe(403);
+
+    await ok({ action: "tasteClear", ...ana });
+    expect((await ok({ action: "fusion", ...beto, friendId: ana.id })).theirs).toBeNull();
+  });
+
+  it("caben 50 canciones con portada en una sola petición", async () => {
+    const ana = await register("Ana");
+    const tracks = Array.from({ length: 50 }, (_, i) => ({ spotifyId: `4uLU6hMCjMI75M1A2tK${String(i).padStart(3, "0")}`, title: `Una canción con un título bastante largo ${i}`, artist: "Artista Uno, Artista Dos", image: `https://i.scdn.co/image/ab67616d0000b273${"a".repeat(24)}${i}`, durationMs: 200000 }));
+    expect((await ok({ action: "tastePublish", ...ana, tracks, artists: ["Artista Uno"] })).count).toBe(50);
+  });
+});

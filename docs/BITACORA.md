@@ -13,6 +13,25 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Playlist fusión (Laboratorio)
+
+**Hecho:**
+
+- **Servidor (`social-store.ts`, `api/social`):** cada perfil del chat puede compartir una muestra de gustos (`tastePublish`: hasta 50 canciones y 20 artistas). La lee solo un amigo, con `fusion` (si no, 403), y `tasteClear` la borra. El cuerpo admite ahora 32 KB, para que quepan 50 canciones con portada.
+- **`lab/fusion.ts`:** `buildFusion` pone primero las canciones que les gustan a los dos, luego las de artistas que escuchan ambos, y después se turnan. `tasteAffinity` da de 0 a 100: mitad por canciones y mitad por artistas.
+- **Tarjeta «Playlist fusión»:**
+  - El interruptor «Compartir mis gustos» es opcional: comparte el top de reproducciones y los me gusta recientes, y se renueva una vez al día.
+  - Crea la fusión con el amigo elegido y añade hasta 12 canciones de los artistas en común.
+  - Muestra la afinidad y de quién es cada canción, y permite guardarla en la biblioteca.
+
+**Comprobado:**
+
+- Pruebas de la mezcla y de la afinidad, y del servidor: solo un amigo ve la muestra, apagarla la borra y caben 50 canciones.
+- `vitest` completo: 1419 pruebas. Lint y tipos en verde.
+- En Chromium, con un amigo simulado, salió una afinidad del 42 % y el orden esperado.
+
+**Sigue:** convertir la fusión en un tipo de playlist que se crea como cualquier otra, con varios amigos y actualizándose sola (pedido del usuario).
+
 ## 2026-12-24 · Letras traducidas más fiables
 
 **Problema:** el usuario reportó que la traducción fallaba. Al revisar el código salieron cuatro causas posibles:
