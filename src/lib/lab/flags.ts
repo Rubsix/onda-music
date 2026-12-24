@@ -54,6 +54,8 @@ export const GRADUATED_LAB_CARDS: ReadonlySet<string> = new Set([
   "car-mode", "translated-lyrics", "status-clip", "fusion", "shared-playlist",
   "genre-roulette", "pulse", "roulette", "second-chance", "capsule", "guess", "rediscover", "fit",
   "focus", "sleep", "time", "blend", "weather", "clock", "trivia", "places", "run", "gestures", "alarm",
+  // Sin tarjeta: vive en el panel del Jam.
+  "jam-duel",
 ]);
 export const EXTRAS_CHANNELS: readonly Channel[] = ["android"];
 /**

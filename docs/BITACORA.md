@@ -51,7 +51,12 @@ Formato de una entrada:
 - En Chromium: el Laboratorio muestra las marcas «En la oficial» y el interruptor de Configuración guarda la preferencia.
 - `LabMotion`, el plugin y `ClipMaker` solo se compilan en CI.
 
-**Falta:** probar en el teléfono el clip, los gestos nuevos y la oficial con «Extras».
+**Después:** el usuario pidió llevar también el duelo del Jam a la oficial.
+
+- Se añadió `jam-duel` a `GRADUATED_LAB_CARDS`, y `Jam.tsx` usa ahora `useLabFeature("jam-duel")`.
+- El servidor ya estaba en spotv3.
+
+**Falta:** probar en el teléfono el clip, los gestos nuevos y la oficial con «Extras». La oficial se publica cuando el usuario lo confirme.
 
 ## 2026-12-24 · Jam: barra sobre el reproductor y modos de la cola
 

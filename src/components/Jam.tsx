@@ -33,7 +33,7 @@ import type { JamDuelLite, JamQueueMode, JamQueueOp } from "@/lib/jam-store";
 import { setJamQueueBridge } from "@/lib/jam-queue-bridge";
 import { applyJamQueueOps, JAM_QUEUE_MODE_LABELS } from "@/lib/jam-queue-modes";
 import { duelCandidates, queueWithNext } from "@/lib/lab/jam-duel";
-import { useLabEnabled } from "@/lib/lab/flags";
+import { useLabFeature } from "@/lib/lab/flags";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
 import { useLiveLyric } from "@/lib/live-lyrics";
 import { nextTurnRequest, turnStillPending } from "@/lib/jam-turns";
@@ -264,7 +264,8 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
   const [guestCount, setGuestCount] = useState(0);
   const [requests, setRequests] = useState<JamRequestLite[]>([]);
   const [duel, setDuel] = useState<JamDuelLite | null>(null);
-  const labOn = useLabEnabled();
+  // Duelo de canciones: Laboratorio en ONDA Test y también en la app oficial.
+  const labOn = useLabFeature("jam-duel");
   const [votingRequestId, setVotingRequestId] = useState<string | null>(null);
   const [floating, setFloating] = useState<{ key: string; emoji: string; byName: string }[]>([]);
   const [messages, setMessages] = useState<JamMessageRow[]>([]);

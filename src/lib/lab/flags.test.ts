@@ -23,7 +23,8 @@ describe("Laboratorio solo en ONDA Test", () => {
     expect(runtime).toMatch(/if \(access === "none"\) return null;/);
     expect(readFileSync("src/components/Sidebar.tsx", "utf8")).toMatch(/\{labEnabled && \(/);
     expect(readFileSync("src/components/MusicApp.tsx", "utf8")).toMatch(/\{labEnabled && \(/);
-    // El duelo del Jam sigue solo en el Laboratorio.
-    expect(readFileSync("src/components/Jam.tsx", "utf8")).toMatch(/useLabEnabled\(\)/);
+    // El duelo del Jam también pasó a la oficial (vive en el panel del Jam).
+    expect(GRADUATED_LAB_CARDS.has("jam-duel")).toBe(true);
+    expect(readFileSync("src/components/Jam.tsx", "utf8")).toMatch(/useLabFeature\("jam-duel"\)/);
   });
 });
