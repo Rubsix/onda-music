@@ -1,5 +1,6 @@
 "use client";
 
+import { jamQueueBridge } from "@/lib/jam-queue-bridge";
 import { getToneShaping } from "@/lib/tone-shaping";
 import { useDataSaver } from "@/lib/data-saver";
 import { registerMixConfigSink } from "@/lib/transitions";
@@ -662,6 +663,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     setShuffleMode,
     cycleShuffleMode: () => setShuffleMode(MODES[(MODES.indexOf(shuffleModeRef.current) + 1) % MODES.length]),
     addToQueue: (track) => {
+      if (jamQueueBridge()?.add(track)) return;
       const snapshot = stateRef.current;
       const queue = [...snapshot.queue];
       queue.splice(snapshot.queueIndex + 1, 0, track);
@@ -680,6 +682,7 @@ export function NativePlayerProvider({ children }: { children: ReactNode }) {
     removeFromQueue: (index) => {
       const snapshot = stateRef.current;
       if (index <= snapshot.queueIndex || index >= snapshot.queue.length) return;
+      if (jamQueueBridge()?.remove(snapshot.queue[index])) return;
       const removed = snapshot.queue[index];
       const queue = snapshot.queue.filter((_, i) => i !== index);
       updateQueue(queue, snapshot.queueIndex);

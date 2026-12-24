@@ -13,6 +13,30 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · Jam: barra sobre el reproductor y modos de la cola
+
+**Hecho:**
+
+- **Barra del Jam:** en el teléfono tapaba el reproductor (captura del usuario), porque `bottom-20` no contaba el reproductor ni la navegación, que juntos miden 134 px.
+  - Ahora queda a `8.75rem` más el área segura; en tablet, a `9.75rem`; en escritorio, como antes.
+  - La letra y el chat del Jam subieron en la misma medida.
+- **Modos de la cola** (`JamQueueMode` en `jam-store.ts`): el anfitrión elige entre «Solo pedidos» (como antes), «Todos añaden» y «Elección libre».
+  - Los invitados usan `queueAdd` y `queueRemove`; el servidor guarda esos cambios en `queueOps`.
+  - El anfitrión los recibe en su latido solo si lo pide (`takeOps`). El latido nativo de Android en segundo plano no los pide, para que no se pierdan.
+  - `applyJamQueueOps` pone lo añadido a continuación, en orden, sin repetir, y nunca quita la canción que suena.
+- **Puente** (`jam-queue-bridge.ts`): mientras eres invitado, «Añadir a la cola» y «Quitar» de los dos reproductores van al Jam. En «Solo pedidos», añadir manda una petición al anfitrión.
+
+**Comprobado:**
+
+- Pruebas del servidor (modos, permisos y entrega única) y de `applyJamQueueOps`. `vitest` completo: 1424 pruebas. Lint y tipos en verde.
+- Medida en Chromium: el reproductor y la navegación ocupan 134,5 px en el teléfono y 150,5 px en tablet.
+- En Chromium, con el servidor simulado: el anfitrión eligió «Elección libre» y la canción que añadió una invitada apareció en su cola.
+
+**Falta:**
+
+- Subir a spotv3 el servidor de los modos (`queueMode`, `queueAdd`, `queueRemove`, `takeOps`). Necesita el permiso del usuario; hasta entonces los invitados solo pueden pedir canciones.
+- Probarlo en dos teléfonos.
+
 ## 2026-12-24 · Playlist fusión (Laboratorio)
 
 **Hecho:**

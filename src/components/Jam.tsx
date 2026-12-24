@@ -29,7 +29,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import useSWR from "swr";
 import { ArrowUp, Check, Copy, Link2, ListMusic, LogOut, MessageCircle, Mic2, Music, Radio, Repeat2, Send, Users, X } from "lucide-react";
 import JamDuelPanel from "@/components/lab/JamDuelPanel";
-import type { JamDuelLite } from "@/lib/jam-store";
+import type { JamDuelLite, JamQueueMode, JamQueueOp } from "@/lib/jam-store";
+import { setJamQueueBridge } from "@/lib/jam-queue-bridge";
+import { applyJamQueueOps, JAM_QUEUE_MODE_LABELS } from "@/lib/jam-queue-modes";
 import { duelCandidates, queueWithNext } from "@/lib/lab/jam-duel";
 import { useLabEnabled } from "@/lib/lab/flags";
 import { usePlayer, usePlayerClock } from "@/hooks/player";
@@ -269,6 +271,10 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
   const [chatOpen, setChatOpen] = useState(false);
   const [lyricsOn, setLyricsOn] = useState(false);
   const [turnMode, setTurnMode] = useState(false);
+  /** Quién maneja la cola: lo elige el anfitrión y lo ven los invitados. */
+  const [queueMode, setQueueModeState] = useState<JamQueueMode>("host");
+  const queueModeRef = useRef<JamQueueMode>("host");
+  queueModeRef.current = queueMode;
   const servedTurnsRef = useRef<Set<string>>(new Set());
   const pendingTurnKeyRef = useRef<string | null>(null);
   const turnBusyRef = useRef(false);
@@ -554,8 +560,11 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
           reactions?: JamReactionRow[];
           messages?: JamMessageRow[];
           duel?: JamDuelLite | null;
+          queueMode?: JamQueueMode;
+          queueOps?: JamQueueOp[];
         }>({
           action: "heartbeat",
+          takeOps: true,
           code: jam.code,
           hostToken: jam.token,
           track: p.current,
@@ -589,6 +598,16 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         setRequests(data.requests ?? []);
         setDuel(data.duel ?? null);
         setMessages(data.messages ?? []);
+        if (data.queueMode) setQueueModeState(data.queueMode);
+        // Canciones que añadieron o quitaron los invitados: entran a la cola del anfitrión.
+        if (data.queueOps?.length) {
+          const applied = applyJamQueueOps(p.queue, p.queueIndex, Boolean(p.current), data.queueOps);
+          if (applied.changed) {
+            if (!p.current && applied.queue.length) p.play(applied.queue, 0, `jam:${jam.code}`);
+            else p.syncQueue(applied.queue, applied.queueIndex, p.contextId);
+          }
+          for (const note of applied.notes) p.flash(note);
+        }
         ingestReactions(data.reactions, Date.now());
       } catch {
         setJamConnectivity(online ? "reconnecting" : "offline");
@@ -705,6 +724,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
             requests?: JamRequestLite[];
             messages?: JamMessageRow[];
             duel?: JamDuelLite | null;
+            queueMode?: JamQueueMode;
           };
         }>({ action: "touch", code: jam.code, guestToken: jam.token });
         if (stop) return;
@@ -755,6 +775,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         setJamConnectivity("connected");
         const s = data.state;
         const st = s.track;
+        setQueueModeState(s.queueMode ?? "host");
         setGuestCount(s.guestCount ?? 0);
         setHostOffline(s.hostOnline === false);
         setRequests(s.requests ?? []);
@@ -895,6 +916,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       setGuests([]);
       setRequests([]);
       setDuel(null);
+      setQueueModeState("host");
       setGuestCount(0);
     } catch (error) {
       setError(error instanceof Error && error.message !== "create_failed" ? error.message : "No pudimos iniciar el Jam. Inténtalo de nuevo.");
@@ -913,7 +935,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
         ok: boolean;
         reason?: string;
         guestToken?: string;
-        state?: { hostName: string; track: Track | null; positionMs?: number; guestCount: number; hostOnline?: boolean; reactions?: JamReactionRow[]; requests?: JamRequestLite[] };
+        state?: { hostName: string; track: Track | null; positionMs?: number; guestCount: number; hostOnline?: boolean; reactions?: JamReactionRow[]; requests?: JamRequestLite[]; queueMode?: JamQueueMode };
       }>({ action: "join", code, name: myName });
       if (!data.ok || !data.guestToken || !data.state) {
         setError(
@@ -938,6 +960,7 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       } : null);
       setGuestCount(data.state.guestCount ?? 0);
       setRequests(data.state.requests ?? []);
+      setQueueModeState(data.state.queueMode ?? "host");
       ingestReactions(data.state.reactions, getEpochMillis());
       setModalOpen(false);
       player.flash(`Te uniste al Jam de ${data.state.hostName}. ¡A escuchar juntos!`);
@@ -981,6 +1004,42 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
       setModalOpen(false);
     }
   };
+
+  const changeQueueMode = async (mode: JamQueueMode) => {
+    if (!jam || jam.role !== "host" || mode === queueModeRef.current) return;
+    const previous = queueModeRef.current;
+    setQueueModeState(mode);
+    try {
+      const result = await jamPost<{ ok: boolean }>({ action: "queueMode", code: jam.code, hostToken: jam.token, queueMode: mode });
+      if (!result.ok) throw new Error("queueMode");
+      toast(`Cola del Jam: ${JAM_QUEUE_MODE_LABELS[mode].title}.`);
+    } catch {
+      setQueueModeState(previous);
+      toast("No se pudo cambiar el modo de la cola.");
+    }
+  };
+
+  // Invitado: «Añadir a la cola» y «Quitar» del reproductor van a la cola del Jam.
+  useEffect(() => {
+    if (!jam || jam.role !== "guest") return;
+    const { code, token } = jam;
+    return setJamQueueBridge({
+      add: (track) => {
+        void guestAddToJam(code, token, track, queueModeRef.current);
+        return true;
+      },
+      remove: (track) => {
+        if (queueModeRef.current !== "free") {
+          toast("En este Jam solo el anfitrión puede quitar canciones.");
+          return true;
+        }
+        void jamPost<{ ok: boolean; reason?: string }>({ action: "queueRemove", code, guestToken: token, trackKey: track.key })
+          .then((result) => toast(result.ok ? `Quitaste «${track.title}» de la cola del Jam.` : result.reason === "not_in_queue" ? "Esa canción ya no está en la cola." : "No se pudo quitar la canción."))
+          .catch(() => toast("Sin conexión. No se pudo quitar la canción."));
+        return true;
+      },
+    });
+  }, [jam]);
 
   const playRequest = async (id: string, byName: string) => {
     if (!jam || jam.role !== "host") return;
@@ -1442,6 +1501,18 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
                     <span className="block text-[11px] leading-snug text-sub">Cada invitado pone una canción por ronda; las peticiones entran solas a la cola.</span>
                   </span>
                 </button>
+                <fieldset className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                  <legend className="px-1 text-xs font-extrabold text-white">¿Quién maneja la cola?</legend>
+                  <div role="radiogroup" aria-label="Quién maneja la cola" className="mt-1 grid grid-cols-3 gap-1.5">
+                    {(["host", "add", "free"] as const).map((mode) => (
+                      <button key={mode} type="button" role="radio" aria-checked={queueMode === mode} onClick={() => void changeQueueMode(mode)}
+                        className={`min-h-11 rounded-xl px-2 text-xs font-extrabold transition ${queueMode === mode ? "bg-green text-black" : "bg-white/10 text-white hover:bg-white/15"}`}>
+                        {JAM_QUEUE_MODE_LABELS[mode].title}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] leading-snug text-sub">{JAM_QUEUE_MODE_LABELS[queueMode].detail}</p>
+                </fieldset>
                 {labOn && (
                   <JamDuelPanel duel={duel} host canStart={player.queue.length - player.queueIndex > 2}
                     onStart={() => void startDuel()} onVote={(side) => void voteDuel(side)} onFinish={(id) => void finishDuel(id)} />
@@ -1544,7 +1615,15 @@ export default function JamManager({ me, idleButtonClassName = "inline-flex" }: 
                     </button>
                   </div>
                 )}
-                <RequestComposer code={jam.code} guestToken={jam.token} />
+                <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] leading-snug text-sub">
+                  <span className="font-extrabold text-white">{JAM_QUEUE_MODE_LABELS[queueMode].title}.</span>{" "}
+                  {queueMode === "host"
+                    ? "«Añadir a la cola» en el menú de cualquier canción se la pide al anfitrión."
+                    : queueMode === "add"
+                      ? "«Añadir a la cola» en el menú de cualquier canción la pone en la cola del Jam. Solo el anfitrión quita canciones."
+                      : "«Añadir a la cola» y «Quitar» de la cola funcionan para todos."}
+                </p>
+                <RequestComposer code={jam.code} guestToken={jam.token} mode={queueMode} />
                 {labOn && duel && (
                   <JamDuelPanel duel={duel} host={false} canStart={false}
                     onStart={() => undefined} onVote={(side) => void voteDuel(side)} onFinish={() => undefined} />
@@ -1783,8 +1862,35 @@ function JamRequestsPanel({
   );
 }
 
-/** Buscador Spotify compacto para que los invitados pidan una canción. */
-function RequestComposer({ code, guestToken }: { code: string; guestToken: string }) {
+/**
+ * Un invitado pone una canción: en «Solo pedidos» la pide al anfitrión; en los otros
+ * modos entra directa a la cola del Jam. Devuelve si se envió.
+ */
+async function guestAddToJam(code: string, guestToken: string, track: Track, mode: JamQueueMode): Promise<boolean> {
+  try {
+    if (mode !== "host") {
+      const result = await jamPost<{ ok: boolean; reason?: string }>({ action: "queueAdd", code, guestToken, requestTrack: track });
+      if (result.ok) {
+        toast(`«${track.title}» entra a la cola del Jam.`);
+        return true;
+      }
+      if (result.reason !== "requests_only") {
+        toast(result.reason === "ended" ? "El Jam terminó." : "No se pudo añadir. Inténtalo de nuevo.");
+        return false;
+      }
+    }
+    const result = await jamPost<{ ok: boolean; reason?: string }>({ action: "request", code, guestToken, requestTrack: track });
+    if (result.ok) toast(`Pediste «${track.title}» al anfitrión.`);
+    else toast(result.reason === "ended" ? "El Jam terminó." : "No se pudo enviar la petición. Inténtalo de nuevo.");
+    return result.ok;
+  } catch {
+    toast("Sin conexión. No se pudo enviar la canción.");
+    return false;
+  }
+}
+
+/** Buscador Spotify compacto para que los invitados pidan o añadan una canción. */
+function RequestComposer({ code, guestToken, mode }: { code: string; guestToken: string; mode: JamQueueMode }) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [sending, setSending] = useState(false);
@@ -1813,21 +1919,10 @@ function RequestComposer({ code, guestToken }: { code: string; guestToken: strin
     setSending(true);
     setSentTitle(null);
     try {
-      const result = await jamPost<{ ok: boolean; reason?: string }>({
-        action: "request",
-        code,
-        guestToken,
-        requestTrack: track,
-      });
-      if (result.ok) {
+      if (await guestAddToJam(code, guestToken, track, mode)) {
         setSentTitle(track.title);
         setQuery("");
-        toast(`Enviaste «${track.title}» al anfitrión.`);
-      } else {
-        toast(result.reason === "ended" ? "El Jam terminó." : "No se pudo enviar la petición. Inténtalo de nuevo.");
       }
-    } catch {
-      toast("Sin conexión. No se pudo enviar la petición.");
     } finally {
       setSending(false);
     }
@@ -1836,7 +1931,7 @@ function RequestComposer({ code, guestToken }: { code: string; guestToken: strin
   return (
     <div className="rounded-2xl border border-amber-400/20 bg-amber-500/5 p-3">
       <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
-        <Music className="h-3.5 w-3.5" /> ¿Quieres oír algo? Pídelo
+        <Music className="h-3.5 w-3.5" /> {mode === "host" ? "¿Quieres oír algo? Pídelo" : "Añade canciones a la cola"}
       </p>
       <input
         value={query}
@@ -1850,7 +1945,7 @@ function RequestComposer({ code, guestToken }: { code: string; guestToken: strin
       />
       {sentTitle && (
         <p className="mt-2 flex items-center gap-1 text-[11px] font-bold text-green-300">
-          <Check className="h-3 w-3" /> «{sentTitle}» enviado al anfitrión
+          <Check className="h-3 w-3" /> «{sentTitle}» {mode === "host" ? "enviado al anfitrión" : "añadido a la cola"}
         </p>
       )}
       {debouncedQuery.length >= 2 && (
@@ -1873,7 +1968,7 @@ function RequestComposer({ code, guestToken }: { code: string; guestToken: strin
                 <span className="block truncate text-[11px] text-sub">{track.artists.map((artist) => artist.name).join(", ")}</span>
               </span>
               <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-1 text-[11px] font-bold text-amber-200">
-                {sending ? "Enviando…" : "Pedir"}
+                {sending ? "Enviando…" : mode === "host" ? "Pedir" : "Añadir"}
               </span>
             </button>
           ))}

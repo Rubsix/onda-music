@@ -1,5 +1,6 @@
 "use client";
 
+import { jamQueueBridge } from "@/lib/jam-queue-bridge";
 import Script from "@/components/ExternalScript"; // shell Vite: sin runtime Next
 import {
   createContext,
@@ -3506,6 +3507,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
       },
       removeTracksFromQueue,
       addToQueue: (t) => {
+        if (jamQueueBridge()?.add(t)) return;
         const s = S.current;
         const q = [...s.queue];
         q.splice(s.queueIndex + 1, 0, t);
@@ -3549,6 +3551,7 @@ function WebPlayerProvider({ children }: { children: React.ReactNode }) {
           flash("No se puede quitar la canción que suena");
           return;
         }
+        if (jamQueueBridge()?.remove(s.queue[index])) return;
         setQueue((prev) => prev.filter((_, i) => i !== index));
         setQueueIndex((qi) => (index < qi ? qi - 1 : qi));
       },

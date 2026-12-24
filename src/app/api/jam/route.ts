@@ -3,6 +3,7 @@ import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { hasSameOrigin } from "@/lib/request-security";
 import {
   finishJamDuel, startJamDuel, voteJamDuel,
+  addJamQueueTrack, removeJamQueueTrack, setJamQueueMode,
   addJamRequest,
   chatJam,
   createJamSession,
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest) {
       guestToken?: string;
       track?: Parameters<typeof createJamSession>[1]["track"];
       requestTrack?: unknown;
+      queueMode?: unknown;
+      trackKey?: unknown;
+      takeOps?: unknown;
       duelA?: unknown;
       duelB?: unknown;
       duelId?: string;
@@ -88,7 +92,7 @@ export async function POST(req: NextRequest) {
           paused: body.paused ?? true,
           queue: body.queue ?? [],
           queueIndex: body.queueIndex ?? 0,
-        }, body.positionAt);
+        }, body.positionAt, body.takeOps === true);
         // serverTime: los teléfonos ajustan su reloj al del servidor para sincronizar.
         return NextResponse.json({ ...r, serverTime: Date.now() }, { status: r.ok ? 200 : 404 });
       }
@@ -126,6 +130,22 @@ export async function POST(req: NextRequest) {
         if (!body.code || !body.hostToken || !body.requestId) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
         const ok = await dismissJamRequest(body.code, body.hostToken, body.requestId);
         return NextResponse.json({ ok }, { status: ok ? 200 : 404 });
+      }
+      // Modos de la cola: el anfitrión decide si los invitados añaden o quitan canciones.
+      case "queueMode": {
+        if (!body.code || !body.hostToken) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await setJamQueueMode(body.code, body.hostToken, body.queueMode);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "bad_mode" ? 400 : 404 });
+      }
+      case "queueAdd": {
+        if (!body.code || !body.guestToken) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await addJamQueueTrack(body.code, body.guestToken, body.requestTrack);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "requests_only" ? 403 : result.reason === "bad_track" ? 400 : 404 });
+      }
+      case "queueRemove": {
+        if (!body.code || !body.guestToken) return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+        const result = await removeJamQueueTrack(body.code, body.guestToken, body.trackKey);
+        return NextResponse.json(result, { status: result.ok ? 200 : result.reason === "host_only" ? 403 : 404 });
       }
       // Duelo (Laboratorio): el anfitrión elige dos canciones, todos votan y la ganadora suena.
       case "duelStart": {

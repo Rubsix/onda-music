@@ -10,6 +10,16 @@ export interface JamReactionInfo { id: string; emoji: string; byName: string; at
 /** Mensaje del chat del Jam: corto, sin enlaces activos y visible para toda la sala. */
 export interface JamMessageInfo { id: string; text: string; byName: string; at: number; host?: boolean }
 /** Duelo (Laboratorio): dos canciones, cada quien vota una; la ganadora suena después. */
+/**
+ * Quién maneja la cola del Jam: "host" (los invitados solo piden canciones), "add" (todos
+ * añaden a la cola; solo el anfitrión quita) o "free" (elección libre: todos añaden y quitan).
+ */
+export type JamQueueMode = "host" | "add" | "free";
+export const JAM_QUEUE_MODES: readonly JamQueueMode[] = ["host", "add", "free"];
+/** Cambio en la cola pedido por un invitado; lo aplica el anfitrión en su siguiente latido. */
+export type JamQueueOp =
+  | { id: string; kind: "add"; track: Track; byName: string; at: number }
+  | { id: string; kind: "remove"; key: string; title: string; byName: string; at: number };
 export interface JamDuelInfo { id: string; a: Track; b: Track; votesA: string[]; votesB: string[]; endsAt: number }
 export interface JamDuelSide { title: string; artist: string; image: string | null; votes: number }
 export interface JamDuelLite { id: string; a: JamDuelSide; b: JamDuelSide; endsAt: number; myVote: "a" | "b" | null }
@@ -20,14 +30,17 @@ export interface JamSession extends JamSnapshot {
   positionAt?: number;
   requests: JamRequestInfo[]; reactions: JamReactionInfo[]; messages?: JamMessageInfo[];
   duel?: JamDuelInfo | null;
+  queueMode?: JamQueueMode;
+  queueOps?: JamQueueOp[];
 }
-export interface JamPublicState extends JamSnapshot { hostName: string; beatAt: number; positionAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[]; duel?: JamDuelLite | null }
+export interface JamPublicState extends JamSnapshot { queueMode: JamQueueMode; hostName: string; beatAt: number; positionAt: number; guestCount: number; hostOnline: boolean; requests: JamRequestLite[]; reactions: JamReactionInfo[]; messages: JamMessageInfo[]; duel?: JamDuelLite | null }
 const HOST_TIMEOUT_MS = 60_000;
 const GUEST_TIMEOUT_MS = 30_000;
 const SESSION_MAX_AGE_MS = 6 * 3_600_000;
 const HOST_RECONNECT_GRACE_MS = SESSION_MAX_AGE_MS;
 const QUEUE_CAP = 60;
 const REQUEST_CAP = 12;
+const QUEUE_OPS_CAP = 30;
 const REACTION_CAP = 40;
 const REACTION_TTL_MS = 15_000;
 const REACTION_EMOJIS = new Set(["🔥", "❤️", "😂", "🎉", "👏", "🤩"]);
@@ -87,6 +100,7 @@ function publicState(session: JamSession, voterToken?: string): JamPublicState {
   const now = Date.now();
   return {
     hostName: session.hostName,
+    queueMode: session.queueMode ?? "host",
     beatAt: session.beatAt,
     positionAt: session.positionAt ?? session.beatAt,
     guestCount: Object.keys(session.guests).length,
@@ -178,6 +192,8 @@ export async function heartbeatJam(
   token: string,
   snapshot: Partial<JamSnapshot>,
   positionAt?: number,
+  /** Solo la interfaz del anfitrión aplica los cambios de los invitados; el latido nativo en segundo plano no. */
+  takeOps = false,
 ): Promise<{
   ok: boolean;
   reason?: string;
@@ -186,6 +202,8 @@ export async function heartbeatJam(
   reactions?: JamReactionInfo[];
   messages?: JamMessageInfo[];
   duel?: JamDuelLite | null;
+  queueMode?: JamQueueMode;
+  queueOps?: JamQueueOp[];
 }> {
   return mutate<{
     ok: boolean;
@@ -195,6 +213,8 @@ export async function heartbeatJam(
     reactions?: JamReactionInfo[];
     messages?: JamMessageInfo[];
     duel?: JamDuelLite | null;
+    queueMode?: JamQueueMode;
+    queueOps?: JamQueueOp[];
   }>(code, (session) => {
     if (!session) return { result: { ok: false, reason: "not_found" } };
     if (session.hostToken !== token) return { result: { ok: false, reason: "host_changed" } };
@@ -211,8 +231,65 @@ export async function heartbeatJam(
         reactions: session.reactions,
         messages: (session.messages ?? []).slice(-30),
         duel: duelLite(session.duel, session.hostToken),
+        queueMode: session.queueMode ?? "host",
+        // Los cambios de los invitados se entregan una sola vez, a quien pueda aplicarlos.
+        queueOps: takeOps ? takeQueueOps(session) : [],
       },
     };
+  });
+}
+function takeQueueOps(session: JamSession): JamQueueOp[] {
+  const ops = session.queueOps ?? [];
+  session.queueOps = [];
+  return ops;
+}
+function pushQueueOp(session: JamSession, op: JamQueueOp): void {
+  session.queueOps = [...(session.queueOps ?? []), op].slice(-QUEUE_OPS_CAP);
+}
+
+/** El anfitrión elige quién maneja la cola. */
+export async function setJamQueueMode(code: string, hostToken: string, rawMode: unknown): Promise<{ ok: boolean; reason?: string; queueMode?: JamQueueMode }> {
+  return mutate<{ ok: boolean; reason?: string; queueMode?: JamQueueMode }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    if (session.hostToken !== hostToken) return { result: { ok: false, reason: "host_changed" } };
+    if (!JAM_QUEUE_MODES.includes(rawMode as JamQueueMode)) return { result: { ok: false, reason: "bad_mode" } };
+    session.queueMode = rawMode as JamQueueMode;
+    return { result: { ok: true, queueMode: session.queueMode } };
+  });
+}
+
+/** Un invitado añade una canción a la cola (modos "add" y "free"). */
+export async function addJamQueueTrack(code: string, guestToken: string, rawTrack: unknown): Promise<{ ok: boolean; reason?: string }> {
+  return mutate<{ ok: boolean; reason?: string }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    pruneGuests(session, now);
+    const guest = session.guests[guestToken];
+    if (!guest) return { result: { ok: false, reason: "unknown_guest" } };
+    guest.lastSeen = now;
+    if ((session.queueMode ?? "host") === "host") return { result: { ok: false, reason: "requests_only" } };
+    const track = cleanTrack(rawTrack);
+    if (!track) return { result: { ok: false, reason: "bad_track" } };
+    pushQueueOp(session, { id: randomBytes(8).toString("base64url"), kind: "add", track, byName: guest.name, at: now });
+    return { result: { ok: true } };
+  });
+}
+
+/** Un invitado quita una canción de la cola (solo en elección libre). */
+export async function removeJamQueueTrack(code: string, guestToken: string, rawKey: unknown): Promise<{ ok: boolean; reason?: string }> {
+  return mutate<{ ok: boolean; reason?: string }>(code, (session) => {
+    if (!session) return { result: { ok: false, reason: "not_found" } };
+    const now = Date.now();
+    pruneGuests(session, now);
+    const guest = session.guests[guestToken];
+    if (!guest) return { result: { ok: false, reason: "unknown_guest" } };
+    guest.lastSeen = now;
+    if ((session.queueMode ?? "host") !== "free") return { result: { ok: false, reason: "host_only" } };
+    const key = typeof rawKey === "string" ? rawKey.slice(0, 200) : "";
+    const upcoming = session.queue.slice(session.queueIndex + 1).find((track) => track.key === key);
+    if (!upcoming) return { result: { ok: false, reason: "not_in_queue" } };
+    pushQueueOp(session, { id: randomBytes(8).toString("base64url"), kind: "remove", key, title: upcoming.title, byName: guest.name, at: now });
+    return { result: { ok: true } };
   });
 }
 export async function joinJam(code: string, name: string): Promise<{ ok: boolean; reason?: string; guestToken?: string; state?: JamPublicState }> {

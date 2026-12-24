@@ -230,3 +230,33 @@ describe("duelo en el Jam (Laboratorio)", () => {
     expect(duelLite({ id: "d", a: t("a"), b: t("b"), votesA: ["yo"], votesB: [], endsAt: 5 }, "yo")?.myVote).toBe("a");
   });
 });
+
+describe("modos de la cola del Jam", () => {
+  const other: Track = { ...track, key: "track-b", title: "Tema B" };
+  it("por defecto los invitados solo piden; en «add» añaden y en «free» también quitan", async () => {
+    const { addJamQueueTrack, removeJamQueueTrack, setJamQueueMode } = await import("@/lib/jam-store");
+    const session = await createJamSession("Host", { track, queue: [track, other], queueIndex: 0, paused: false, positionMs: 0 });
+    const guest = await joinJam(session.code, "Ana");
+    expect(guest.state?.queueMode).toBe("host");
+    expect(await addJamQueueTrack(session.code, guest.guestToken!, other)).toMatchObject({ ok: false, reason: "requests_only" });
+    expect(await setJamQueueMode(session.code, guest.guestToken!, "free")).toMatchObject({ ok: false, reason: "host_changed" });
+    expect(await setJamQueueMode(session.code, session.hostToken, "todo")).toMatchObject({ ok: false, reason: "bad_mode" });
+
+    expect(await setJamQueueMode(session.code, session.hostToken, "add")).toMatchObject({ ok: true, queueMode: "add" });
+    expect(await addJamQueueTrack(session.code, guest.guestToken!, { ...other, key: "track-c", title: "Tema C" })).toMatchObject({ ok: true });
+    expect(await removeJamQueueTrack(session.code, guest.guestToken!, "track-b")).toMatchObject({ ok: false, reason: "host_only" });
+
+    await setJamQueueMode(session.code, session.hostToken, "free");
+    expect(await removeJamQueueTrack(session.code, guest.guestToken!, "track-a")).toMatchObject({ ok: false, reason: "not_in_queue" });
+    expect(await removeJamQueueTrack(session.code, guest.guestToken!, "track-b")).toMatchObject({ ok: true });
+
+    // El latido nativo (sin takeOps) no se los lleva.
+    expect((await heartbeatJam(session.code, session.hostToken, { track, queue: [track, other], queueIndex: 0, positionMs: 0, paused: false })).queueOps).toEqual([]);
+    const beat = await heartbeatJam(session.code, session.hostToken, { track, queue: [track, other], queueIndex: 0, positionMs: 0, paused: false }, undefined, true);
+    expect(beat.queueMode).toBe("free");
+    expect(beat.queueOps?.map((op) => [op.kind, op.byName])).toEqual([["add", "Ana"], ["remove", "Ana"]]);
+    // Se entregan una sola vez.
+    expect((await heartbeatJam(session.code, session.hostToken, { track, queue: [track], positionMs: 0, paused: false }, undefined, true)).queueOps).toEqual([]);
+    expect((await touchJam(session.code, guest.guestToken!)).state?.queueMode).toBe("free");
+  });
+});
