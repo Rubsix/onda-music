@@ -13,6 +13,27 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-24 · App oficial 1.1.238
+
+**Pedido del usuario:** después de probar ONDA Test 1.1.236, publicar la versión oficial.
+
+**Hecho:**
+
+- Se subió a `main` el commit `c5c9588`, con `[apk]` y las notas que aprobó el usuario (1159 bytes, sin la línea de YouTube).
+- El CI publicó **ONDA Android 1.1.238**, la primera oficial desde la 1.1.135. Incluye todo lo de ONDA Test hasta la 1.1.236.
+- Se añadió `tests/lab-graduation.test.ts`. Comprueba que cada nombre de `GRADUATED_LAB_CARDS` corresponde a una tarjeta del Laboratorio y que el visualizador y «Audífonos y carro» siguen solo en ONDA Test.
+
+**Siguen solo en ONDA Test:**
+
+- El panel de la cuenta y arrastrar el reproductor (D-11).
+- El Mix nuevo (D-09) y el aleatorio unificado (D-07).
+- El visualizador y «Audífonos y carro».
+
+**Comprobado:**
+
+- CI de la rama y de `main` en verde.
+- La release `android-238` existe y no está marcada como de prueba.
+
 ## 2026-12-24 · Funciones del Laboratorio a la app oficial
 
 **Pedido del usuario:**
