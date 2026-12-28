@@ -194,8 +194,10 @@ export async function GET(req: NextRequest) {
   diag.push({ client: "sesión", status: serverYoutubeAuthStatus() });
   if (auth) {
     const withSession = [tvClient(), webClient(webVer), remixClient(), embeddedClient(), tvdClient()];
+    // TV responde «The page needs to be reloaded» sin identidad de visitante.
+    const tvVisitor = await visitorDataFor(withSession[0]).catch(() => null);
     const settled = await Promise.allSettled(
-      withSession.map((c) => playerRequest(id, c, 5000, false, sts, null, null, youtubeAuthHeaders(auth, `https://${c.host}`))),
+      withSession.map((c) => playerRequest(id, c, 5000, false, sts, null, c.clientId === 7 ? tvVisitor : null, youtubeAuthHeaders(auth, `https://${c.host}`))),
     );
     const named = withSession.map((c) => ({ ...c, name: `${c.name}+sesión` }));
     const hit = await attemptResolve(named, settled, null, diag, request.quality);
