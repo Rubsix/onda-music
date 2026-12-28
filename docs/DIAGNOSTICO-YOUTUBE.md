@@ -87,7 +87,17 @@ En Vercel no se puede ejecutar `yt-dlp` (no hay acceso por terminal ni Python). 
 - **Estado:**
   - Desplegado en spotv3 `9fc16a6`; la ruta en producción responde «sin YOUTUBE_COOKIES».
   - Falta que el usuario cree la cuenta, exporte las cookies y las guarde en Vercel. Claude no puede crear cuentas de Google ni entrar en Vercel.
-  - Sin cookies reales no se pudo comprobar que YouTube entregue audio con sesión.
+  - El usuario configuró la variable el 28-dic. Resultado con `kJQP7kiw5Fk` y `JGwWNGJdvx8` (los dos iguales):
+
+| Cliente con sesión | Respuesta |
+|---|---|
+| `web` | OK, ya sin «bot», pero sin formatos de audio (solo SABR) |
+| `rem` | OK, ya sin «bot», con enlaces cifrados; el descifrado falla con `signame not-found` |
+| `tv`, `tvd` | «The page needs to be reloaded», también con identidad de visitante |
+| `emb` | «This video is unavailable» |
+
+  - **Conclusión:** la sesión quita el bloqueo por bot, pero todavía no llega audio. Lo que falta es actualizar `extractSigFn` en `sigdecipher.ts`, porque sus patrones no reconocen el reproductor actual de YouTube. Con eso, `rem` con sesión debería servir.
+  - Para descifrar `rem`, la ruta usa ahora el reproductor que leyó `playerSts()` (`lastPlayerJsUrl`), porque la respuesta de WEB_REMIX no lo trae.
 
 ### 2. Prueba de estrés desde la red de casa: no hubo bloqueo
 
