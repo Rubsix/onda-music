@@ -13,7 +13,7 @@ import {
   type InnertubeClient,
 } from "@/lib/innertube";
 import { forgetVisitorData, visitorDataFor } from "@/lib/innertube-visitor";
-import { decipherCipher, playerJsUrl, playerSts, shortErr, verifyAudioUrl } from "@/lib/sigdecipher";
+import { decipherCipher, lastPlayerJsUrl, playerJsUrl, playerSts, shortErr, verifyAudioUrl } from "@/lib/sigdecipher";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { serverYoutubeAuth, serverYoutubeAuthStatus, youtubeAuthHeaders } from "@/lib/youtube-cookies";
 
@@ -132,7 +132,8 @@ async function attemptResolve(
         }
         return { url: final, mime: audio.mime, via: gvsPot ? "pot" : "plain" };
       }
-      const jsUrl = playerJsUrl(data);
+      // WEB_REMIX no trae el reproductor en su respuesta: se usa el que leyó playerSts().
+      const jsUrl = playerJsUrl(data) ?? lastPlayerJsUrl();
       if (!audio.cipher || !jsUrl) {
         diag.push({ client: name, status, error: !jsUrl ? "no-player-js" : "cipher fields" });
         continue;

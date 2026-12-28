@@ -74,7 +74,12 @@ async function playerCode(jsUrl: string): Promise<string> {
 
 const escName = (n: string) => n.replace(/\$/g, "\\$");
 
-const stsCache = { at: 0, sts: null as string | null };
+const stsCache = { at: 0, sts: null as string | null, jsUrl: null as string | null };
+
+/** El reproductor de YouTube que leyó playerSts(): para clientes cuya respuesta no lo incluye. */
+export function lastPlayerJsUrl(): string | null {
+  return stsCache.jsUrl;
+}
 
 /** signatureTimestamp del player vigente (24h). Null = pedir sin sts. */
 export async function playerSts(): Promise<string | null> {
@@ -92,6 +97,7 @@ export async function playerSts(): Promise<string | null> {
     if (m) {
       const raw = m[1].replace(/\\\//g, "/");
       const jsUrl = raw.startsWith("http") ? raw : `https://www.youtube.com${raw}`;
+      stsCache.jsUrl = jsUrl;
       const code = await playerCode(jsUrl);
       const st = code.match(/(?:signatureTimestamp|sts)\s*:\s*([0-9]{4,6})/);
       if (st) stsCache.sts = st[1];

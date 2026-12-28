@@ -17,6 +17,7 @@ vi.mock("@/lib/innertube", async (importOriginal) => ({
 vi.mock("@/lib/sigdecipher", () => ({
   decipherCipher: vi.fn(),
   playerJsUrl: () => null,
+  lastPlayerJsUrl: () => null,
   playerSts: async () => null,
   shortErr: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   verifyAudioUrl: verifyMock,
