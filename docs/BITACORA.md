@@ -29,6 +29,13 @@ Formato de una entrada:
 
 **Visto:** el teléfono tenía ONDA Test 1.1.238 y la oficial 1.1.240.
 
+**Corrección (fallan descargas tras 1.1.251):**
+
+- El reintento gastaba el tope `identityChanges` (4 por minuto, 20 por hora), el mismo que usa la comprobación de enlaces cortados. En una tanda de descargas se agotaba y saltaba `403 probe`.
+- Ahora el reintento tiene su propio tope, `identityRetries` (1 por minuto, 6 por hora).
+- Con la red ya frenada no se reintenta, para no doblar las peticiones durante un bloqueo.
+- No se confirmó con el registro del teléfono, que no estaba conectado.
+
 **Historial de bloqueos (después, aceptado por el usuario):**
 
 - `AudioEvents.java` guarda en el teléfono los últimos 40 rechazos, reintentos y frenadas: hora, tipo de red (wifi, datos o VPN) y motivo de YouTube. Nunca guarda enlaces, identidades ni el nombre de la red.

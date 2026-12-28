@@ -20,13 +20,16 @@ public class RequestBudgetTest {
         assertEquals(3L * 60_000L, SongResolver.BLOCKED_BACKOFF_MS);
     }
     @Test public void theRetryWithANewIdentityRespectsTheIdentityBudget() {
-        RequestBudget saved = YoutubeExtractor.identityChanges;
+        RequestBudget saved = SongResolver.identityRetries, changes = YoutubeExtractor.identityChanges;
         try {
-            YoutubeExtractor.identityChanges = new RequestBudget(1, 20);
+            SongResolver.identityRetries = new RequestBudget(1, 6);
+            YoutubeExtractor.identityChanges = new RequestBudget(4, 20);
             assertTrue(SongResolver.retryWithNewIdentity(5_000_000L));
             assertFalse("sin cambios disponibles, se frena sin reintentar", SongResolver.retryWithNewIdentity(5_000_010L));
+            for (int i = 0; i < 4; i++) assertTrue("el reintento no gasta el tope de la comprobación de cortes", YoutubeExtractor.identityChanges.tryTake(5_000_020L + i));
         } finally {
-            YoutubeExtractor.identityChanges = saved;
+            SongResolver.identityRetries = saved;
+            YoutubeExtractor.identityChanges = changes;
         }
     }
     @Test public void aBurstStopsAtTheLimitPerMinuteAndResumesAfterIt() {

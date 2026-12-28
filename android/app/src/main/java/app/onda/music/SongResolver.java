@@ -495,7 +495,7 @@ final class SongResolver {
             if (!"AUDIO_PROVIDER_BLOCKED".equals(failure.code)) throw failure;
             // Un «no eres un bot» suele ser de la identidad de visitante, no de la red: antes de dar la
             // red por bloqueada se pide la misma canción una vez más con una identidad nueva.
-            if (retryWithNewIdentity(System.currentTimeMillis())) {
+            if (!providerBlockedNow(System.currentTimeMillis()) && retryWithNewIdentity(System.currentTimeMillis())) {
                 diag("YouTube rechazó la identidad: se repite la canción con otra antes de frenar");
                 try {
                     Source source = resolved(resolveRoutes(track, backend, requireVerified, optimistic));
@@ -514,9 +514,15 @@ final class SongResolver {
         clearProviderBlocked();
         return source;
     }
-    /** Suelta las identidades guardadas para el reintento, si el tope de cambios lo permite. */
+    /**
+     * Tope propio del reintento: no gasta el de {@code identityChanges}, que necesita la comprobación
+     * de enlaces cortados (compartirlo dejaba sin identidades a una tanda de descargas). Y con la red
+     * ya frenada no se reintenta: cada canción haría el doble de peticiones durante el bloqueo.
+     */
+    static RequestBudget identityRetries = new RequestBudget(1, 6);
+    /** Suelta las identidades guardadas para el reintento, si su tope lo permite. */
     static boolean retryWithNewIdentity(long now) {
-        if (!YoutubeExtractor.identityChanges.tryTake(now)) return false;
+        if (!identityRetries.tryTake(now)) return false;
         ExtractorDownloader.forgetVisitors();
         return true;
     }
