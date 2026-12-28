@@ -266,6 +266,7 @@ public final class OndaPlaybackService extends MediaLibraryService {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
+        AudioEvents.context = getApplicationContext();
         LabDevices.register(this);
         handler.post(() -> LabMotion.get(this).refresh());
         DataSaver.init(this); // el ahorro de datos se lee de preferencias aunque la UI no esté abierta

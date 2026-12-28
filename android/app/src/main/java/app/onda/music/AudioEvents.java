@@ -18,14 +18,16 @@ final class AudioEvents {
     static final int MAX = 40;
     private static final String PREFS = "onda-audio-events", KEY = "events";
 
+    /** Lo fija el servicio al arrancar; sin él (p. ej. en pruebas) no se guarda nada. */
+    static volatile Context context;
+
     private AudioEvents() {}
 
     /** Anota un suceso: refused (YouTube rechazó), retried (el reintento sirvió) o blocked (red frenada). */
     static void record(String kind, String detail) {
-        OndaPlaybackService service = OndaPlaybackService.instance;
-        if (service == null) return;
+        Context context = AudioEvents.context;
+        if (context == null) return;
         try {
-            Context context = service.getApplicationContext();
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             synchronized (AudioEvents.class) {
                 JSONObject event = event(System.currentTimeMillis(), kind, network(context), detail);
