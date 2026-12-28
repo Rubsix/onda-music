@@ -99,6 +99,20 @@ En Vercel no se puede ejecutar `yt-dlp` (no hay acceso por terminal ni Python). 
   - **Conclusión:** la sesión quita el bloqueo por bot, pero todavía no llega audio. Lo que falta es actualizar `extractSigFn` en `sigdecipher.ts`, porque sus patrones no reconocen el reproductor actual de YouTube. Con eso, `rem` con sesión debería servir.
   - Para descifrar `rem`, la ruta usa ahora el reproductor que leyó `playerSts()` (`lastPlayerJsUrl`), porque la respuesta de WEB_REMIX no lo trae.
 
+**Prueba del descifrador nuevo (28-dic, desde la red de casa):**
+
+- **Cómo:** se usó `youtubei.js` 18.3.0, que analiza el reproductor con un parser de JavaScript (`meriyah`) en lugar de patrones. Como evaluador, `new Function`. Se descifraron los enlaces de `WEB_REMIX` (itag 140) de tres canciones.
+
+| Video | Primer byte | Último byte |
+|---|---|---|
+| `kJQP7kiw5Fk` | 206 | **403** |
+| `JGwWNGJdvx8` | 206 | **403** |
+| `dQw4w9WgXcQ` | 206 | 206 |
+
+- **El descifrado funciona.** El problema es otro: YouTube corta el audio de ese cliente después del principio cuando el enlace no lleva un token PO (`pot`). Es el mismo síntoma de las «identidades que cortan». Con el descifrador nuevo, el servidor entregaría canciones que se detienen a los pocos segundos.
+- **También es lento:** analizar el reproductor tarda entre 27 y 35 s. En Vercel eso se repetiría en cada arranque en frío.
+- **Decisión:** no se desplegó. Para que `rem` sirva hace falta además generar tokens PO para la descarga (BotGuard). La fase 2 de la ruta lo intentó antes y quedó desactivada.
+
 ### 2. Prueba de estrés desde la red de casa: no hubo bloqueo
 
 - **Cómo:** se pidieron 50 canciones distintas con `yt-dlp --simulate`, una cada 7,5 s, que es el ritmo de `SongResolver.backgroundBudget` (8 por minuto). Se usó el PC del usuario, con `yt-dlp` 2026.12.12.
