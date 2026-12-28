@@ -23,6 +23,17 @@ describe("sesión de YouTube del servidor", () => {
     expect(parseYoutubeCookies(NETSCAPE.replace(/\n/g, "\\n"), NOW).get("SAPISID")).toBe("abc/DEF");
   });
 
+  it("lee el JSON de extensiones como Cookie-Editor", () => {
+    const json = JSON.stringify([
+      { domain: ".youtube.com", name: "SAPISID", value: "abc", expirationDate: 1_900_000_000.5 },
+      { domain: ".youtube.com", name: "VIEJA", value: "x", expirationDate: 1_700_000_000 },
+      { domain: ".google.com", name: "SID", value: "otro" },
+      { domain: "www.youtube.com", name: "PREF", value: "f6=40" },
+    ]);
+    expect(youtubeAuthFrom(json, NOW)?.cookie).toBe("SAPISID=abc; PREF=f6=40");
+    expect(youtubeAuthFrom("[roto", NOW)).toBeNull();
+  });
+
   it("sin SAPISID la sesión no sirve", () => {
     expect(youtubeAuthFrom("PREF=x")).toBeNull();
     expect(youtubeAuthFrom("")).toBeNull();

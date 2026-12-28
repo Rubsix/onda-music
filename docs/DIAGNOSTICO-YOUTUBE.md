@@ -83,7 +83,7 @@ En Vercel no se puede ejecutar `yt-dlp` (no hay acceso por terminal ni Python). 
 
 **Cookies (aprobadas por el usuario el 28-dic):**
 
-- **Cómo funciona:** `src/lib/youtube-cookies.ts` lee la variable `YOUTUBE_COOKIES`, en formato cookies.txt o como cabecera Cookie, y firma cada petición con `SAPISIDHASH`. Si la vía normal falla, `/api/yt/audio` repite con sesión usando `tv`, `web`, `rem`, `emb` y `tvd` (VISIONOS no acepta sesión). La sesión nunca va en registros ni respuestas; el diagnóstico solo dice «configurada» o «sin YOUTUBE_COOKIES».
+- **Cómo funciona:** `src/lib/youtube-cookies.ts` lee la variable `YOUTUBE_COOKIES`, en formato cookies.txt, JSON (Cookie-Editor) o como cabecera Cookie, y firma cada petición con `SAPISIDHASH`. Si la vía normal falla, `/api/yt/audio` repite con sesión usando `tv`, `web`, `rem`, `emb` y `tvd` (VISIONOS no acepta sesión). La sesión nunca va en registros ni respuestas; el diagnóstico solo dice «configurada» o «sin YOUTUBE_COOKIES».
 - **Estado:**
   - Desplegado en spotv3 `9fc16a6`; la ruta en producción responde «sin YOUTUBE_COOKIES».
   - Falta que el usuario cree la cuenta, exporte las cookies y las guarde en Vercel. Claude no puede crear cuentas de Google ni entrar en Vercel.

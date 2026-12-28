@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 /**
  * Sesión de YouTube del servidor (solo servidor). La IP de Vercel está marcada: sin sesión, YouTube
  * responde «confirma que no eres un bot» a casi todo. La sesión llega en la variable de entorno
- * YOUTUBE_COOKIES, como cookies.txt (formato Netscape) o como cabecera «a=b; c=d».
+ * YOUTUBE_COOKIES, como cookies.txt (formato Netscape), como JSON de una extensión o como
+ * cabecera «a=b; c=d».
  *
  * Equivale a una contraseña: nunca se registra, ni va en errores, diagnósticos o respuestas.
  */
@@ -22,6 +23,24 @@ export function parseYoutubeCookies(raw: string | undefined | null, nowSeconds =
   const cookies = new Map<string, string>();
   const text = (raw ?? "").replace(/\\n/g, "\n").trim();
   if (!text) return cookies;
+  // JSON de extensiones como Cookie-Editor: [{ domain, name, value, expirationDate }, …].
+  if (text.startsWith("[") || text.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      const list = Array.isArray(parsed) ? parsed : (parsed as { cookies?: unknown }).cookies;
+      if (Array.isArray(list)) {
+        for (const item of list as Array<Record<string, unknown>>) {
+          const domain = typeof item.domain === "string" ? item.domain.replace(/^\./, "") : "";
+          const name = typeof item.name === "string" ? item.name.trim() : "";
+          if (!name || !YOUTUBE_DOMAIN.test(domain) || typeof item.value !== "string") continue;
+          const expiry = Number(item.expirationDate ?? item.expires ?? 0);
+          if (expiry > 0 && expiry < nowSeconds) continue;
+          cookies.set(name, item.value.trim());
+        }
+      }
+    } catch { /* no es JSON válido: no hay sesión */ }
+    return cookies;
+  }
   const lines = text.split(/\r?\n/);
   const netscape = lines.some((line) => line.split("\t").length >= 7);
   if (netscape) {
