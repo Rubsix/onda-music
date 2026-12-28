@@ -497,10 +497,15 @@ final class SongResolver {
             // red por bloqueada se pide la misma canción una vez más con una identidad nueva.
             if (retryWithNewIdentity(System.currentTimeMillis())) {
                 diag("YouTube rechazó la identidad: se repite la canción con otra antes de frenar");
-                try { return resolved(resolveRoutes(track, backend, requireVerified, optimistic)); }
+                try {
+                    Source source = resolved(resolveRoutes(track, backend, requireVerified, optimistic));
+                    AudioEvents.record("retried", "el reintento con otra identidad trajo la canción");
+                    return source;
+                }
                 catch (AudioFailure again) { if (!"AUDIO_PROVIDER_BLOCKED".equals(again.code)) throw again; failure = again; }
             }
             noteProviderBlocked(System.currentTimeMillis());
+            AudioEvents.record("blocked", "red frenada " + (BLOCKED_BACKOFF_MS / 60_000L) + " min; lo que toques se sigue intentando");
             throw failure;
         }
     }

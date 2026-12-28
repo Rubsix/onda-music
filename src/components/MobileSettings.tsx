@@ -7,6 +7,7 @@ import { clearClientSession } from "@/lib/session-client";
 import { normalizeBackendUrl } from "@/lib/backend-url";
 import { DOWNLOAD_QUALITY_OPTIONS, getDownloadQuality, setDownloadQuality } from "@/lib/download-quality";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
+import AudioEventsHistory from "@/components/AudioEventsHistory";
 
 export default function MobileSettings({ required = false, onClose, onSaved }: { required?: boolean; onClose: () => void; onSaved: () => void }) {
   const [url, setUrl] = useState(getBackendUrl());
@@ -99,6 +100,7 @@ export default function MobileSettings({ required = false, onClose, onSaved }: {
           <p className="mt-2">{diagnostic.stage} · {diagnostic.code || diagnostic.provider} · {Math.round(diagnostic.elapsedMs / 1000)} s</p>
           <details className="mt-2"><summary className="cursor-pointer">Informe sin claves ni enlaces firmados</summary><pre className="mt-2 whitespace-pre-wrap break-words text-[11px]">{JSON.stringify(diagnostic, null, 2)}</pre></details>
         </div>}
+        <AudioEventsHistory />
       </div>}
       <button type="button" onClick={() => { void showLegal(); }} className="mx-auto mt-3 block text-[11px] font-semibold text-sub underline hover:text-white">Licencias y créditos</button>
     </form>

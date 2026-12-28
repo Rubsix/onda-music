@@ -83,6 +83,14 @@ export interface NativeEqualizer {
   /** Normalización de volumen: refuerzo fijo (+3 dB) para canciones bajas. */
   normalize?: boolean;
 }
+export interface AudioEvent {
+  at: number;
+  /** refused: YouTube rechazó · retried: el reintento sirvió · blocked: la red quedó frenada. */
+  kind: "refused" | "retried" | "blocked";
+  network: string;
+  detail: string;
+}
+
 export interface AudioDiagnostic {
   ok: boolean; cacheHit?: boolean; warmupJoin?: boolean; stage: string; code?: string; httpStatus?: number;
   provider?: string; mime?: string; videoId?: string;
@@ -104,6 +112,8 @@ export interface AudioDiagnostic {
 }
 export interface OndaPlugin {
   checkAudio(options: { backend: string }): Promise<AudioDiagnostic>;
+  /** Historial de rechazos de YouTube guardado en el teléfono. `clear` lo borra. */
+  audioEvents(options: { clear?: boolean }): Promise<{ events: AudioEvent[] }>;
   /** matchOnly: solo busca la coincidencia en YouTube (sin extraer audio), hasta 5 pistas. */
   /** visible: filas en pantalla ahora; pasan al frente de la cola del teléfono. */
   /** visible: filas en pantalla (solo se busca cuál es el video, sin pedir su enlace de audio). */

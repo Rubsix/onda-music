@@ -29,7 +29,11 @@ Formato de una entrada:
 
 **Visto:** el teléfono tenía ONDA Test 1.1.238 y la oficial 1.1.240.
 
-**Pendiente:** un historial de bloqueos guardado en el teléfono, que el usuario aceptó para después.
+**Historial de bloqueos (después, aceptado por el usuario):**
+
+- `AudioEvents.java` guarda en el teléfono los últimos 40 rechazos, reintentos y frenadas: hora, tipo de red (wifi, datos o VPN) y motivo de YouTube. Nunca guarda enlaces, identidades ni el nombre de la red.
+- Se ve en Ajustes del servidor, en «Historial de rechazos de YouTube», debajo del diagnóstico. Se lee con el método nuevo del plugin `audioEvents`.
+- `AudioEventsTest` pasó localmente (javac con stubs de Android). `vitest` completo: 1437 pruebas.
 
 ## 2026-12-28 · YouTube: servidor, prueba de estrés y clientes que ya no sirven
 

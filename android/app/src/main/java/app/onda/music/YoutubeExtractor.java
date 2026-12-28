@@ -117,6 +117,7 @@ final class YoutubeExtractor {
                 String reason = status.getString("reason", "");
                 SongResolver.diag("ruta rápida: YouTube respondió " + playability + " (" + reason + ")");
                 AudioFailure failure = refusal(playability, reason);
+                if ("AUDIO_PROVIDER_BLOCKED".equals(failure.code)) AudioEvents.record("refused", playability + (reason.isEmpty() ? " sin motivo" : ": " + reason));
                 // Una identidad vieja puede ser la causa: que la siguiente petición pida una nueva.
                 if (!AudioFailure.isAgeRestricted(failure)) ExtractorDownloader.forgetVisitors();
                 throw failure;

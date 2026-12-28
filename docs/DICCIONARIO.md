@@ -169,6 +169,8 @@ El puente entre TypeScript y Java es `Onda` (`native.ts`), implementado en `Onda
 | `useLyricsBelow` | `lyrics-below.ts` | Traducción debajo de cada línea de la letra, si está activa en Configuración. |
 | `makeStatusClip` / `clipSpanForLines` | `status-clip.ts` | Crea el video del clip, y calcula el tramo de audio de las líneas elegidas. |
 | `PluginArgs.toLong` | `PluginArgs.java` | Lee números de JavaScript en el plugin (`getLong` de Capacitor no acepta Integer). |
+| `AudioEvents` | `AudioEvents.java` | Historial guardado de rechazos de YouTube (hora, red, motivo), para revisar bloqueos días después. |
+| `retryWithNewIdentity` | `SongResolver.java` | Antes de dar la red por bloqueada, repite la canción con otra identidad, dentro del tope `identityChanges`. |
 | `GestureRules` | `GestureRules.java` | Reglas de los gestos: golpes de una sacudida y pasadas de la mano. |
 | `setJamQueueMode` / `addJamQueueTrack` / `removeJamQueueTrack` | `jam-store.ts` | Modos de la cola del Jam y cambios de los invitados, que el anfitrión aplica en su latido. |
 | `applyJamQueueOps` | `jam-queue-modes.ts` | Aplica a la cola del anfitrión lo añadido o quitado por los invitados. |

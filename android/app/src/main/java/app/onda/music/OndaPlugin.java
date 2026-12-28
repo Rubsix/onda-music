@@ -398,6 +398,12 @@ public final class OndaPlugin extends Plugin {
             }
         });
     }
+    /** Historial de rechazos de YouTube guardado en el teléfono (sin enlaces ni identidades). */
+    @PluginMethod public void audioEvents(PluginCall call) {
+        if (call.getBoolean("clear", false)) AudioEvents.clear(getContext());
+        try { call.resolve(new JSObject().put("events", new JSArray(AudioEvents.list(getContext()).toString()))); }
+        catch (org.json.JSONException broken) { call.resolve(new JSObject().put("events", new JSArray())); }
+    }
     @PluginMethod public void checkAudio(PluginCall call) {
         handler.post(() -> {
             JSONObject current = OndaPlaybackService.instance == null ? null : OndaPlaybackService.instance.currentTrackCopy();

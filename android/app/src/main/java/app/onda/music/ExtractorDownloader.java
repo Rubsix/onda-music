@@ -77,6 +77,8 @@ final class ExtractorDownloader extends Downloader {
         // nueva, como hace NewPipe por defecto (una identidad rechazada no debe quedarse una hora).
         else if (visitor == null && rejectsVisitor(response.responseBody())) {
             SongResolver.diag("YouTube pidió verificar (LOGIN_REQUIRED) en " + request.url().replaceAll("[?].*", "") + "; se descartan las identidades guardadas");
+            java.util.regex.Matcher reason = REASON.matcher(response.responseBody());
+            AudioEvents.record("refused", "LOGIN_REQUIRED (extractor completo)" + (reason.find() ? ": " + reason.group(1) : " sin motivo"));
             forgetVisitors();
         }
         return response;
