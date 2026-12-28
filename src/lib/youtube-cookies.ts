@@ -107,3 +107,12 @@ export function serverYoutubeAuth(): YoutubeAuth | null {
   if (cached?.raw !== raw) cached = { raw, auth: youtubeAuthFrom(raw) };
   return cached.auth;
 }
+
+/** Por qué no hay sesión, sin mostrar ningún valor: solo cuenta lo que se leyó. */
+export function serverYoutubeAuthStatus(): string {
+  const raw = process.env.YOUTUBE_COOKIES ?? "";
+  if (!raw.trim()) return "sin YOUTUBE_COOKIES";
+  if (serverYoutubeAuth()) return "configurada";
+  const read = parseYoutubeCookies(raw).size;
+  return read ? `YOUTUBE_COOKIES sin SAPISID (${read} cookies de youtube.com leídas)` : `YOUTUBE_COOKIES ilegible (${raw.length} caracteres, ninguna cookie de youtube.com)`;
+}

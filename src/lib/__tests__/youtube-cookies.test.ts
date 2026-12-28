@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseYoutubeCookies, youtubeAuthFrom, youtubeAuthHeaders } from "@/lib/youtube-cookies";
+import { vi } from "vitest";
+import { parseYoutubeCookies, serverYoutubeAuthStatus, youtubeAuthFrom, youtubeAuthHeaders } from "@/lib/youtube-cookies";
 
 const NOW = 1_800_000_000;
 const NETSCAPE = [
@@ -46,5 +47,18 @@ describe("sesión de YouTube del servidor", () => {
     expect(headers.Authorization).toBe(`SAPISIDHASH ${NOW}_${sha("abc/DEF")} SAPISID1PHASH ${NOW}_${sha("uno")}`);
     expect(headers.Cookie).toContain("__Secure-3PSID=secreto");
     expect(headers["X-Goog-AuthUser"]).toBe("0");
+  });
+
+  it("el estado dice por qué no hay sesión sin mostrar valores", () => {
+    try {
+      vi.stubEnv("YOUTUBE_COOKIES", "");
+      expect(serverYoutubeAuthStatus()).toBe("sin YOUTUBE_COOKIES");
+      vi.stubEnv("YOUTUBE_COOKIES", "PREF=secreto");
+      expect(serverYoutubeAuthStatus()).toBe("YOUTUBE_COOKIES sin SAPISID (1 cookies de youtube.com leídas)");
+      vi.stubEnv("YOUTUBE_COOKIES", "texto-secreto");
+      expect(serverYoutubeAuthStatus()).not.toContain("secreto");
+      vi.stubEnv("YOUTUBE_COOKIES", "SAPISID=x");
+      expect(serverYoutubeAuthStatus()).toBe("configurada");
+    } finally { vi.unstubAllEnvs(); }
   });
 });

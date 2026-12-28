@@ -15,7 +15,7 @@ import {
 import { forgetVisitorData, visitorDataFor } from "@/lib/innertube-visitor";
 import { decipherCipher, playerJsUrl, playerSts, shortErr, verifyAudioUrl } from "@/lib/sigdecipher";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import { serverYoutubeAuth, youtubeAuthHeaders } from "@/lib/youtube-cookies";
+import { serverYoutubeAuth, serverYoutubeAuthStatus, youtubeAuthHeaders } from "@/lib/youtube-cookies";
 
 export const dynamic = "force-dynamic";
 
@@ -190,7 +190,7 @@ export async function GET(req: NextRequest) {
   // Con sesión (YOUTUBE_COOKIES): la IP del servidor está marcada como bot y una sesión iniciada
   // es lo que YouTube pide. Solo clientes que aceptan sesión (VISIONOS no). Nunca se registra.
   const auth = serverYoutubeAuth();
-  diag.push({ client: "sesión", status: auth ? "configurada" : "sin YOUTUBE_COOKIES" });
+  diag.push({ client: "sesión", status: serverYoutubeAuthStatus() });
   if (auth) {
     const withSession = [tvClient(), webClient(webVer), remixClient(), embeddedClient(), tvdClient()];
     const settled = await Promise.allSettled(
