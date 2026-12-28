@@ -473,11 +473,12 @@ final class SongResolver {
         }
     }
     /**
-     * Cuando YouTube rechaza esta red («confirma que no eres un bot»), nada adelantado durante 15 min:
-     * cada petición durante el bloqueo lo alarga (NewPipe y yt-dlp coinciden: dejar de insistir). Lo
-     * que el usuario toca sigue intentándose. Un cambio de red o cualquier audio conseguido lo levanta.
+     * Cuando YouTube rechaza esta red («confirma que no eres un bot») dos veces seguidas, con dos
+     * identidades distintas, nada adelantado durante 3 min (antes 15: una sola respuesta mala frenaba
+     * la cola un cuarto de hora). Lo que el usuario toca sigue intentándose. Un cambio de red o
+     * cualquier audio conseguido lo levanta.
      */
-    static final long BLOCKED_BACKOFF_MS = 15L * 60_000L;
+    static final long BLOCKED_BACKOFF_MS = 3L * 60_000L;
     private static volatile long providerBlockedUntil;
     static boolean providerBlockedNow(long now) { return now < providerBlockedUntil; }
     static void noteProviderBlocked(long now) { providerBlockedUntil = now + BLOCKED_BACKOFF_MS; }
@@ -489,14 +490,30 @@ final class SongResolver {
     private static Source resolveUncached(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
         if (!optimistic && !requireVerified && providerBlockedNow(System.currentTimeMillis())) throw AudioFailure.providerBlocked("extract");
         try {
-            Source source = resolveRoutes(track, backend, requireVerified, optimistic);
-            diag("audio por " + source.resolutionPath + " (" + source.provider + ") en " + source.timing.get("totalMs") + " ms");
-            clearProviderBlocked();
-            return source;
+            return resolved(resolveRoutes(track, backend, requireVerified, optimistic));
         } catch (AudioFailure failure) {
-            if ("AUDIO_PROVIDER_BLOCKED".equals(failure.code)) noteProviderBlocked(System.currentTimeMillis());
+            if (!"AUDIO_PROVIDER_BLOCKED".equals(failure.code)) throw failure;
+            // Un «no eres un bot» suele ser de la identidad de visitante, no de la red: antes de dar la
+            // red por bloqueada se pide la misma canción una vez más con una identidad nueva.
+            if (retryWithNewIdentity(System.currentTimeMillis())) {
+                diag("YouTube rechazó la identidad: se repite la canción con otra antes de frenar");
+                try { return resolved(resolveRoutes(track, backend, requireVerified, optimistic)); }
+                catch (AudioFailure again) { if (!"AUDIO_PROVIDER_BLOCKED".equals(again.code)) throw again; failure = again; }
+            }
+            noteProviderBlocked(System.currentTimeMillis());
             throw failure;
         }
+    }
+    private static Source resolved(Source source) {
+        diag("audio por " + source.resolutionPath + " (" + source.provider + ") en " + source.timing.get("totalMs") + " ms");
+        clearProviderBlocked();
+        return source;
+    }
+    /** Suelta las identidades guardadas para el reintento, si el tope de cambios lo permite. */
+    static boolean retryWithNewIdentity(long now) {
+        if (!YoutubeExtractor.identityChanges.tryTake(now)) return false;
+        ExtractorDownloader.forgetVisitors();
+        return true;
     }
     private static Source resolveRoutes(JSONObject track, String backend, boolean requireVerified, boolean optimistic) throws IOException {
         String origin = backend == null || backend.isEmpty() ? "" : validateBackend(backend);

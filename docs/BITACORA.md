@@ -13,6 +13,24 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-28 · Bloqueos de YouTube: reintento con otra identidad
+
+**Pedido del usuario:**
+
+- En el wifi de un familiar, la app avisó de que YouTube bloqueaba la red.
+- Quiere que siga sonando la canción que eligió.
+
+**Hecho:**
+
+- `adb` instalado en el PC (`C:\Users\user\platform-tools`). El registro del teléfono no conservaba el momento del bloqueo.
+- Ante un rechazo de «bot», la app repite la canción una vez con una identidad nueva antes de dar la red por bloqueada (`retryWithNewIdentity`, dentro del tope `identityChanges`).
+- La espera tras un bloqueo baja de 15 a 3 minutos.
+- Pruebas Java nuevas: `RequestBudgetTest`, con el reintento respetando el tope y la espera de 3 minutos. Solo corren en CI.
+
+**Visto:** el teléfono tenía ONDA Test 1.1.238 y la oficial 1.1.240.
+
+**Pendiente:** un historial de bloqueos guardado en el teléfono, que el usuario aceptó para después.
+
 ## 2026-12-28 · YouTube: servidor, prueba de estrés y clientes que ya no sirven
 
 **Pedido del usuario:** terminar los pendientes del diagnóstico de YouTube.

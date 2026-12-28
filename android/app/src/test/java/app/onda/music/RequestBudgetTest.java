@@ -16,8 +16,18 @@ public class RequestBudgetTest {
             for (int i = 0; i < 20; i++) if (SongResolver.backgroundBudget.tryTake(minute * RequestBudget.MINUTE_MS + i)) taken++;
         assertEquals(SongResolver.BACKGROUND_LINKS_PER_HOUR, taken);
     }
-    @Test public void aBlockSilencesBackgroundWorkForAQuarterOfAnHour() {
-        assertEquals(15L * 60_000L, SongResolver.BLOCKED_BACKOFF_MS);
+    @Test public void aBlockSilencesBackgroundWorkForThreeMinutes() {
+        assertEquals(3L * 60_000L, SongResolver.BLOCKED_BACKOFF_MS);
+    }
+    @Test public void theRetryWithANewIdentityRespectsTheIdentityBudget() {
+        RequestBudget saved = YoutubeExtractor.identityChanges;
+        try {
+            YoutubeExtractor.identityChanges = new RequestBudget(1, 20);
+            assertTrue(SongResolver.retryWithNewIdentity(5_000_000L));
+            assertFalse("sin cambios disponibles, se frena sin reintentar", SongResolver.retryWithNewIdentity(5_000_010L));
+        } finally {
+            YoutubeExtractor.identityChanges = saved;
+        }
     }
     @Test public void aBurstStopsAtTheLimitPerMinuteAndResumesAfterIt() {
         RequestBudget budget = new RequestBudget(3, 100);

@@ -137,6 +137,20 @@ La petición es la misma de `NativeYoutube.java`, con tres videos:
 - El respaldo `NativeYoutube.audio` ya no usa `ANDROID` ni `TVHTML5`. Ahora pide con `VISIONOS` y la identidad guardada en `ExtractorDownloader.audioIdentity()`. Así cada respaldo hace una petición en vez de dos inútiles.
 - La ruta `/api/yt/audio` y `mail-audio.ts` dejaron de pedir con `android`.
 
+### Bloqueo en el wifi de una casa (28-dic)
+
+**Qué pasó:**
+
+- El usuario vio el aviso de red bloqueada en el wifi de la casa de un familiar.
+- El registro del teléfono (`adb logcat -s OndaAudio`) solo guardaba la última hora, así que no quedó rastro del momento.
+- **Posibles causas:** una dirección compartida por la compañía de internet (CGNAT), muchas peticiones desde esa casa, o un aviso falso. Bastaba una sola respuesta de «bot», o sin motivo, para frenar las precargas 15 minutos.
+
+**Arreglo:** el usuario quiere que suene la canción que eligió, no otra guardada.
+
+- Ante el primer rechazo, `SongResolver.resolveUncached` suelta las identidades y repite la misma canción con una nueva, dentro del tope `identityChanges`. Solo si vuelve a fallar se da la red por bloqueada.
+- La espera tras un bloqueo pasa de 15 a 3 minutos (`BLOCKED_BACKOFF_MS`).
+- **Límite:** si YouTube bloquea de verdad esa red, la canción no se puede sacar de YouTube en ese momento, salvo que esté descargada.
+
 ## Sin comprobar
 
 - Las correcciones en un teléfono y desde la red del autor de ONDA.
