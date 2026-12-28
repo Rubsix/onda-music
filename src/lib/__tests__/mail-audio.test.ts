@@ -40,7 +40,6 @@ vi.mock("@/lib/piped", () => ({
   pickPipedAudio: pickPipedAudioMock,
 }));
 vi.mock("@/lib/innertube", () => ({
-  androidClient: () => ({ name: "android" }),
   embeddedClient: () => ({ name: "embedded" }),
   pickAudio: pickAudioMock,
   playerRequest: playerRequestMock,

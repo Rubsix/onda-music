@@ -13,6 +13,22 @@ Formato de una entrada:
 **Sigue:** el próximo paso.
 ```
 
+## 2026-12-28 · YouTube: servidor, prueba de estrés y clientes que ya no sirven
+
+**Pedido del usuario:** terminar los pendientes del diagnóstico de YouTube.
+
+**Hecho y comprobado** (detalle en [DIAGNOSTICO-YOUTUBE.md](DIAGNOSTICO-YOUTUBE.md)):
+
+- **Servidor:** la ruta desplegada de `spotv3` está bloqueada como bot en 2 de 3 canciones. Las cookies quedan como decisión pendiente (D-13).
+- **Estrés:** 50 canciones a 8 por minuto desde la red de casa, todas con audio y sin bloqueo.
+- **Clientes:**
+  - `ANDROID`, `TVHTML5` y `MWEB` ya no dan enlaces, y `WEB_EMBEDDED_PLAYER` responde «no disponible».
+  - El respaldo nativo pasa a `VISIONOS` con la identidad guardada.
+  - La ruta del servidor y `mail-audio` dejan de usar `android`.
+- **Pruebas:** `vitest` completo (1430), lint y tipos en verde. `NativeYoutubeVisitorTest` es nueva y solo corre en CI.
+
+**Sin hacer:** llevar a `spotv3` el cambio de la ruta, que necesita el permiso del usuario.
+
 ## 2026-12-24 · Panel de la cuenta, arrastrar el reproductor, Mix nuevo y aleatorio en la oficial
 
 **Pedido del usuario:**

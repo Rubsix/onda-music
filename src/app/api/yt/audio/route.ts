@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { AudioLinkCache, audioLinkHeaders, parseAudioLinkRequest, type AudioLinkRequest } from "@/lib/audio-link-cache";
 import type { DownloadQuality } from "@/lib/download-quality";
 import {
-  androidClient,
   embeddedClient,
   pickAudio,
   playerRequest,
@@ -22,7 +21,8 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/yt/audio?videoId=<id>[&fresh=1][&quality=low|standard|high] → { url, mime }
  * Extracción Innertube en servidor.
- * Orden: TV → EMBED → TVD → VIS → ANDROID → REMIX → WEB
+ * Orden: TV → EMBED → TVD → VIS → REMIX → WEB
+ * (ANDROID se quitó el 28-dic: responde OK pero sin enlaces de audio.)
  * (primero los clientes sin política PO conocida).
  * v2: descrifra firmas (motor por ejecución) + verifica 1 byte antes de servir.
  * v3: + signatureTimestamp + clientes tvd/vis.
@@ -166,7 +166,6 @@ export async function GET(req: NextRequest) {
     embeddedClient(),
     tvdClient(),
     vis,
-    androidClient(),
     remixClient(),
     webClient(webVer),
   ];

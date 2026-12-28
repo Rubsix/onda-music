@@ -67,6 +67,46 @@ Probados desde una sola red:
 
 El 19 de diciembre se anotó aquí que la configuración de Sonora estaba rota. **Era un error:** aquella prueba usó una sola identidad, y era de las malas. Queda una pregunta para su autor: si Sonora cambia de identidad cuando un enlace se corta. No se ha tocado Sonora (D-06 en [pendientes](PENDIENTES.md)).
 
+## Pruebas del 28 de diciembre
+
+### 1. El servidor desplegado: la IP de Vercel está marcada
+
+En Vercel no se puede ejecutar `yt-dlp` (no hay acceso por terminal ni Python). En su lugar se pidió audio a la propia ruta `/api/yt/audio?fresh=1` de `spotv3.vercel.app`, que sale desde la IP del servidor (AWS, `54.204.x`) con los clientes de ONDA:
+
+| Video | Resultado |
+|---|---|
+| `dQw4w9WgXcQ` | Enlace de audio |
+| `kJQP7kiw5Fk` | `no_audio`: «Sign in to confirm you're not a bot» en `tv`, `tvd`, `vis`, `android`, `rem` y `web`; `emb` dice «This video is unavailable» |
+| `JGwWNGJdvx8` | Igual que el anterior |
+
+**Conclusión:** YouTube rechaza la IP del servidor para casi todas las canciones. En Android no afecta mucho, porque el teléfono resuelve el audio por su cuenta y el servidor es solo un respaldo. Sí afecta a la web y a ese respaldo.
+
+**Cookies:** quedan pendientes de una decisión del usuario (D-13 en [pendientes](PENDIENTES.md)). Una sesión de YouTube equivale a una contraseña, y en el servidor la usarían todas las personas de ONDA desde una IP de centro de datos, así que la cuenta podría quedar marcada. Además, la ruta todavía no sabe usar cookies.
+
+### 2. Prueba de estrés desde la red de casa: no hubo bloqueo
+
+- **Cómo:** se pidieron 50 canciones distintas con `yt-dlp --simulate`, una cada 7,5 s, que es el ritmo de `SongResolver.backgroundBudget` (8 por minuto). Se usó el PC del usuario, con `yt-dlp` 2026.12.12.
+- **Resultado:** las 50 dieron formatos de audio, sin ningún «confirma que no eres un bot». Cada una tardó entre 0,9 y 3,3 s.
+- **Conclusión:** a ese ritmo, 50 seguidas no bastan para bloquear la red. El bloqueo del 18 de diciembre llegó con cientos de peticiones por hora, sin tope. La causa 3 sigue siendo posible solo si algo se salta el `RequestBudget`.
+- **Límite de la prueba:** `yt-dlp` hace algunas peticiones por canción, no exactamente las de ONDA.
+
+### 3. Qué clientes dan audio hoy (desde la red de casa)
+
+La petición es la misma de `NativeYoutube.java`, con tres videos:
+
+| Cliente | Sin identidad | Con identidad y `signatureTimestamp` |
+|---|---|---|
+| `ANDROID` | OK, pero los formatos llegan sin enlace | Igual |
+| `TVHTML5` | «Confirma que no eres un bot» | OK, pero sin enlace |
+| `MWEB` | «Es necesario volver a cargar la página» | OK, pero sin enlace |
+| `WEB_EMBEDDED_PLAYER` | «Este vídeo no está disponible» | Igual |
+| `VISIONOS` | 1 de 3 con enlace | **3 de 3 con enlaces directos**, primer byte 206 |
+
+**Arreglo aplicado:**
+
+- El respaldo `NativeYoutube.audio` ya no usa `ANDROID` ni `TVHTML5`. Ahora pide con `VISIONOS` y la identidad guardada en `ExtractorDownloader.audioIdentity()`. Así cada respaldo hace una petición en vez de dos inútiles.
+- La ruta `/api/yt/audio` y `mail-audio.ts` dejaron de pedir con `android`.
+
 ## Sin comprobar
 
 - Las correcciones en un teléfono y desde la red del autor de ONDA.

@@ -1,6 +1,5 @@
 import { liveInstancesFast, pickPipedAudio } from "@/lib/piped";
 import {
-  androidClient,
   embeddedClient,
   pickAudio,
   playerRequest,
@@ -60,7 +59,6 @@ async function playInnertubeAudio(videoId: string, range: string | null, retry: 
     embeddedClient(),
     tvdClient(),
     vis,
-    androidClient(),
     remixClient(),
     webClient(version),
   ];

@@ -20,12 +20,15 @@ final class NativeYoutube {
     private static final String API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
     private static final String WEB_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private static JSONObject request(String endpoint, String clientName, int clientId, String version, String ua, JSONObject parameters) throws IOException {
+        return request(endpoint, clientName, clientId, version, ua, parameters, null);
+    }
+    private static JSONObject request(String endpoint, String clientName, int clientId, String version, String ua, JSONObject parameters, String visitorData) throws IOException {
         HttpURLConnection connection = null;
         AudioRequestScope scope = null;
         try {
             JSONObject client = new JSONObject().put("clientName", clientName).put("clientVersion", version).put("hl", "es").put("gl", "CO").put("userAgent", ua);
             if (clientName.equals("VISIONOS")) client.put("deviceMake", "Apple").put("deviceModel", "RealityDevice17,1").put("osName", "visionOS").put("osVersion", "26.5.23O471");
-            if (clientName.equals("ANDROID")) client.put("androidSdkVersion", 30).put("osName", "Android").put("osVersion", "11");
+            if (visitorData != null && !visitorData.isEmpty()) client.put("visitorData", visitorData);
             JSONObject body = new JSONObject(parameters.toString()).put("context", new JSONObject().put("client", client));
             connection = (HttpURLConnection) new URL("https://www.youtube.com/youtubei/v1/" + endpoint + "?key=" + API_KEY + "&prettyPrint=false").openConnection();
             scope = AudioRequestScope.register(connection);
@@ -33,6 +36,7 @@ final class NativeYoutube {
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Content-Type", "application/json"); connection.setRequestProperty("User-Agent", ua);
             connection.setRequestProperty("X-YouTube-Client-Name", String.valueOf(clientId)); connection.setRequestProperty("X-YouTube-Client-Version", version);
+            if (visitorData != null && !visitorData.isEmpty()) connection.setRequestProperty("X-Goog-Visitor-Id", visitorData);
             byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8); connection.setFixedLengthStreamingMode(bytes.length);
             try (java.io.OutputStream output = connection.getOutputStream()) { output.write(bytes); }
             if (connection.getResponseCode() != 200) throw new IOException("YouTube no respondió.");
@@ -51,13 +55,16 @@ final class NativeYoutube {
     static SongResolver.Source audio(String videoId) throws IOException { return audioInternal(videoId, null); }
     static SongResolver.Source audio(String videoId, String requestedQuality) throws IOException { return audioInternal(videoId, DownloadQuality.normalize(requestedQuality)); }
     private static SongResolver.Source audioInternal(String videoId, String quality) throws IOException {
+        // Probado el 28-dic desde una red de casa: ANDROID, TVHTML5 y MWEB responden OK pero sin
+        // enlaces (ni directos ni cifrados), y WEB_EMBEDDED_PLAYER dice «no disponible». Solo
+        // VISIONOS trae enlaces que suenan, y casi siempre necesita la identidad de visitante.
         String[][] clients = {
-            { "ANDROID", "3", "21.26.364", "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip" },
-            { "TVHTML5", "7", "7.20260707.07.00", "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown" },
+            { "VISIONOS", "101", "1.02", "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" },
         };
+        String visitorData = visitorData(ExtractorDownloader.audioIdentity());
         for (String[] client : clients) {
             try {
-                JSONObject response = request("player", client[0], Integer.parseInt(client[1]), client[2], client[3], new JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true));
+                JSONObject response = request("player", client[0], Integer.parseInt(client[1]), client[2], client[3], new JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true), visitorData);
                 JSONObject status = response.optJSONObject("playabilityStatus");
                 if (status == null || !"OK".equals(status.optString("status"))) continue;
                 JSONObject data = response.optJSONObject("streamingData");
@@ -85,6 +92,17 @@ final class NativeYoutube {
             } catch (Exception ignored) { /* no firmas cifradas ni DRM: probar siguiente cliente / servidor */ }
         }
         throw new IOException("No hay audio directo disponible desde este dispositivo.");
+    }
+    private static final java.util.regex.Pattern VISITOR_DATA = java.util.regex.Pattern.compile("\"visitorData\"\\s*:\\s*\"([^\"]+)\"");
+    /** La identidad de visitante guardada (respuesta de «visitor_id»), o null. */
+    static String visitorData(ExtractorDownloader.CachedVisitor identity) {
+        if (identity == null || identity.response == null) return null;
+        return visitorDataFrom(identity.response.responseBody());
+    }
+    static String visitorDataFrom(String body) {
+        if (body == null) return null;
+        java.util.regex.Matcher match = VISITOR_DATA.matcher(body);
+        return match.find() ? match.group(1) : null;
     }
     private static long formatScore(JSONObject format) { return (format.optString("mimeType").contains("mp4") ? 1_000_000L : 0) + format.optLong("bitrate"); }
     /** Filtro "canciones" de YouTube Music: resultados de catálogo, no vídeos de usuarios. */
