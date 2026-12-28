@@ -81,7 +81,13 @@ En Vercel no se puede ejecutar `yt-dlp` (no hay acceso por terminal ni Python). 
 
 **Conclusión:** YouTube rechaza la IP del servidor para casi todas las canciones. En Android no afecta mucho, porque el teléfono resuelve el audio por su cuenta y el servidor es solo un respaldo. Sí afecta a la web y a ese respaldo.
 
-**Cookies:** quedan pendientes de una decisión del usuario (D-13 en [pendientes](PENDIENTES.md)). Una sesión de YouTube equivale a una contraseña, y en el servidor la usarían todas las personas de ONDA desde una IP de centro de datos, así que la cuenta podría quedar marcada. Además, la ruta todavía no sabe usar cookies.
+**Cookies (aprobadas por el usuario el 28-dic):**
+
+- **Cómo funciona:** `src/lib/youtube-cookies.ts` lee la variable `YOUTUBE_COOKIES`, en formato cookies.txt o como cabecera Cookie, y firma cada petición con `SAPISIDHASH`. Si la vía normal falla, `/api/yt/audio` repite con sesión usando `tv`, `web`, `rem`, `emb` y `tvd` (VISIONOS no acepta sesión). La sesión nunca va en registros ni respuestas; el diagnóstico solo dice «configurada» o «sin YOUTUBE_COOKIES».
+- **Estado:**
+  - Desplegado en spotv3 `9fc16a6`; la ruta en producción responde «sin YOUTUBE_COOKIES».
+  - Falta que el usuario cree la cuenta, exporte las cookies y las guarde en Vercel. Claude no puede crear cuentas de Google ni entrar en Vercel.
+  - Sin cookies reales no se pudo comprobar que YouTube entregue audio con sesión.
 
 ### 2. Prueba de estrés desde la red de casa: no hubo bloqueo
 

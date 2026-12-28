@@ -137,6 +137,8 @@ export async function playerRequest(
   sts: string | null = null,
   poToken: string | null = null,
   visitorData: string | null = null,
+  /** Sesión de YouTube (solo servidor): cabeceras ya firmadas por youtubeAuthHeaders. */
+  authHeaders: Record<string, string> | null = null,
 ): Promise<unknown> {
   const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(timeoutMs) : undefined;
   // Nota: User-Agent es "forbidden header" en navegadores (se ignora); en Node sí se envía.
@@ -152,6 +154,7 @@ export async function playerRequest(
           "X-Origin": `https://${client.host}`,
         }),
     ...(asTextPlain || !visitorData ? {} : { "X-Goog-Visitor-Id": visitorData }),
+    ...(asTextPlain || !authHeaders ? {} : authHeaders),
   };
   const baseContext = client.context as { client?: Record<string, unknown> };
   const body: Record<string, unknown> = {

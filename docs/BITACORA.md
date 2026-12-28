@@ -27,7 +27,11 @@ Formato de una entrada:
   - La ruta del servidor y `mail-audio` dejan de usar `android`.
 - **Pruebas:** `vitest` completo (1430), lint y tipos en verde. `NativeYoutubeVisitorTest` es nueva y solo corre en CI.
 
-**Sin hacer:** llevar a `spotv3` el cambio de la ruta, que necesita el permiso del usuario.
+**Después, con el permiso del usuario:**
+
+- Las cookies del servidor van por `YOUTUBE_COOKIES`: `youtube-cookies.ts`, una fase con sesión en `/api/yt/audio` y pruebas de la firma y de que la cookie no se filtre.
+- Se desplegó en spotv3 `9fc16a6`, que solo lleva la fase con sesión. Allí sigue la ruta antigua, todavía con `android`.
+- Falta que el usuario configure la variable en Vercel; la verificación queda pendiente (D-13).
 
 ## 2026-12-24 · Panel de la cuenta, arrastrar el reproductor, Mix nuevo y aleatorio en la oficial
 

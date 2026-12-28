@@ -96,4 +96,27 @@ describe("GET /api/yt/audio", () => {
     expect((await (await ask("videoId=bbbbbbbbbbb&quality=low")).json()).url).toContain("/bajo");
     expect((await (await ask("videoId=bbbbbbbbbbb&quality=high")).json()).url).toContain("/alto");
   });
+
+  it("con YOUTUBE_COOKIES reintenta con sesión y nunca devuelve la cookie", async () => {
+    vi.stubEnv("YOUTUBE_COOKIES", "SAPISID=firma-secreta; __Secure-3PSID=sesion-secreta");
+    try {
+      playerRequestMock.mockImplementation(async (_id, client, _ms, _text, _sts, _pot, _visitor, auth) =>
+        auth?.Authorization?.startsWith("SAPISIDHASH ") && client.name === "web"
+          ? { playabilityStatus: { status: "OK" }, streamingData: { adaptiveFormats: [
+              { url: "https://rr1.googlevideo.com/s?clen=4000000", mimeType: "audio/mp4", bitrate: 130_000 }] } }
+          : { playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you’re not a bot" } });
+      const ok = await ask("videoId=sssssssssss&fresh=1");
+      expect(ok.status).toBe(200);
+      expect((await ok.json()).via).toBe("plain+sesión");
+
+      playerRequestMock.mockImplementation(async () => ({ playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you’re not a bot" } }));
+      const failed = await ask("videoId=ttttttttttt&fresh=1");
+      const text = await failed.text();
+      expect(failed.status).toBe(502);
+      expect(text).toContain("configurada");
+      expect(text).not.toContain("secreta");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

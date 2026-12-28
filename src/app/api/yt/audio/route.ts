@@ -15,6 +15,7 @@ import {
 import { forgetVisitorData, visitorDataFor } from "@/lib/innertube-visitor";
 import { decipherCipher, playerJsUrl, playerSts, shortErr, verifyAudioUrl } from "@/lib/sigdecipher";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverYoutubeAuth, youtubeAuthHeaders } from "@/lib/youtube-cookies";
 
 export const dynamic = "force-dynamic";
 
@@ -185,6 +186,19 @@ export async function GET(req: NextRequest) {
       if (hit) return store(request, hit);
       forgetVisitorData(renewed);
     }
+  }
+  // Con sesión (YOUTUBE_COOKIES): la IP del servidor está marcada como bot y una sesión iniciada
+  // es lo que YouTube pide. Solo clientes que aceptan sesión (VISIONOS no). Nunca se registra.
+  const auth = serverYoutubeAuth();
+  diag.push({ client: "sesión", status: auth ? "configurada" : "sin YOUTUBE_COOKIES" });
+  if (auth) {
+    const withSession = [tvClient(), webClient(webVer), remixClient(), embeddedClient(), tvdClient()];
+    const settled = await Promise.allSettled(
+      withSession.map((c) => playerRequest(id, c, 5000, false, sts, null, null, youtubeAuthHeaders(auth, `https://${c.host}`))),
+    );
+    const named = withSession.map((c) => ({ ...c, name: `${c.name}+sesión` }));
+    const hit = await attemptResolve(named, settled, null, diag, request.quality);
+    if (hit) return store(request, { ...hit, via: `${hit.via}+sesión` });
   }
   // Fase 2 (PO) desactivada por defecto: experimento concluido — el token webpo
   // válido es ignorado por el endpoint player en web-family (yt-dlp solo usa
